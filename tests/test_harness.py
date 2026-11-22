@@ -7,6 +7,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from agent.harness import run_offline_review
+from engine.comparator import decide
 from engine.lookups import FakeEstate, run_mandatory
 from engine.types import Action, AttributeChange, Change, Claim, CredentialPath, EffectSet, Outcome, Qualifier
 
@@ -72,6 +73,23 @@ def test_advisory_has_refusal_only_authority():
                               no_finding).outcome is Outcome.UNKNOWN
     assert run_offline_review(replace(claim, selector="other"), effect, lookups,
                               no_finding).outcome is Outcome.REFUSE
+
+
+@pytest.mark.parametrize("initial", [Outcome.REFUSE, Outcome.UNKNOWN])
+def test_finding_survives_a_later_lookup_recovery(initial):
+    claim, effect, healthy = case()
+    impaired = (replace(healthy, dependents={effect.changes[0].address: ("other",)})
+                if initial is Outcome.REFUSE else replace(healthy, missing=("capacity",)))
+
+    def finding(payload):
+        return {"tool": "add_finding", "request_id": payload["request_id"],
+                "target_id": payload["targets"][0]["target_id"], "code": "requires-review"}
+
+    reviewed = run_offline_review(claim, effect, impaired, finding)
+    assert reviewed.outcome is initial
+    assert reviewed.agent_findings == ("requires-review",)
+    assert any(reason.rule == "R11" for reason in reviewed.reasons)
+    assert decide(claim, effect, healthy, reviewed.agent_findings).outcome is Outcome.REFUSE
 
 
 @pytest.mark.parametrize("respond", [

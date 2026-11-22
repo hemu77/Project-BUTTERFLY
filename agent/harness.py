@@ -9,7 +9,7 @@ from engine.attributes import SUPPORTED_TYPES
 from engine.comparator import decide
 from engine.lookups import qualifier_status
 from engine.types import (
-    PER_CHANGE_ROLE_MAX_RESOURCES, Action, Claim, EffectSet, LookupResults, Outcome, Qualifier, Verdict,
+    PER_CHANGE_ROLE_MAX_RESOURCES, Action, Claim, EffectSet, LookupResults, Qualifier, Verdict,
 )
 
 
@@ -105,6 +105,6 @@ def run_offline_review(claim: Claim, effect: EffectSet, lookups: LookupResults,
         finding = _finding(review(payload), request_id, target_ids)
     except Exception:
         finding = _INVALID_RESPONSE
-    if finding is None or base.outcome in (Outcome.REFUSE, Outcome.UNKNOWN):
+    if finding is None:
         return base
     return decide(claim, effect, lookups, (finding,), author_daily_used, now=now)
