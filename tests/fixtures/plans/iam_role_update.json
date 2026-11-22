@@ -1,0 +1,63 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_iam_role.app",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "arn": "arn:aws:iam::123456789012:role/bf-app",
+     "max_session_duration": 43200,
+     "name": "bf-app",
+     "tags": {
+      "env": "sandbox",
+      "group": "app",
+      "role": "primary"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "app",
+      "role": "primary"
+     }
+    },
+    "after_sensitive": {},
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:iam::123456789012:role/bf-app",
+     "max_session_duration": 3600,
+     "name": "bf-app",
+     "tags": {
+      "env": "sandbox",
+      "group": "app",
+      "role": "primary"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "app",
+      "role": "primary"
+     }
+    },
+    "before_sensitive": {}
+   },
+   "mode": "managed",
+   "name": "app",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_iam_role"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

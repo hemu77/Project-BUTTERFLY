@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "aws_lambda_function.x",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "change": {
+        "actions": "delete",
+        "before": null,
+        "after": null
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}

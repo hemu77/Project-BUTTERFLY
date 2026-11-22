@@ -1,0 +1,86 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "logs",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "arn": "arn:aws:s3:::bf-logs",
+          "bucket": "bf-logs",
+          "lifecycle_rule": [],
+          "tags": {
+            "env": "sandbox",
+            "group": "logs",
+            "role": "primary",
+            "owner": "alice"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "logs",
+            "role": "primary",
+            "owner": "alice"
+          }
+        },
+        "after": {
+          "arn": "arn:aws:s3:::bf-logs",
+          "bucket": "bf-logs",
+          "lifecycle_rule": [
+            {
+              "enabled": true,
+              "id": "expire-old",
+              "prefix": "tmp/",
+              "expiration": [
+                {
+                  "days": 30
+                }
+              ]
+            }
+          ],
+          "tags": {
+            "env": "sandbox",
+            "group": "logs",
+            "role": "primary",
+            "owner": "bob"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "logs",
+            "role": "primary",
+            "owner": "bob"
+          }
+        },
+        "after_unknown": {},
+        "before_sensitive": {
+          "lifecycle_rule": [],
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": {
+          "lifecycle_rule": [
+            {
+              "expiration": [
+                {}
+              ]
+            }
+          ],
+          "tags": {},
+          "tags_all": {}
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}

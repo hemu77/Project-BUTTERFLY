@@ -1,0 +1,58 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_s3_object.cfg",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "bucket": "bf-logs",
+     "content": "{\"a\":2}",
+     "etag": "x",
+     "key": "config.json",
+     "tags": {
+      "env": "sandbox",
+      "group": "logs",
+      "role": "primary"
+     }
+    },
+    "after_sensitive": {},
+    "after_unknown": {
+     "etag": true,
+     "version_id": true
+    },
+    "before": {
+     "bucket": "bf-logs",
+     "content": "{\"a\":1}",
+     "etag": "x",
+     "key": "config.json",
+     "tags": {
+      "env": "sandbox",
+      "group": "logs",
+      "role": "primary"
+     }
+    },
+    "before_sensitive": {}
+   },
+   "mode": "managed",
+   "name": "cfg",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_object"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

@@ -1,0 +1,91 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "aws_lambda_function.api",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "api",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-api",
+          "function_name": "bf-api",
+          "memory_size": 128,
+          "source_code_hash": "OLDHASH=",
+          "version": "3",
+          "environment": [
+            {
+              "variables": {
+                "FOO": "1",
+                "BAR": "x"
+              }
+            }
+          ],
+          "tags": {
+            "env": "sandbox",
+            "group": "api",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "api",
+            "role": "worker"
+          }
+        },
+        "after": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-api",
+          "function_name": "bf-api",
+          "memory_size": 512,
+          "source_code_hash": "NEWHASH=",
+          "environment": [
+            {
+              "variables": {
+                "FOO": "2",
+                "BAR": "x"
+              }
+            }
+          ],
+          "tags": {
+            "env": "sandbox",
+            "group": "api",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "api",
+            "role": "worker"
+          }
+        },
+        "after_unknown": {
+          "version": true,
+          "last_modified": true
+        },
+        "before_sensitive": {
+          "environment": [
+            {
+              "variables": {}
+            }
+          ]
+        },
+        "after_sensitive": {
+          "environment": [
+            {
+              "variables": {}
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}

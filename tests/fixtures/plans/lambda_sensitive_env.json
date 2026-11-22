@@ -1,0 +1,99 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_lambda_function.api",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-api",
+     "environment": [
+      {
+       "variables": {
+        "DB_PASSWORD": "pw-NEW-7c1",
+        "LOG_LEVEL": "debug"
+       }
+      }
+     ],
+     "function_name": "bf-api",
+     "memory_size": 256,
+     "tags": {
+      "env": "sandbox",
+      "group": "api",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "api",
+      "role": "worker"
+     }
+    },
+    "after_sensitive": {
+     "environment": [
+      {
+       "variables": {
+        "DB_PASSWORD": true
+       }
+      }
+     ],
+     "tags": {},
+     "tags_all": {}
+    },
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-api",
+     "environment": [
+      {
+       "variables": {
+        "DB_PASSWORD": "pw-OLD-9f2",
+        "LOG_LEVEL": "info"
+       }
+      }
+     ],
+     "function_name": "bf-api",
+     "memory_size": 128,
+     "tags": {
+      "env": "sandbox",
+      "group": "api",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "api",
+      "role": "worker"
+     }
+    },
+    "before_sensitive": {
+     "environment": [
+      {
+       "variables": {
+        "DB_PASSWORD": true
+       }
+      }
+     ],
+     "tags": {},
+     "tags_all": {}
+    }
+   },
+   "mode": "managed",
+   "name": "api",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_lambda_function"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

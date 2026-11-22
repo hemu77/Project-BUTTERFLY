@@ -1,0 +1,108 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "module.network.aws_security_group.web[\"a\"]",
+      "mode": "managed",
+      "type": "aws_security_group",
+      "name": "web",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "update"
+        ],
+        "before": {
+          "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-0abc",
+          "name": "bf-web",
+          "tags": {
+            "env": "sandbox",
+            "group": "edge",
+            "role": "primary"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "edge",
+            "role": "primary"
+          },
+          "ingress": [
+            {
+              "description": "",
+              "from_port": 443,
+              "to_port": 443,
+              "protocol": "tcp",
+              "self": false,
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "security_groups": [],
+              "cidr_blocks": [
+                "10.0.0.0/16"
+              ]
+            }
+          ]
+        },
+        "after": {
+          "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-0abc",
+          "name": "bf-web",
+          "tags": {
+            "env": "sandbox",
+            "group": "edge",
+            "role": "primary"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "edge",
+            "role": "primary"
+          },
+          "ingress": [
+            {
+              "description": "",
+              "from_port": 443,
+              "to_port": 443,
+              "protocol": "tcp",
+              "self": false,
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "security_groups": [],
+              "cidr_blocks": [
+                "0.0.0.0/0"
+              ]
+            },
+            {
+              "description": "",
+              "from_port": 22,
+              "to_port": 22,
+              "protocol": "tcp",
+              "self": false,
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "security_groups": [],
+              "cidr_blocks": [
+                "10.0.0.0/16"
+              ]
+            }
+          ]
+        },
+        "after_unknown": {},
+        "before_sensitive": {
+          "ingress": [
+            {}
+          ]
+        },
+        "after_sensitive": {
+          "ingress": [
+            {},
+            {}
+          ]
+        }
+      },
+      "module_address": "module.network"
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}
