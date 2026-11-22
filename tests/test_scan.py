@@ -14,7 +14,7 @@ FIXTURES = Path(__file__).parent / "fixtures" / "tf"
 
 PROV = 'terraform {\n  required_providers {\n    aws = { source = "hashicorp/aws" }\n  }\n}\n'
 # every root module needs an explicit s3 backend; kept in its own file so tests can add terraform blocks
-BACKEND = 'terraform {\n  backend "s3" {\n    bucket = "b"\n    key    = "k"\n    region = "us-east-1"\n  }\n}\n'
+BACKEND = 'terraform {\n  backend "s3" {}\n}\n'  # partial: the runner supplies every argument
 
 
 def rules(result: ScanResult) -> set[str]:
@@ -583,7 +583,7 @@ def test_real_terraform_init_with_plugin_dir_passes_both_phases(tmp_path):
 def test_lock_file_allows_only_aws(tmp_path):
     ok = 'provider "registry.terraform.io/hashicorp/aws" {\n  version = "5.0.0"\n  hashes = ["h1:x"]\n}\n'
     assert scan(tree(tmp_path / "a", {"main.tf": PROV, ".terraform.lock.hcl": ok})).ok
-    bad = ok + 'provider "registry.terraform.io/hashicorp/external" {\n  version = "2.0.0"\n}\n'
+    bad = ok + 'provider "registry.terraform.io/hashicorp/random" {\n  version = "2.0.0"\n}\n'
     assert rules(scan(tree(tmp_path / "b", {"main.tf": PROV, ".terraform.lock.hcl": bad}))) == {
         "lock-file-provider-not-allowed"}
     assert rules(scan(tree(tmp_path / "c", {"main.tf": PROV, ".terraform.lock.hcl": "provider {{{"}))) == {
@@ -661,3 +661,43 @@ def test_rereview_scan_source_rejects_every_symlink(tmp_path, name):
 def test_rereview_scan_source_rejects_non_local_module_sources(tmp_path, src):
     r = scan_mod.scan_source(tree(tmp_path, {"main.tf": PROV + f'module "m" {{\n  source = "{src}"\n}}\n'}))
     assert rules(r) == {"module-source-not-local"}
+
+
+# ---------------------------------------------------------------- Fable notes: tokens and partial backend
+@pytest.mark.parametrize("phase,run", BOTH)
+@pytest.mark.parametrize("name,text,rule", [
+    ("main.tf", '# provisioner in a comment\n', "provisioner"),
+    ("main.tf", 'variable "d" {\n  description = "no provisioner here"\n}\n', "provisioner"),
+    ("x.tf.json", '{"variable": {"d": {"description": "\\u0070rovisioner"}}}', "provisioner"),
+    ("main.tf", '# external\n', "data-external"),
+    ("x.auto.tfvars", 'x = "external"\n', "data-external"),
+])
+def test_note_provisioner_and_external_tokens_rejected_anywhere(tmp_path, phase, run, name, text, rule):
+    files = {"main.tf": PROV + text} if name == "main.tf" else {"main.tf": PROV, name: text}
+    r = run(tree(tmp_path, files))
+    assert rule in rules(r) and not r.ok, r.findings
+
+
+@pytest.mark.parametrize("phase,run", BOTH)
+def test_note_tokens_inside_longer_identifiers_are_not_matched(tmp_path, phase, run):
+    body = 'variable "d" {\n  description = "external-users provisioners_x my_external"\n}\n'
+    assert run(tree(tmp_path, {"main.tf": PROV + body})).ok
+
+
+@pytest.mark.parametrize("phase,run", BOTH)
+@pytest.mark.parametrize("arg", ['bucket = "b"', 'key = "k"', 'region = "us-east-1"', 'encrypt = true',
+                                 'endpoint = "https://x"', 'role_arn = "arn:aws:iam::1:role/r"',
+                                 'assume_role = { role_arn = "r" }', 'profile = "p"',
+                                 'shared_credentials_files = ["c"]', 'use_lockfile = true'])
+def test_note_backend_must_be_partial_configuration(tmp_path, phase, run, arg):
+    text = PROV + f'terraform {{\n  backend "s3" {{\n    {arg}\n  }}\n}}\n'
+    assert rules(run(tree(tmp_path, {"main.tf": text}, backend=False))) == {"backend-argument-not-allowed"}
+
+
+def test_note_backend_partial_in_json_rejected_and_empty_ok(tmp_path):
+    full = {"terraform": {"backend": {"s3": {"bucket": "b"}}}}
+    assert rules(scan_mod.scan_source(tree(tmp_path / "a", {"main.tf": PROV, "b.tf.json": json.dumps(full)},
+                                           backend=False))) == {"backend-argument-not-allowed"}
+    empty = {"terraform": {"backend": {"s3": {}}}}
+    assert scan_mod.scan_source(tree(tmp_path / "b", {"main.tf": PROV, "b.tf.json": json.dumps(empty)},
+                                     backend=False)).ok
