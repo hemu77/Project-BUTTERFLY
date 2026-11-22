@@ -11,10 +11,16 @@ Please review this PR, make any minor fixes it needs, rerun the offline checks b
 
 ## Offline verification
 
+**Verified at `df7ff12`.** All 859 tests passed with zero skips from a clean Git archive in a Linux container with networking disabled. Terraform formatting and the Git whitespace check passed. On the Windows host, 13 scanner tests could not create symlinks under the current account. All 13 ran successfully on Linux.
+
 Run `python -m pytest -q -rs` on Linux with Python 3.12, Terraform 1.10.5 and the locked AWS provider in the filesystem mirror at `/tmp/pd`. The PR workflow prepares the mirror. Run `terraform fmt -check -recursive infra` and `git diff --check` as well.
 
 The native runner test creates a real saved plan from synthetic local state with refresh disabled. It decodes the binary with Terraform, issues a fake credential, and hashes the file received by the simulated apply callback. The runner tests also exercise digest mismatch, changed confirmation, expiry and concurrent nonce use.
 
+The final review found one more failure. An advisory finding could disappear when a lookup had already blocked the plan. Both new regression cases failed before the fix. The harness now retains the finding when fresh evidence clears the earlier refusal. All 64 focused harness, runner and exact-claim tests passed after the fix.
+
 ## Merge boundary
 
 Keep live AWS and Bedrock calls disabled. The runner receives trusted callbacks. Production requester verification, credential issuance, cloud-backed qualifier evidence, managed Bedrock execution, co-sign completion and deployment are still separate integration work. The current CloudWatch adapter cannot authorize an idleness claim. The local SQLite store assumes private, persistent runner storage. There is no live WP5/WP6 acceptance or dogfood record from this PR.
+
+The standalone policy preview reads plan JSON without a provider schema and can conservatively refuse updates that include computed-only fields. Use the runner to verify the saved binary against the trusted schema. The separate Spike A setup and teardown scripts operate on a real account and are outside these checks.
