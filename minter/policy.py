@@ -33,7 +33,7 @@ from engine.types import (
     CredentialPath,
     EffectSet,
 )
-from minter.action_map import WILDCARD_RESOURCE_READS, Unsupported, mutating_actions, read_actions
+from minter.action_map import WILDCARD_RESOURCE_READS, Unsupported, mutating_actions, read_actions, update_actions
 
 
 # Data reads denied on "*". s3:GetObject is denied separately with a state-key carve-out.
@@ -136,7 +136,10 @@ def build_policy(effect: EffectSet, *, account_id: str, region: str, state_bucke
     star_reads: set[str] = set()
     for c in effect.changes:
         reads = set(read_actions(c.type))  # KeyError for an unsupported type
-        muts = mutating_actions(c.type, c.action)  # Unsupported for an unsupported action
+        if c.action is Action.UPDATE:  # only what the changed attributes need
+            muts = update_actions(c.type, c.changed_attributes)
+        else:
+            muts = mutating_actions(c.type, c.action)
         arn = _exact_arn(c, account_id, region)
         star_reads |= reads & WILDCARD_RESOURCE_READS
         grants[tuple(sorted((reads - WILDCARD_RESOURCE_READS) | set(muts)))].add(arn)

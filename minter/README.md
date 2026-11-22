@@ -28,6 +28,11 @@ consistency guard, not the verdict; the minter recomputes the verdict.
 - No Allow may carry `*` in a Resource except the reads with no resource-level support
   (`WILDCARD_RESOURCE_READS`, Resource exactly `["*"]`). `check_no_wildcard_grants` enforces this on
   every policy the builder returns.
+- UPDATE grants follow the plan's changed attributes (`action_map.UPDATE_ATTRIBUTE_ACTIONS`): a
+  tags-only Lambda update gets TagResource/UntagResource and no UpdateFunctionCode or
+  UpdateFunctionConfiguration. An attribute with no mapping (e.g. Lambda `role`, which needs
+  iam:PassRole) is `Unsupported`, so the CLI refuses (UNKNOWN). `ec2:ModifySecurityGroupRules` is not
+  granted: inline `ingress`/`egress` use authorize/revoke and the rule-description calls.
 - Protected tags are never changed with a minted key: the deploy role and the boundary deny the four
   keys on every tagging action (the comparator sends such changes to NEEDS-TWO).
 - The minimum data-read deny list lives in `policy.py`; the Terraform list in
@@ -60,3 +65,15 @@ whose key has any version or delete marker, before and after the write. A GOVERN
 deletion of a version leaves no trace in the listing; the head anchor covers that.
 
 Entries newer than the last published anchor can still be removed without detection.
+
+## Known limits (v1)
+- A NEEDS-TWO verdict for a protected-tag change (`group`, `env`, `role`, `min_capacity`) has no
+  apply path: the builder refuses it (`Unsupported`) and the deploy role and boundary deny those tag
+  keys. Co-signed tag changes are should-tier.
+- Object Lock retention is one day, GOVERNANCE mode: a principal with
+  `s3:BypassGovernanceRetention` can delete or overwrite an entry inside that day, and anyone can
+  once it expires. Detection, not prevention, covers this: the version checks catch a delete marker,
+  an overwrite or a reused mint nonce; the published head anchor catches permanent version deletion
+  below it. Entries newer than the last anchor and permanently deleted leave no trace.
+- If `publish = true` and configuration changes, the provider may call `lambda:PublishVersion`,
+  which is not granted: the apply fails closed.
