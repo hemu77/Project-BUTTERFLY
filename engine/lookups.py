@@ -12,12 +12,16 @@ ARNs, DNS) are invisible; that is why the agent's usage evidence exists as well.
 from __future__ import annotations
 
 import datetime as dt
+import math
+import re
+from enum import Enum
 from typing import Any, Callable, Optional, Protocol, runtime_checkable
 
 from botocore.exceptions import ClientError
 
 from engine.types import (
-    Action, BackupStatus, Change, EffectSet, GroupCapacity, LookupResults,
+    Action, BackupStatus, Change, Claim, EffectSet, GroupCapacity, LookupResults, Qualifier,
+    UsageEvidence,
 )
 
 MANDATORY: dict[Action, tuple[str, ...]] = {
@@ -52,6 +56,61 @@ def mandatory_for(change: Change) -> Optional[tuple[str, ...]]:
 
 
 THROTTLE_CODES = frozenset({"Throttling", "ThrottlingException", "TooManyRequestsException"})
+_LAMBDA_ARN = re.compile(r"arn:aws:lambda:us-east-1:[0-9]{12}:function:[A-Za-z0-9_-]{1,64}")
+_DAY = dt.timedelta(days=1)
+_USAGE_DAYS = 7
+_USAGE_MAX_AGE = dt.timedelta(minutes=5)
+
+
+class QualifierStatus(str, Enum):
+    NOT_REQUIRED = "not-required"
+    UNKNOWN = "unknown"
+    SATISFIED = "satisfied"
+    CONTRADICTED = "contradicted"
+
+
+def _requires_usage(claim: Claim) -> bool:
+    return (type(claim.qualifiers) is tuple and len(claim.qualifiers) == 1
+            and claim.qualifiers[0] is Qualifier.LAMBDA_IDLE_7D
+            and claim.describing_words == ())
+
+
+def _is_utc(value: object) -> bool:
+    return type(value) is dt.datetime and value.utcoffset() == dt.timedelta(0)
+
+
+def _usage_target(change: Change) -> bool:
+    return (type(change.action) is Action and change.action in (Action.DELETE, Action.UPDATE)
+            and type(change.type) is str and change.type == "aws_lambda_function" and type(change.arn) is str
+            and _LAMBDA_ARN.fullmatch(change.arn) is not None)
+
+
+def qualifier_status(claim: Claim, change: Change, lookups: LookupResults,
+                     plan_hash: str, now: Optional[dt.datetime]) -> QualifierStatus:
+    """The qualifier is satisfied only by fresh, complete, plan- and target-bound evidence."""
+    if claim.qualifiers == () and claim.describing_words == ():
+        return QualifierStatus.NOT_REQUIRED
+    if (not _requires_usage(claim) or not _usage_target(change) or not _is_utc(now)
+            or type(plan_hash) is not str or not plan_hash or lookups.plan_hash != plan_hash):
+        return QualifierStatus.UNKNOWN
+    evidence = lookups.usage.get(change.address)
+    if (type(evidence) is not UsageEvidence or evidence.qualifier is not Qualifier.LAMBDA_IDLE_7D
+            or type(evidence.plan_hash) is not str or evidence.plan_hash != plan_hash
+            or type(evidence.arn) is not str or evidence.arn != change.arn
+            or not all(_is_utc(t) for t in (evidence.window_start, evidence.window_end, evidence.collected_at))
+            or not (evidence.window_end <= evidence.collected_at <= now)
+            or now - evidence.window_end > _USAGE_MAX_AGE
+            or evidence.window_end - evidence.window_start != _USAGE_DAYS * _DAY
+            or type(evidence.daily_counts) is not tuple or len(evidence.daily_counts) != _USAGE_DAYS):
+        return QualifierStatus.UNKNOWN
+    for i, point in enumerate(evidence.daily_counts):
+        if (type(point) is not tuple or len(point) != 2 or not _is_utc(point[0])
+                or point[0] != evidence.window_start + i * _DAY
+                or type(point[1]) is not int or point[1] < 0):
+            return QualifierStatus.UNKNOWN
+    if any(count > 0 for _, count in evidence.daily_counts):
+        return QualifierStatus.CONTRADICTED
+    return QualifierStatus.SATISFIED
 
 
 def is_throttled(exc: BaseException) -> bool:
@@ -67,13 +126,17 @@ class Estate(Protocol):
     def dependents(self, arn: str) -> tuple[str, ...]: ...
     def backup_for(self, change: Change) -> Optional[BackupStatus]: ...
     def usage_last_days(self, arn: str, days: int) -> int: ...
+    def usage_evidence(self, plan_hash: str, arn: str, start: dt.datetime,
+                       end: dt.datetime) -> Optional[UsageEvidence]: ...
 
 
 # ---------------------------------------------------------------- orchestration
-def run_mandatory(effect: EffectSet, estate: Estate) -> LookupResults:
+def run_mandatory(effect: EffectSet, estate: Estate, *, claim: Optional[Claim] = None,
+                  now: Optional[dt.datetime] = None) -> LookupResults:
     capacities: dict[str, GroupCapacity] = {}
     dependents: dict[str, tuple[str, ...]] = {}
     backups: dict[str, BackupStatus] = {}
+    usage: dict[str, UsageEvidence] = {}
     missing: set[str] = set()
     group_cache: dict[tuple[str, str], Optional[GroupCapacity]] = {}
 
@@ -125,6 +188,13 @@ def run_mandatory(effect: EffectSet, estate: Estate) -> LookupResults:
                         backups[ch.address] = b
             except Exception:  # noqa: BLE001
                 missing.add(key)
+        try:
+            if isinstance(claim, Claim) and _requires_usage(claim) and _is_utc(now) and _usage_target(ch):
+                evidence = estate.usage_evidence(effect.plan_hash, ch.arn, now - _USAGE_DAYS * _DAY, now)
+                if evidence is not None:
+                    usage[ch.address] = evidence
+        except Exception:  # noqa: BLE001 - checked as absent by the comparator
+            pass
 
     return LookupResults(
         capacities=dict(sorted(capacities.items())),
@@ -132,6 +202,7 @@ def run_mandatory(effect: EffectSet, estate: Estate) -> LookupResults:
         backups=dict(sorted(backups.items())),
         missing=tuple(sorted(missing)),
         plan_hash=effect.plan_hash if isinstance(effect.plan_hash, str) else "",
+        usage=usage,
     )
 
 
@@ -144,6 +215,7 @@ class FakeEstate:
       dependents: {arn: [arn, ...]}
       backups:    {change address: BackupStatus}
       usage:      {arn: int}
+      usage_evidence: {arn: UsageEvidence}
       errors:     {(method_name, key): Exception}  raised when that call is made
     """
 
@@ -153,6 +225,7 @@ class FakeEstate:
         self._deps = spec.get("dependents", {})
         self._backups = spec.get("backups", {})
         self._usage = spec.get("usage", {})
+        self._usage_evidence = spec.get("usage_evidence", {})
         self._errors = spec.get("errors", {})
 
     def _maybe_raise(self, method: str, key: str) -> None:
@@ -179,7 +252,12 @@ class FakeEstate:
 
     def usage_last_days(self, arn: str, days: int) -> int:
         self._maybe_raise("usage_last_days", arn)
-        return int(self._usage.get(arn, 0))
+        return int(self._usage[arn])
+
+    def usage_evidence(self, plan_hash: str, arn: str, start: dt.datetime,
+                       end: dt.datetime) -> Optional[UsageEvidence]:
+        self._maybe_raise("usage_evidence", arn)
+        return self._usage_evidence.get(arn)
 
 
 # ---------------------------------------------------------------- real estate
@@ -298,12 +376,31 @@ class Boto3Estate:
         return None
 
     def usage_last_days(self, arn: str, days: int) -> int:
-        if not (arn.startswith("arn:aws:lambda") and ":function:" in arn):
-            raise ValueError(f"usage lookup supports Lambda functions only: {arn}")
-        end = self._now()
+        """Diagnostic total over complete UTC days. The caller's account remains unverified."""
+        if not _LAMBDA_ARN.fullmatch(arn) or type(days) is not int or days < 1:
+            raise ValueError("invalid Lambda usage target or window")
+        now = self._now()
+        if not _is_utc(now):
+            raise ValueError("usage clock must be UTC")
+        end = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = end - days * _DAY
         resp = self._cw.get_metric_statistics(
             Namespace="AWS/Lambda", MetricName="Invocations",
-            Dimensions=[{"Name": "FunctionName", "Value": arn.split(":function:")[1].split(":")[0]}],
-            StartTime=end - dt.timedelta(days=days), EndTime=end,
+            Dimensions=[{"Name": "FunctionName", "Value": arn.rsplit(":", 1)[1]}],
+            StartTime=start, EndTime=end,
             Period=86400, Statistics=["Sum"])
-        return int(sum(p["Sum"] for p in resp["Datapoints"]))
+        datapoints = resp["Datapoints"]
+        if not datapoints:
+            raise ValueError("no invocation datapoints")
+        if (len(datapoints) != days
+                or {p["Timestamp"] for p in datapoints} != {start + i * _DAY for i in range(days)}):
+            raise ValueError("incomplete invocation datapoints")
+        sums = [p["Sum"] for p in datapoints]
+        if any(type(n) not in (int, float) or not math.isfinite(n) or n < 0 or int(n) != n for n in sums):
+            raise ValueError("invalid invocation count")
+        return sum(int(n) for n in sums)
+
+    def usage_evidence(self, plan_hash: str, arn: str, start: dt.datetime,
+                       end: dt.datetime) -> Optional[UsageEvidence]:
+        # The current CloudWatch adapter cannot establish the account or complete daily coverage.
+        return None

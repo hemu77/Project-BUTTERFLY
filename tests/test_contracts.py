@@ -42,3 +42,11 @@ def test_claim_count_is_capped_at_forty():
     base = _load(ROOT / "fixtures" / "claim.valid.json")
     assert v.is_valid({**base, "max_count": 40})
     assert not v.is_valid({**base, "max_count": 41})
+
+
+def test_legacy_delete_claim_still_matches_contract():
+    v = _validator("claim")
+    base = _load(ROOT / "fixtures" / "claim.valid.json")
+    assert not v.is_valid({**base, "kind": "delete"})
+    base.pop("attribute_values")
+    assert v.is_valid({**base, "kind": "delete", "attributes": []})

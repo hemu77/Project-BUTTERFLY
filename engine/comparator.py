@@ -4,8 +4,8 @@ Fail closed: any internal error becomes UNKNOWN (never PASS). Agent findings can
 
 Rule codes used in Reason.rule (details are code-derived; free text never enters a detail):
   R1 claim not confirmed by author     R2 effect unknown or empty
-  R3 touched more/other than claimed   R4 floor / protected tag change
-  R5 backup shares fate with target    R6 always-two-people attribute, or an update value unknown until apply
+  R3 scope or value differs from claim R4 floor / protected tag change
+  R5 backup shares fate with target    R6 protected attribute or unverifiable update value
   R7 mandatory lookup missing          R8 count over 40 or daily budget (stage it)
   R9 change type out of scope          R10 internal error (fail closed)
   R11 agent finding present            R12 live dependent outside the plan
@@ -17,8 +17,9 @@ that is neither present in `lookups` nor listed in `lookups.missing` is UNKNOWN.
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
-from engine import attributes, lookups as lookups_mod, signatures
+from engine import attributes, claims, lookups as lookups_mod, signatures
 from engine.types import (
     PER_CHANGE_ROLE_MAX_RESOURCES,
     DAILY_BUDGET_PER_AUTHOR,
@@ -46,47 +47,7 @@ _SIG_RULE = {
 _TAG_ATTRS = ("tags", "tags_all")
 
 
-def _top(path: str) -> str:
-    return re.split(r"[.\[]", path, maxsplit=1)[0]
-
-
 _DESTRUCTIVE = (Action.DELETE, Action.REPLACE)
-_CLAIM_TAG_KEY = re.compile(r"""(tags_all|tags)\[(?:"(.*)"|'(.*)')\]""", re.S)
-
-
-def _claim_path(path: str) -> str:
-    """Claimed paths are compared as written, except the bracket spelling of one tag key
-    (`tags["a.b"]`) which becomes the parser's spelling (`tags.a.b`)."""
-    m = _CLAIM_TAG_KEY.fullmatch(path)
-    if m:
-        return f"{m.group(1)}.{m.group(2) if m.group(2) is not None else m.group(3)}"
-    return path
-
-
-def _covered(path: str, claimed: frozenset[str]) -> bool:
-    """Coverage on FULL paths, never by string prefix.
-
-    A bare attribute name (`tags`, `environment`) covers its whole subtree. Any more specific
-    claim covers only the identical path. Tag keys may contain '.', '[', ']' and spaces, so
-    `tags.owner` is a claim on the key "owner" and nothing else: not `tags.owner.cost` (key
-    "owner.cost") and not `tags.owner[1]`. Sub-path claims under other attributes are exact too.
-    """
-    return path in claimed or _top(path) in claimed
-
-
-def _tags_all_covered(change, attr, claimed: frozenset[str]) -> bool:
-    """The one explicit tags_all rule: tags_all[.k] is covered only when tags[.k] is claimed AND the
-    same change carries an identical tags[.k] change. A tags_all-only change (provider default_tags)
-    is not covered."""
-    p = attr.path
-    if not (p == "tags_all" or p.startswith("tags_all.")):
-        return False
-    mirror = "tags" + p[len("tags_all"):]
-    if not _covered(mirror, claimed):
-        return False
-    return any(o.path == mirror and o.before == attr.before and o.after == attr.after
-               and o.known_after_apply == attr.known_after_apply
-               for o in change.changed_attributes)
 
 
 def _claim_problems(claim) -> list[str]:
@@ -140,7 +101,7 @@ def _is_two_people(rtype: str, path: str) -> bool:
 
 def _protected_tag_keys_changed(attr) -> list[str]:
     """Protected tag keys touched by this attribute change, found by code (key by key)."""
-    top = _top(attr.path)
+    top = claims.top_path(attr.path)
     if top not in _TAG_ATTRS:
         return []
     if attr.known_after_apply:
@@ -155,7 +116,7 @@ def _protected_tag_keys_changed(attr) -> list[str]:
     return [key] if key in PROTECTED_TAG_KEYS else []
 
 
-def _decide(claim, effect, lookups, agent_findings, author_daily_used) -> Verdict:
+def _decide(claim, effect, lookups, agent_findings, author_daily_used, now) -> Verdict:
     unknown: set[tuple[str, str]] = set()
     refuse: set[tuple[str, str]] = set()
     two: set[tuple[str, str]] = set()
@@ -207,7 +168,14 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used) -> Verdic
     if count > claim.max_count:
         refuse.add(("R3", f"count {count} over claimed {claim.max_count}"))
 
-    claimed_attrs = frozenset(_claim_path(a) for a in claim.attributes)
+    claimed_attrs = frozenset(map(claims.claim_path, claim.attributes))
+    try:
+        expected = claims.attribute_values(claim.attributes, claim.attribute_values)
+        if expected is not None and claim.kind is not Action.UPDATE:
+            raise ValueError("attribute_values is only for updates")
+    except (TypeError, ValueError):
+        expected = None
+        unknown.add(("R1", "claim malformed: attribute_values"))
     destroyed_arns = {c.arn for c in changes if c.action in _DESTRUCTIVE and c.arn}
     for c in changes:
         if c.type != claim.type:
@@ -223,17 +191,16 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used) -> Verdic
             if outside:
                 refuse.add(("R12", f"{len(outside)} live dependent(s) of {c.address} outside the plan"))
         for a in c.changed_attributes:
-            if c.action == Action.UPDATE and a.known_after_apply:
-                # approvers cannot judge a value they cannot see: claimed or not, R6 or not
-                refuse.add(("R6", f"value unknown until apply: {a.path} of {c.address}"))
-            if not (_covered(a.path, claimed_attrs) or _tags_all_covered(c, a, claimed_attrs)):
-                refuse.add(("R3", f"attribute {a.path} of {c.address} not named"))
+            problem = claims.attribute_problem(c, a, claimed_attrs, expected)
+            if problem:
+                rule, detail = problem
+                refuse.add((rule, f"{detail}: {a.path} of {c.address}"))
             # 3. R6 unknown new value -> REFUSE
             if _is_two_people(c.type, a.path) and a.known_after_apply:
                 refuse.add(("R6", f"unknown new value for {a.path} of {c.address}"))
             elif _is_two_people(c.type, a.path):
                 two.add(("R6", f"two-person attribute {a.path} of {c.address}"))
-            if _top(a.path) in _TAG_ATTRS and a.known_after_apply:
+            if claims.top_path(a.path) in _TAG_ATTRS and a.known_after_apply:
                 refuse.add(("R6", f"unknown tag value in {a.path} of {c.address}"))
             elif _protected_tag_keys_changed(a) or attributes.is_protected_tag_change(a.path, a.before, a.after):
                 for k in _protected_tag_keys_changed(a) or ["unspecified"]:
@@ -243,6 +210,13 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used) -> Verdic
         for sig, _detail in signatures.detect(claim, effect, lookups):
             sigs.add(sig)
             refuse.add((_SIG_RULE[sig], f"signature {sig.value}"))
+
+    for c in changes:
+        status = lookups_mod.qualifier_status(claim, c, lookups, effect.plan_hash, now)
+        if status is lookups_mod.QualifierStatus.UNKNOWN:
+            unknown.add(("R7", "qualifier evidence missing, unsupported or invalid"))
+        elif status is lookups_mod.QualifierStatus.CONTRADICTED:
+            refuse.add(("R3", "Lambda invocations exceed the confirmed idle condition"))
 
     findings = tuple(agent_findings)
     if findings:
@@ -279,9 +253,11 @@ def decide(
     lookups: LookupResults,
     agent_findings: tuple[str, ...] = (),
     author_daily_used: int = 0,
+    *,
+    now: datetime | None = None,
 ) -> Verdict:
     try:
-        return _decide(claim, effect, lookups, agent_findings, author_daily_used)
+        return _decide(claim, effect, lookups, agent_findings, author_daily_used, now)
     except Exception as e:  # fail closed
         return Verdict(
             plan_hash=str(getattr(effect, "plan_hash", "")),

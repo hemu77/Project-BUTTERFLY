@@ -202,21 +202,22 @@ def test_unnamed_attribute_refused_named_ok():
     up = dict(action=Action.UPDATE)
     a = AttributeChange("memory_size", 128, 256)
     b = AttributeChange("timeout", 3, 9)
-    c = claim(kind=Action.UPDATE, attributes=("memory_size",))
+    c = claim(kind=Action.UPDATE, attributes=("memory_size",), attribute_values={"memory_size": 256})
     assert decide(c, eff(chg(0, changed_attributes=(a,), **up)), LookupResults()).outcome == Outcome.PASS
     v = decide(c, eff(chg(0, changed_attributes=(a, b), **up)), LookupResults())
     assert v.outcome == Outcome.REFUSE and "R3" in rules(v)
 
 
 def test_nested_path_uses_top_level_name():
-    c = claim(kind=Action.UPDATE, attributes=("environment",))
+    c = claim(kind=Action.UPDATE, attributes=("environment",),
+              attribute_values={"environment[0].variables.X": 2})
     a = AttributeChange("environment[0].variables.X", 1, 2)
     assert decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults()).outcome == Outcome.PASS
 
 
 # ---- R6 / tags ----
 def test_two_people_attribute_needs_two():
-    c = claim(kind=Action.UPDATE, attributes=("policy",))
+    c = claim(kind=Action.UPDATE, attributes=("policy",), attribute_values={"policy": "{1}"})
     a = AttributeChange("policy", "{}", "{1}")
     v = decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults())
     assert v.outcome == Outcome.NEEDS_TWO and "R6" in rules(v) and v.credential_path == CredentialPath.NONE
@@ -238,18 +239,20 @@ def test_unknown_value_two_people_not_unknown_class():
 
 @pytest.mark.parametrize("key", PROTECTED_TAG_KEYS)
 def test_protected_tag_key_by_key(key):
-    c = claim(kind=Action.UPDATE, attributes=("tags",))
+    c = claim(kind=Action.UPDATE, attributes=("tags",), attribute_values={"tags": {key: "2", "x": "1"}})
     a = AttributeChange("tags", {key: "1", "x": "1"}, {key: "2", "x": "1"})
     v = decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults())
     assert v.outcome == Outcome.NEEDS_TWO and any(key in r.detail for r in v.reasons)
 
 
 def test_unprotected_tag_change_passes_and_leaf_path():
-    c = claim(kind=Action.UPDATE, attributes=("tags",))
+    c = claim(kind=Action.UPDATE, attributes=("tags",), attribute_values={"tags": {"x": "2"}})
     ok = AttributeChange("tags", {"x": "1"}, {"x": "2"})
     assert decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(ok,))), LookupResults()).outcome == Outcome.PASS
     leaf = AttributeChange("tags.env", "test", "prod")
-    assert decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(leaf,))), LookupResults()).outcome == Outcome.NEEDS_TWO
+    leaf_claim = replace(c, attribute_values={"tags.env": "prod"})
+    assert decide(leaf_claim, eff(chg(0, action=Action.UPDATE, changed_attributes=(leaf,))),
+                  LookupResults()).outcome == Outcome.NEEDS_TWO
 
 
 def test_unknown_tag_map_refused():
@@ -326,6 +329,9 @@ def near_pass(draw):
                                                   before=st.just(1), after=st.just(2)), max_size=2)))
         chs.append(chg(i, action=draw(st.sampled_from([kind, kind, Action.CREATE])), changed_attributes=attrs,
                        env=draw(st.sampled_from(["test", "test", "prod"]))))
+    if kind is Action.UPDATE:
+        c = replace(c, attribute_values={attr.path: 2 for ch in chs for attr in ch.changed_attributes
+                                         if _covers(c.attributes, attr.path)})
     return c, eff(*chs)
 
 
@@ -353,6 +359,10 @@ def _check_pass_safe(c, e, v):
         assert ch.action == c.kind
         assert ch.group == c.selector and ch.type == c.type
         assert all(_covers(c.attributes, a.path) for a in ch.changed_attributes)
+        if ch.action is Action.UPDATE:
+            assert c.attribute_values is not None
+            assert all(a.path in c.attribute_values and a.after == c.attribute_values[a.path]
+                       for a in ch.changed_attributes)
 
 
 @given(claim_st, effect_st, lookup_st, findings_st, used_st)

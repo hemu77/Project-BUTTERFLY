@@ -3,6 +3,7 @@
 # to first successful call. The role is created by the minter-iam role (so its limits apply).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_trusted_runner
 guard_not_root
 load_ids
 O="$RESULTS/per_change_role.json"
@@ -16,7 +17,7 @@ terraform -chdir="$TF_DIR" plan -input=false -out="$P.tfplan" $(kind_vars bulk) 
 terraform -chdir="$TF_DIR" show -json "$P.tfplan" >"$P.plan.json"
 N=$(python3 -c 'import json,sys;print(sum(r["change"]["actions"]==["delete"] for r in json.load(open(sys.argv[1]))["resource_changes"]))' "$P.plan.json")
 [ "$N" -eq 20 ] || die "expected 20 deletes, plan has $N"
-"$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" role bulk20
+"$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" role bulk "$ACCOUNT"
 
 make_change_role "$NAME" "$P.policy.json"
 echo "role $NAME created"

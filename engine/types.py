@@ -6,6 +6,7 @@ Do not change a field without updating the matching schema and its fixtures in t
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
 from typing import Any, Optional
 
@@ -15,6 +16,10 @@ class Action(str, Enum):
     UPDATE = "update"
     CREATE = "create"
     REPLACE = "replace"
+
+
+class Qualifier(str, Enum):
+    LAMBDA_IDLE_7D = "lambda-idle-7d"
 
 
 class Outcome(str, Enum):
@@ -59,15 +64,20 @@ class Claim:
     max_count: int
     env: tuple[str, ...]
     attributes: tuple[str, ...] = ()  # attribute paths the ticket names, e.g. ("memory_size",)
-    describing_words: tuple[str, ...] = ()  # "idle", "old", "test" ... tested by the agent, never by code
+    describing_words: tuple[str, ...] = ()  # unresolved legacy descriptions fail closed
     confirmed_by_author: bool = False
+    attribute_values: dict[str, Any] | None = field(default=None, repr=False)  # exact desired update values
+    qualifiers: tuple[Qualifier, ...] = ()
+
+
+MISSING_AFTER = object()
 
 
 @dataclass(frozen=True)
 class AttributeChange:
     path: str  # dotted path, list indexes in brackets: "ingress[0].cidr_blocks"
     before: Any = None
-    after: Any = None
+    after: Any = MISSING_AFTER  # A missing value cannot match a confirmed JSON null.
     known_after_apply: bool = False
 
 
@@ -108,6 +118,19 @@ class BackupStatus:
 
 
 @dataclass(frozen=True)
+class UsageEvidence:
+    """Observed Lambda invocation counts, one completed bucket per day, from a trusted reader."""
+
+    plan_hash: str
+    arn: str
+    qualifier: Qualifier
+    window_start: datetime
+    window_end: datetime
+    collected_at: datetime
+    daily_counts: tuple[tuple[datetime, int], ...]
+
+
+@dataclass(frozen=True)
 class LookupResults:
     """Results of mandatory lookups, run by code against live AWS (never Terraform state)."""
 
@@ -116,6 +139,7 @@ class LookupResults:
     backups: dict[str, BackupStatus] = field(default_factory=dict)  # by address
     missing: tuple[str, ...] = ()  # mandatory lookups that failed or were throttled -> UNKNOWN
     plan_hash: str = ""  # the EffectSet.plan_hash these lookups were run for; mismatch -> UNKNOWN
+    usage: dict[str, UsageEvidence] = field(default_factory=dict)  # by change address
 
 
 @dataclass(frozen=True)

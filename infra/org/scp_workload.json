@@ -98,7 +98,8 @@
       "Resource": [
         "arn:aws:iam::*:role/butterfly-minter-iam",
         "arn:aws:iam::*:role/butterfly-plan",
-        "arn:aws:iam::*:role/butterfly-developer"
+        "arn:aws:iam::*:role/butterfly-developer",
+        "arn:aws:iam::*:role/butterfly-state-backend"
       ],
       "Condition": {
         "ArnNotLike": {

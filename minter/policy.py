@@ -23,6 +23,7 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
+from engine import claims
 from engine.types import (
     PER_CHANGE_ROLE_MAX_RESOURCES,
     ROLE_INLINE_POLICY_MAX_CHARS,
@@ -36,14 +37,14 @@ from engine.types import (
 from minter.action_map import WILDCARD_RESOURCE_READS, Unsupported, mutating_actions, read_actions, update_actions
 
 
-# Data reads denied on "*". s3:GetObject is denied separately with a state-key carve-out.
+# Workload credentials have no state access. The runner's backend role owns state and locking.
 # This is the MINIMUM list (it must fit the 2,048-char session policy). The Terraform list in
 # infra/modules/iam_workload/variables.tf (data_read_deny_actions) must cover every entry here;
 # tests/test_infra.py::test_terraform_data_read_deny_covers_policy_list enforces it.
 DENY_DATA_READS = (
     "dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:GetRecords", "dynamodb:Query", "dynamodb:Scan",
     "kinesis:GetRecords", "kms:Decrypt", "lambda:GetFunction",  # GetFunction returns a code download URL
-    "logs:FilterLogEvents", "logs:GetLogEvents", "s3:GetObjectVersion",
+    "logs:FilterLogEvents", "logs:GetLogEvents", "s3:GetObject", "s3:GetObjectVersion",
     "secretsmanager:GetSecretValue", "ssm:GetParameter*",
 )
 
@@ -151,13 +152,10 @@ def build_policy(effect: EffectSet, *, account_id: str, region: str, state_bucke
         # only actions with no resource-level support (WILDCARD_RESOURCE_READS)
         stmts.append({"Effect": "Allow", "Action": sorted(star_reads), "Resource": ["*"]})
 
-    state_arn = f"arn:aws:s3:::{state_bucket}/{state_key}"
+    state_bucket_arn = f"arn:aws:s3:::{state_bucket}"
     stmts += [
-        {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": [f"arn:aws:s3:::{state_bucket}"]},
-        {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"], "Resource": [state_arn]},
-        {"Effect": "Allow", "Action": ["s3:DeleteObject", "s3:PutObject"], "Resource": [state_arn + ".tflock"]},
+        {"Effect": "Deny", "Action": ["*"], "Resource": [state_bucket_arn, state_bucket_arn + "/*"]},
         {"Effect": "Deny", "Action": sorted(DENY_DATA_READS), "Resource": ["*"]},
-        {"Effect": "Deny", "Action": ["s3:GetObject"], "NotResource": [state_arn]},
         {"Effect": "Deny", "Action": ["*"], "Resource": list(butterfly_arns)},
         {"Effect": "Deny", "Action": ["iam:*"], "Resource": ["*"]},
     ]
@@ -184,31 +182,46 @@ class _Refuse(Exception):
 def _load_claim(path: str) -> dict:
     from jsonschema import Draft202012Validator
 
+    def unique_object(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate claim key")
+        return obj
+
     try:
-        claim = json.loads(Path(path).read_text())
+        claim = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_object)
     except (OSError, ValueError) as e:
         raise _Refuse(EXIT_USAGE, f"cannot read claim: {type(e).__name__}") from None
-    errors = list(Draft202012Validator(json.loads(_CLAIM_SCHEMA.read_text())).iter_errors(claim))
-    if errors:
-        raise _Refuse(EXIT_CLAIM, f"claim does not match contracts/claim.schema.json: {errors[0].message}")
+    if not Draft202012Validator(json.loads(_CLAIM_SCHEMA.read_text())).is_valid(claim):
+        raise _Refuse(EXIT_CLAIM, "claim does not match contracts/claim.schema.json")
     if claim["confirmed_by_author"] is not True:
         raise _Refuse(EXIT_CLAIM, "claim is not confirmed by its author")
     return claim
 
 
 def _check_claim(effect: EffectSet, claim: dict) -> None:
-    """Fail closed when the plan does anything the claim does not name (kind, type, env, group, count)."""
+    """Check scope, named attributes and confirmed update values before building a policy."""
     if len(effect.changes) > claim["max_count"]:
         raise _Refuse(EXIT_CLAIM, f"plan touches {len(effect.changes)} resources, claim allows {claim['max_count']}")
+    named = frozenset(map(claims.claim_path, claim["attributes"]))
+    try:
+        expected = claims.attribute_values(claim["attributes"], claim.get("attribute_values"))
+    except (TypeError, ValueError):
+        raise _Refuse(EXIT_CLAIM, "claim has invalid attribute_values") from None
     for c in effect.changes:
         if c.action.value != claim["kind"]:
             raise _Refuse(EXIT_CLAIM, f"{c.address}: action {c.action.value} is not the claimed {claim['kind']}")
         if c.type != claim["type"]:
             raise _Refuse(EXIT_CLAIM, f"{c.address}: type {c.type} is not the claimed {claim['type']}")
         if c.env not in claim["env"]:
-            raise _Refuse(EXIT_CLAIM, f"{c.address}: env tag {c.env!r} is not in the claimed env")
+            raise _Refuse(EXIT_CLAIM, f"{c.address}: env tag is not in the claimed env")
         if c.group != claim["selector"]:
-            raise _Refuse(EXIT_CLAIM, f"{c.address}: group tag {c.group!r} is not the claimed selector")
+            raise _Refuse(EXIT_CLAIM, f"{c.address}: group tag is not the claimed selector")
+        if c.action is Action.UPDATE:
+            for attr in c.changed_attributes:
+                problem = claims.attribute_problem(c, attr, named, expected)
+                if problem:
+                    raise _Refuse(EXIT_CLAIM, f"{c.address}: {problem[1]}: {attr.path}")
 
 
 def _write_atomic(path: str, text: str) -> None:
@@ -258,8 +271,8 @@ def _run(a: argparse.Namespace) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="python3 -m minter.policy", description="Build the minted-key policy "
-                                "for one plan. Exits non-zero, writing nothing, on any refusal.")
+    p = argparse.ArgumentParser(prog="python3 -m minter.policy", description="Preview a policy from plan JSON "
+                                "and a claim. Output does not authorize deploy credentials or apply.")
     p.add_argument("--plan", required=True, help="`terraform show -json PLANFILE` output")
     p.add_argument("--claim", required=True, help="claim JSON (contracts/claim.schema.json)")
     p.add_argument("--mode", required=True, choices=sorted(_MODES))

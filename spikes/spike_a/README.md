@@ -1,26 +1,23 @@
 # Spike A: a real apply under a plan-derived key
 
-Proves (or kills) the riskiest claim in PLAN.md. Runs in **AWS CloudShell**, us-east-1, as an
-IAM user or Identity Center role with admin-like rights in a **sandbox account**. Every script
-refuses to run as the account root user and says why. Every resource carries
-`butterfly-spike=a`. Results are written to `results/*.json` (account id is never recorded
-in full). Short-lived keys and plans live in `~/.butterfly-spike-a`, never in the repo.
+The live experiment in PLAN.md is pending. Scripts `03_apply.sh` through
+`08_boundary_negative.sh` refuse before any AWS or Terraform call until they can use the trusted
+runner. The AWS CloudShell experiment targets us-east-1 in a **sandbox account** and tags resources
+`butterfly-spike=a`. Setup and teardown retain their account and tag checks.
 
-Nothing here has been run against AWS: the scripts were syntax-checked (`bash -n`) and read for the
-tag and root rules; the policy CLI they call is unit-tested (`tests/test_policy.py`).
+There is no live AWS result. `02_build_policy.sh` runs an offline JSON policy preview with a
+synthetic claim. Its output grants no credential or apply authorization.
 
-## Before you start
-1. `git clone` the repo into CloudShell. `python3 --version` should be 3.12+ (the policy
-   builder needs it; if CloudShell has older, install 3.12 first).
-2. Policies come from `python3 -m minter.policy --plan PLAN.json --claim CLAIM.json --mode session|role
-   --out FILE --account-id ... --state-bucket ... --state-key ... --butterfly-arn ...` (called only from
-   `build_policy` in `lib.sh`; each step's claim is written by `write_claim`). It parses the plan with
-   `engine.effect.parse_plan` and exits non-zero, writing nothing, on UNKNOWN, a claim mismatch or
-   PolicyTooLarge. Spike state is local, so the S3 state-backend grants are not exercised here.
-3. Costs: everything is PAY_PER_REQUEST or free when idle; one secret is ~$0.40/month
-   prorated. Run teardown the same day.
+## Offline policy preview
 
-## Step order (exact)
+```bash
+./02_build_policy.sh PLAN_JSON OUT_PREVIEW_JSON session|role LABEL ACCOUNT_ID
+```
+
+Use Python 3.12 and an appropriate fixture for the label and account ID. The update fixture
+expects `timeout` to change to `5`. The script writes policy sizes to `results/policy_sizes.json`.
+
+## Planned live verification after integration
 | # | Script | What it does | Pass evidence |
 |---|---|---|---|
 | 1 | `./01_setup.sh` | installs Terraform 1.9.8 if absent, builds `build/fn.zip`, creates the tagged execution role `bf-spike-a-exec` with the CLI (no IAM type may appear in a plan), applies the spike estate (4 functions, 20 bulk functions, table, bucket, security group) and the IAM lockdown (`infra/envs/sandbox/iam`, in its own workspace `spike-a`), plants canary data | `results/setup.json` |

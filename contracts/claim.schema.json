@@ -58,9 +58,16 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z0-9_.\\[\\]]+$"
+        "minLength": 1
       },
       "uniqueItems": true
+    },
+    "attribute_values": {
+      "description": "Desired JSON after values keyed by exact changed paths. Required for an update to pass. Use tags paths for mirrored tags_all changes. An explicit null confirms removal.",
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      }
     },
     "describing_words": {
       "type": "array",
@@ -70,8 +77,22 @@
       },
       "maxItems": 8
     },
+    "qualifiers": {
+      "description": "Confirmed typed conditions. lambda-idle-7d requires complete evidence of zero invocations during seven rolling days for each existing Lambda target.",
+      "type": "array",
+      "items": {"enum": ["lambda-idle-7d"]},
+      "uniqueItems": true
+    },
     "confirmed_by_author": {
       "type": "boolean"
+    }
+  },
+  "if": {
+    "required": ["attribute_values"]
+  },
+  "then": {
+    "properties": {
+      "kind": { "const": "update" }
     }
   }
 }
