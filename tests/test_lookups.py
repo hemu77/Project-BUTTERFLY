@@ -163,7 +163,7 @@ def mk(service):
 @pytest.fixture
 def stubs():
     names = {"tagging": "resourcegroupstaggingapi", "lambda_": "lambda", "s3": "s3",
-             "dynamodb": "dynamodb", "cloudwatch": "cloudwatch"}
+             "dynamodb": "dynamodb", "cloudwatch": "cloudwatch", "dynamodbstreams": "dynamodbstreams"}
     clients = {k: mk(v) for k, v in names.items()}
     st = {k: Stubber(c) for k, c in clients.items()}
     for s in st.values():
@@ -253,6 +253,8 @@ def test_dependents_dynamodb_table_finds_stream_consumer_and_kinesis_destination
     st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
                                {"EventSourceArn": TBL_ARN})
     st["dynamodb"].add_response("describe_table", _table_desc(), {"TableName": "orders"})
+    st["dynamodbstreams"].add_response("list_streams", {"Streams": [
+        {"StreamArn": STREAM_ARN, "TableName": "orders", "StreamLabel": "l"}]}, {"TableName": "orders"})
     st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": [
         {"FunctionArn": FN_ARN}]}, {"EventSourceArn": STREAM_ARN})
     st["dynamodb"].add_response("describe_kinesis_streaming_destination", {
@@ -264,6 +266,58 @@ def test_dependents_dynamodb_table_finds_stream_consumer_and_kinesis_destination
     assert est.dependents(TBL_ARN) == tuple(sorted((KIN_ARN, FN_ARN)))
     for s_ in st.values():
         s_.assert_no_pending_responses()
+
+
+OLD1 = TBL_ARN + "/stream/2026-10-01T00:00:00.000"
+OLD2 = TBL_ARN + "/stream/2026-10-15T00:00:00.000"
+FN2 = "arn:aws:lambda:us-east-1:111122223333:function:old-consumer"
+
+
+def test_dependents_dynamodb_checks_every_stream_not_only_latest(stubs):
+    est, st, _ = stubs
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
+                               {"EventSourceArn": TBL_ARN})
+    st["dynamodb"].add_response("describe_table", _table_desc(stream=False), {"TableName": "orders"})
+    # two pages; the consumer sits on an OLDER stream, and the table has no latest stream now
+    st["dynamodbstreams"].add_response("list_streams", {"Streams": [
+        {"StreamArn": OLD1, "TableName": "orders", "StreamLabel": "a"}], "LastEvaluatedStreamArn": OLD1},
+        {"TableName": "orders"})
+    st["dynamodbstreams"].add_response("list_streams", {"Streams": [
+        {"StreamArn": OLD2, "TableName": "orders", "StreamLabel": "b"}]},
+        {"TableName": "orders", "ExclusiveStartStreamArn": OLD1})
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
+                               {"EventSourceArn": OLD1})
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": [
+        {"FunctionArn": FN2}]}, {"EventSourceArn": OLD2})
+    st["dynamodb"].add_response("describe_kinesis_streaming_destination", {
+        "TableName": "orders", "KinesisDataStreamDestinations": []}, {"TableName": "orders"})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    assert est.dependents(TBL_ARN) == (FN2,)
+    for s_ in st.values():
+        s_.assert_no_pending_responses()
+
+
+def test_dependents_list_streams_failure_or_loop_is_missing(stubs):
+    est, st, _ = stubs
+    c = Change(address="aws_dynamodb_table.orders", type="aws_dynamodb_table", action=Action.DELETE,
+               env="prod", group="g", role=None, arn=TBL_ARN, name="orders", reversible=False)
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []})
+    st["dynamodb"].add_response("describe_table", _table_desc())
+    st["dynamodbstreams"].add_client_error("list_streams", service_error_code="LimitExceededException")
+    with pytest.raises(ClientError):
+        est.dependents(TBL_ARN)
+    # a paging token that repeats must not loop forever and must not pass silently
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []})
+    st["dynamodb"].add_response("describe_table", _table_desc())
+    for _ in range(2):
+        st["dynamodbstreams"].add_response("list_streams", {"Streams": [], "LastEvaluatedStreamArn": OLD1})
+    with pytest.raises(RuntimeError):
+        est.dependents(TBL_ARN)
+
+
+def test_boto3_estate_requires_streams_client():
+    with pytest.raises(TypeError):
+        Boto3Estate(tagging=None, lambda_=None, s3=None, dynamodb=None, cloudwatch=None)
 
 
 def test_dependents_dynamodb_stream_lookup_failure_is_missing(stubs):

@@ -5,7 +5,7 @@ Fail closed: any internal error becomes UNKNOWN (never PASS). Agent findings can
 Rule codes used in Reason.rule (details are code-derived; free text never enters a detail):
   R1 claim not confirmed by author     R2 effect unknown or empty
   R3 touched more/other than claimed   R4 floor / protected tag change
-  R5 backup shares fate with target    R6 always-two-people attribute
+  R5 backup shares fate with target    R6 always-two-people attribute, or an update value unknown until apply
   R7 mandatory lookup missing          R8 count over 40 or daily budget (stage it)
   R9 change type out of scope          R10 internal error (fail closed)
   R11 agent finding present            R12 live dependent outside the plan
@@ -219,6 +219,9 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used) -> Verdic
             if outside:
                 refuse.add(("R12", f"{len(outside)} live dependent(s) of {c.address} outside the plan"))
         for a in c.changed_attributes:
+            if c.action == Action.UPDATE and a.known_after_apply:
+                # approvers cannot judge a value they cannot see: claimed or not, R6 or not
+                refuse.add(("R6", f"value unknown until apply: {a.path} of {c.address}"))
             if not (_covered(a.path, claimed_attrs) or _tags_all_covered(c, a, claimed_attrs)):
                 refuse.add(("R3", f"attribute {a.path} of {c.address} not named"))
             # 3. R6 unknown new value -> REFUSE
