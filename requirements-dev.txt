@@ -1,2 +1,5 @@
 jsonschema>=4.21,<5
 pytest>=8,<9
+hypothesis>=6,<7
+python-hcl2>=4,<8
+boto3>=1.34
