@@ -8,7 +8,9 @@ Structural bans (no path reasoning, version 1 needs none of these):
 - every file-reading function (file, fileexists, fileset, filebase64, filesha*, filemd5,
   templatefile, ...) and every namespaced call (`provider::`, `core::`), anywhere in a template
   string, in values AND object keys, in .tf and .tf.json;
-- a root module without an explicit `backend "s3"` (the implicit local backend reads local state);
+- a root module without an explicit `backend "s3"` (the implicit local backend reads local state),
+  and any argument inside it (it must be an empty, partial configuration);
+- the whole-identifier tokens `provisioner` and `external`, anywhere in the text;
 - a `.terraform.lock.hcl` naming any provider outside the allow-list;
 - any resource type outside attributes.SUPPORTED_TYPES.
 
@@ -25,7 +27,10 @@ Runner contract (two phases; the plan never runs unless both pass):
 1. scan_source(checkout) on the fresh checkout, BEFORE `terraform init`. Rejects any `.terraform/`
    directory, any `*.tfstate*` file, any symlink and `terraform.d/**` anywhere, with no exceptions,
    and every non-local module source (init would fetch it before any check), plus every rule above.
-2. `terraform init -plugin-dir=<trusted mirror> -input=false`. `-plugin-dir` disables every
+2. `terraform init -plugin-dir=<trusted mirror> -backend-config=<runner's own file> -input=false`.
+   The checkout's `backend "s3" {}` must be empty (partial configuration): bucket, key, region,
+   role and every other backend argument come only from the trusted runner's own config, never
+   from the checkout. `-plugin-dir` disables every
    registry/network provider install; never rely on TF_PLUGIN_CACHE_DIR (a cache miss downloads).
 3. scan_initialized(checkout, trusted_plugin_dir) after init, before plan. Everything in phase 1
    except the `.terraform/` ban, plus: every entry under `.terraform/providers` is a directory on the
@@ -67,6 +72,10 @@ ALLOWED_BACKENDS = frozenset({"s3"})
 ALLOWED_PROVIDER_ARGS = frozenset({
     "region", "alias", "default_tags", "ignore_tags", "allowed_account_ids", "forbidden_account_ids",
 })
+# The checkout's `backend "s3"` block must be EMPTY (partial configuration): every argument comes
+# from the trusted runner via `terraform init -backend-config=...`, never from the checkout.
+SOURCE_BACKEND_ARGS: frozenset[str] = frozenset()
+# Arguments the runner may supply; only used to validate `.terraform/terraform.tfstate` after init.
 ALLOWED_BACKEND_ARGS = frozenset({
     "bucket", "key", "region", "encrypt", "kms_key_id", "dynamodb_table", "use_lockfile",
     "workspace_key_prefix",
@@ -227,6 +236,9 @@ _LEX_FILE_CALL = re.compile(r"(?<![A-Za-z0-9_-])(" + "|".join(sorted(FILE_FUNCTI
                             re.DOTALL)
 _LEX_NS_CALL = re.compile(r"::" + _GAP + r"[A-Za-z_][A-Za-z0-9_-]*" + _GAP + r"\(", re.DOTALL)
 _LEX_RESERVED = re.compile(r"(?<![A-Za-z0-9_-])__")
+# Whole-identifier tokens rejected anywhere (strings and comments too), whatever a parser makes of them.
+_LEX_PROVISIONER = re.compile(r"(?<![A-Za-z0-9_-])provisioner(?![A-Za-z0-9_-])")
+_LEX_EXTERNAL = re.compile(r"(?<![A-Za-z0-9_-])external(?![A-Za-z0-9_-])")
 LEXICAL_SUFFIXES = (".tf", ".tf.json", ".tfvars", ".tfvars.json")
 
 
@@ -238,6 +250,10 @@ def _lexical(text: str) -> set[tuple[str, str]]:
         out.add((R_FILE_FN, f"file-reading function {m.group(1)}( in the file text"))
     if _LEX_NS_CALL.search(text):
         out.add((R_PROVIDER_FN, "namespaced (::) function call in the file text"))
+    if _LEX_PROVISIONER.search(text):
+        out.add((R_PROVISIONER, "token 'provisioner' in the file text"))
+    if _LEX_EXTERNAL.search(text):
+        out.add((R_DATA_EXTERNAL, "token 'external' in the file text"))
     if _LEX_RESERVED.search(text):
         out.add((R_RESERVED, "token starting with '__' (reserved by the parser) in the file text"))
     return out
@@ -412,7 +428,7 @@ def _analyse(doc: dict, file_dir: Path, root_real: Path, modules: _ModuleCache |
             if bname not in ALLOWED_BACKENDS:
                 add(R_BACKEND, f"backend '{bname}' is not allowed (only s3)")
             else:
-                check_args(bbody, ALLOWED_BACKEND_ARGS, R_BACKEND_ARG, f"backend '{bname}'")
+                check_args(bbody, SOURCE_BACKEND_ARGS, R_BACKEND_ARG, f"backend '{bname}' (must be empty)")
         if _get(body, "cloud") is not None:
             add(R_BACKEND, "cloud block is not allowed (only an s3 backend)")
         for rp in (_get(body, "required_providers"),):
