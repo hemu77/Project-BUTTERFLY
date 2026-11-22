@@ -5,6 +5,7 @@ import pytest
 
 from engine.types import (
     ROLE_INLINE_POLICY_MAX_CHARS,
+    AttributeChange,
     SESSION_POLICY_MAX_CHARS,
     Action,
     Change,
@@ -28,10 +29,15 @@ KW = dict(account_id=ACCT, region=REGION, state_bucket=SB, state_key=SK, butterf
 SG_ARN = f"arn:aws:ec2:{REGION}:{ACCT}:security-group/sg-0abc1234def56789a"
 
 
-def lam(i, action=Action.DELETE):
+def ac(*paths):
+    return tuple(AttributeChange(p, 1, 2) for p in paths)
+
+
+def lam(i, action=Action.DELETE, attrs=("timeout",)):
     n = f"w-{i:02d}"
     return Change(f"aws_lambda_function.w[{i}]", "aws_lambda_function", action, "test", "g", "primary",
-                  f"arn:aws:lambda:{REGION}:{ACCT}:function:{n}", n)
+                  f"arn:aws:lambda:{REGION}:{ACCT}:function:{n}", n,
+                  ac(*attrs) if action is Action.UPDATE else ())
 
 
 def eff(*changes, **kw):
@@ -46,11 +52,11 @@ def mixed():
     return eff(
         lam(1),
         Change("t", "aws_dynamodb_table", Action.UPDATE, "test", "g", None,
-               f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders", "orders"),
+               f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders", "orders", ac("billing_mode")),
         Change("b", "aws_s3_bucket", Action.DELETE, "test", "g", None, "arn:aws:s3:::old-bucket", "old-bucket"),
-        Change("sg", "aws_security_group", Action.UPDATE, "test", "g", None, SG_ARN, "sg"),
+        Change("sg", "aws_security_group", Action.UPDATE, "test", "g", None, SG_ARN, "sg", ac("ingress")),
         Change("lc", "aws_s3_bucket_lifecycle_configuration", Action.UPDATE, "test", "g", None,
-               "arn:aws:s3:::old-bucket", "old-bucket"),
+               "arn:aws:s3:::old-bucket", "old-bucket", ac("rule[0].status")),
         Change("bp", "aws_s3_bucket_policy", Action.DELETE, "test", "g", None,
                "arn:aws:s3:::old-bucket", "old-bucket"),
     )
@@ -307,16 +313,20 @@ def test_s3_bucket_update_unsupported():
 
 
 def _all_generated_policies():
-    sg_upd = Change("sg", "aws_security_group", Action.UPDATE, "t", "g", None, SG_ARN, "sg")
+    sg_upd = Change("sg", "aws_security_group", Action.UPDATE, "t", "g", None, SG_ARN, "sg",
+                    ac("ingress", "egress", "tags.owner"))
     sg_del = Change("sg", "aws_security_group", Action.DELETE, "t", "g", None, SG_ARN, "sg")
     tbl = lambda a: Change("t", "aws_dynamodb_table", a, "t", "g", None,
-                           f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders", "orders")
+                           f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders", "orders",
+                           ac("ttl", "billing_mode", "point_in_time_recovery", "tags.x") if a is Action.UPDATE else ())
     bkt = Change("b", "aws_s3_bucket", Action.DELETE, "t", "g", None, "arn:aws:s3:::old-bucket", "old-bucket")
     lc = Change("lc", "aws_s3_bucket_lifecycle_configuration", Action.UPDATE, "t", "g", None,
-                "arn:aws:s3:::old-bucket", "old-bucket")
+                "arn:aws:s3:::old-bucket", "old-bucket", ac("rule"))
     bp = Change("bp", "aws_s3_bucket_policy", Action.DELETE, "t", "g", None, "arn:aws:s3:::old-bucket", "old-bucket")
     effects = [lambdas(n) for n in (1, 3, 10, 11, 25, 40)]
-    effects += [eff(*[lam(i, Action.UPDATE) for i in range(5)]), mixed(), eff(sg_upd), eff(sg_del),
+    effects += [eff(*[lam(i, Action.UPDATE) for i in range(5)]),
+                eff(lam(1, Action.UPDATE, ("filename", "source_code_hash", "tags.owner", "memory_size",
+                                           "reserved_concurrent_executions"))), mixed(), eff(sg_upd), eff(sg_del),
                 eff(tbl(Action.DELETE)), eff(tbl(Action.UPDATE)), eff(bkt), eff(lc), eff(bp)]
     return [build_policy(e, enforce_size=False, **KW) for e in effects]
 
@@ -563,3 +573,101 @@ def test_cli_runs_as_module(tmp_path):
                         "--state-bucket", SB, "--state-key", SK, "--butterfly-arn", BFLY[0]],
                        cwd=ROOT, capture_output=True, text=True)
     assert r.returncode != 0 and not (tmp_path / "q.json").exists()
+
+
+
+# ---------- update grants follow the changed attributes ----------
+def _update_actions(change):
+    p = build_policy(eff(change), **KW)
+    return {a for s in allows(p) for a in s["Action"] if not a.startswith("s3:")} - set(
+        action_map.read_actions(change.type))
+
+
+LAMBDA_ALL_UPDATE = {"lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:TagResource",
+                     "lambda:UntagResource", "lambda:PutFunctionConcurrency", "lambda:DeleteFunctionConcurrency"}
+
+
+@pytest.mark.parametrize("attrs,expected", [
+    (("tags.owner",), {"lambda:TagResource", "lambda:UntagResource"}),
+    (("tags.owner", "tags_all.owner"), {"lambda:TagResource", "lambda:UntagResource"}),
+    (("timeout",), {"lambda:UpdateFunctionConfiguration"}),
+    (("environment[0].variables.X",), {"lambda:UpdateFunctionConfiguration"}),
+    (("source_code_hash",), {"lambda:UpdateFunctionCode"}),
+    (("filename", "source_code_hash", "last_modified"), {"lambda:UpdateFunctionCode"}),
+    (("image_uri",), {"lambda:UpdateFunctionCode"}),
+    (("architectures",), {"lambda:UpdateFunctionCode"}),
+    (("reserved_concurrent_executions",), {"lambda:PutFunctionConcurrency", "lambda:DeleteFunctionConcurrency"}),
+    (("memory_size", "s3_key"), {"lambda:UpdateFunctionConfiguration", "lambda:UpdateFunctionCode"}),
+])
+def test_lambda_update_grants_only_what_attributes_need(attrs, expected):
+    assert _update_actions(lam(1, Action.UPDATE, attrs)) == expected
+
+
+def test_tags_only_lambda_update_grants_no_code_or_config_update():
+    got = _update_actions(lam(1, Action.UPDATE, ("tags.owner",)))
+    assert "lambda:UpdateFunctionCode" not in got and "lambda:UpdateFunctionConfiguration" not in got
+
+
+@pytest.mark.parametrize("attrs,expected", [
+    (("ttl",), {"dynamodb:UpdateTimeToLive"}),
+    (("ttl[0].enabled",), {"dynamodb:UpdateTimeToLive"}),
+    (("point_in_time_recovery",), {"dynamodb:UpdateContinuousBackups"}),
+    (("billing_mode", "read_capacity"), {"dynamodb:UpdateTable"}),
+    (("global_secondary_index",), {"dynamodb:UpdateTable"}),
+    (("tags.owner",), {"dynamodb:TagResource", "dynamodb:UntagResource"}),
+])
+def test_dynamodb_update_grants_only_what_attributes_need(attrs, expected):
+    c = Change("t", "aws_dynamodb_table", Action.UPDATE, "t", "g", None,
+               f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders", "orders", ac(*attrs))
+    assert _update_actions(c) == expected
+
+
+@pytest.mark.parametrize("attrs,expected", [
+    (("ingress",), {"ec2:AuthorizeSecurityGroupIngress", "ec2:RevokeSecurityGroupIngress",
+                    "ec2:UpdateSecurityGroupRuleDescriptionsIngress"}),
+    (("egress[0].cidr_blocks",), {"ec2:AuthorizeSecurityGroupEgress", "ec2:RevokeSecurityGroupEgress",
+                                  "ec2:UpdateSecurityGroupRuleDescriptionsEgress"}),
+    (("tags.owner",), {"ec2:CreateTags", "ec2:DeleteTags"}),
+])
+def test_security_group_update_grants_only_what_attributes_need(attrs, expected):
+    c = Change("sg", "aws_security_group", Action.UPDATE, "t", "g", None, SG_ARN, "sg", ac(*attrs))
+    assert _update_actions(c) == expected
+
+
+@pytest.mark.parametrize("type_,attrs", [
+    ("aws_lambda_function", ("role",)),  # needs iam:PassRole
+    ("aws_lambda_function", ("code_signing_config_arn",)),
+    ("aws_lambda_function", ("no_such_attribute",)),
+    ("aws_lambda_function", ()),  # an update that changes nothing visible
+    ("aws_lambda_function", ("tags.env",)),  # protected tag key: NEEDS-TWO, no v1 apply path
+    ("aws_lambda_function", ("tags_all.min_capacity",)),
+    ("aws_dynamodb_table", ("replica",)),
+    ("aws_dynamodb_table", ("tags.group",)),
+    ("aws_security_group", ("tags.role",)),
+    ("aws_security_group", ("unknown_attr",)),
+])
+def test_unmapped_or_protected_update_attribute_unsupported(type_, attrs):
+    arn = {"aws_lambda_function": f"arn:aws:lambda:{REGION}:{ACCT}:function:w",
+           "aws_dynamodb_table": f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders",
+           "aws_security_group": SG_ARN}[type_]
+    c = Change("x", type_, Action.UPDATE, "t", "g", None, arn, "w", ac(*attrs))
+    with pytest.raises(Unsupported):
+        build_policy(eff(c), **KW)
+
+
+def test_whole_tags_map_change_touching_protected_key_unsupported():
+    c = Change("x", "aws_lambda_function", Action.UPDATE, "t", "g", None,
+               f"arn:aws:lambda:{REGION}:{ACCT}:function:w", "w",
+               (AttributeChange("tags", None, {"env": "prod", "owner": "a"}),))
+    with pytest.raises(Unsupported):
+        build_policy(eff(c), **KW)
+    ok = Change("x", "aws_lambda_function", Action.UPDATE, "t", "g", None,
+                f"arn:aws:lambda:{REGION}:{ACCT}:function:w", "w",
+                (AttributeChange("tags", None, {"owner": "a"}),))
+    assert _update_actions(ok) == {"lambda:TagResource", "lambda:UntagResource"}
+
+
+def test_update_union_equals_ceiling_set():
+    """mutating_actions(type, UPDATE) is the union of every attribute's actions (the ceiling)."""
+    for t, m in action_map.UPDATE_ATTRIBUTE_ACTIONS.items():
+        assert set(action_map.mutating_actions(t, Action.UPDATE)) == {a for acts in m.values() for a in acts}
