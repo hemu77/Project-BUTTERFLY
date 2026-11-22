@@ -21,3 +21,7 @@ output "minter_iam_role_arn" {
 output "estate_lambda_exec_role_arn" {
   value = aws_iam_role.estate_lambda_exec.arn
 }
+
+output "backend_role_arn" {
+  value = module.iam_workload.backend_role_arn
+}

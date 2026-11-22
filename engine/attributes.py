@@ -74,7 +74,7 @@ _S3_BUCKET = frozenset({
 ALWAYS_TWO_PEOPLE: dict[str, frozenset[str]] = {
     "aws_lambda_function": _LAMBDA,
     "aws_dynamodb_table": frozenset({
-        "point_in_time_recovery", "deletion_protection", "ttl", "replica",
+        "point_in_time_recovery", "deletion_protection", "deletion_protection_enabled", "ttl", "replica",
         "server_side_encryption", "kms_key_arn", "import_table",
     }),
     "aws_s3_bucket": _S3_BUCKET | frozenset({"public_access_block", "block_public_acls",

@@ -71,8 +71,8 @@ def _role(value: object) -> Optional[str]:
 def _says_primary(claim: Claim) -> bool:
     """True only if the claim's selector (a group tag value) has "primary" as a whole word.
 
-    Describing words are never consulted: they are model-extracted free text, tested by the
-    agent and never by code (types.Claim), and "do not touch the primary" contains "primary".
+    Legacy free text cannot authorize a primary change. Only the confirmed selector
+    identifies the intended group.
     """
     if not isinstance(claim.selector, str):
         return False

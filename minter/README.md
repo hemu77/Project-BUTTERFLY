@@ -4,20 +4,49 @@ See PLAN.md (WP5) for what belongs here.
 
 | File | What it does |
 |---|---|
-| `policy.py` | EffectSet to minted-key policy. CLI: `python3 -m minter.policy` (see below). |
+| `policy.py` | EffectSet to bounded policy. The standalone CLI previews the policy. |
 | `action_map.py` | exact mutating and read actions per supported Terraform type |
 | `ledger.py` | hash-chained dogfood log (S3 Object Lock) and single-use mint ledger |
+| `runner.py` | saved-plan gate and local single-use authorization store |
 
-## Policy CLI
+## Policy preview CLI
 ```
 python3 -m minter.policy --plan PLAN.json --claim CLAIM.json --mode session|role --out POLICY.json \
   --account-id 123456789012 --state-bucket BUCKET --state-key KEY --butterfly-arn ARN [--butterfly-arn ARN ...]
 ```
-`PLAN.json` is `terraform show -json <planfile>`; the EffectSet comes from `engine.effect.parse_plan`.
-Prints one JSON line (`chars`, `limit_chars`, `percent_of_limit`, `credential_path`). Writes the policy
-only on success. Exit codes: 2 bad input, 3 UNKNOWN (plan, unsupported type, untrusted ARN), 4
-PolicyTooLarge, 5 claim mismatch or wrong `--mode`, 6 engine not importable. The claim check is a
-consistency guard, not the verdict; the minter recomputes the verdict.
+`PLAN.json` is `terraform show -json <planfile>`. The CLI checks supplied JSON and previews the policy
+shape. A preview file grants no authorization to issue credentials or apply. The CLI prints one JSON
+line with `chars`, `limit_chars`, `percent_of_limit`, and `credential_path`. It writes the preview on
+success. Exit codes are 2 bad input, 3 UNKNOWN (plan, unsupported type, untrusted ARN), 4
+PolicyTooLarge, 5 claim mismatch or wrong `--mode`, and 6 engine not importable.
+
+## Offline saved-plan gate
+
+The trusted service constructs `Runner` in its own process. Only the service can access the staging
+directory, the `AuthorizationStore` SQLite file and its parent, the policy target configuration, the
+provider schema, and the credential and apply callbacks. Reuse the same private local database across
+runner instances and restarts. It retains consumed confirmations.
+
+- `authorize(source, expected_plan_hash, confirmation_id)` takes the managed saved-plan artifact
+  produced by the trusted planner after its configuration scan. It snapshots the file and checks the
+  supplied binary SHA-256. `TerraformShow(executable, workdir)` decodes that snapshot with an absolute,
+  trusted executable and initialized working directory. Plan JSON stays inside the process.
+- The trusted `confirm` adapter verifies the exact confirmation ID, current ticket revision,
+  author identity and requester membership, and the author's approval of the full typed claim.
+  Its `ConfirmedClaim` pins the reviewed binary SHA-256. Each approval has one canonical ID.
+  The trusted `findings` adapter retrieves persisted findings by binary plan hash and ticket hash.
+  The runner recomputes the effects, mandatory lookups, verdict, and sized policy. Only PASS
+  reserves the confirmation and returns an opaque nonce.
+- `apply(nonce, source)` verifies a fresh snapshot and the bound confirmation, policy, and expiry.
+  It rechecks current findings, mandatory lookups, and author budget. It commits a single-use
+  consume before entering the credential callback. Before the apply callback it verifies the
+  snapshot, confirmation, policy, verdict, and expiry again. The credential callback provides a
+  context manager so cleanup runs even when the checks refuse. A failure after consumption requires
+  a new confirmation.
+
+The offline tests use in-process credential and apply doubles. Connecting a real credential issuer,
+Terraform apply, ticket service, or hosted authorization storage is pending. Spike A shell issuance
+and apply paths are disabled pending those integrations.
 
 ## Decisions
 - `lambda:GetFunction` is denied in every minted key, the plan role and the developer role (code

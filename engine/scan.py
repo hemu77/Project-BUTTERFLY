@@ -78,7 +78,7 @@ SOURCE_BACKEND_ARGS: frozenset[str] = frozenset()
 # Arguments the runner may supply; only used to validate `.terraform/terraform.tfstate` after init.
 ALLOWED_BACKEND_ARGS = frozenset({
     "bucket", "key", "region", "encrypt", "kms_key_id", "dynamodb_table", "use_lockfile",
-    "workspace_key_prefix",
+    "workspace_key_prefix", "profile",
 })
 # Terraform's implicit local provider mirror in the working directory: a committed binary there
 # would be installed as hashicorp/aws.
@@ -354,7 +354,7 @@ def _load(path: Path) -> dict:
             return d
         doc = json.loads(text, object_pairs_hook=no_dups)
     else:
-        doc = _strip_comments(hcl2.loads(text))
+        doc = _strip_comments(hcl2.loads(text.replace("\r\n", "\n")))
     if not isinstance(doc, dict):
         raise ValueError("top level is not an object")
     return doc
@@ -468,7 +468,7 @@ def _has_s3_backend(doc: dict) -> bool:
 
 
 def _check_lock(path: Path) -> set[tuple[str, str]]:
-    doc = _strip_comments(hcl2.loads(path.read_bytes().decode("utf-8")))
+    doc = _load(path)
     out = set()
     for key in doc:
         if _key(key) != "provider":
@@ -490,6 +490,7 @@ def _is_init_backend_metadata(path: Path) -> bool:
         b = d["backend"]
         return (isinstance(d, dict) and set(d) <= _INIT_BACKEND_KEYS and b.get("type") == "s3"
                 and isinstance(b.get("config"), dict)
+                and b["config"].get("profile") in (None, "butterfly-state")
                 and all(v is None or k in ALLOWED_BACKEND_ARGS for k, v in b["config"].items())
                 and set(b) <= {"type", "config", "hash"})
     except Exception:

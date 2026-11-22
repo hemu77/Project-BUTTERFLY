@@ -18,16 +18,15 @@ export AWS_DEFAULT_REGION="$REGION" AWS_PAGER=""
 # CloudShell has about 1 GB of home storage: keep one copy of the AWS provider.
 export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
 export TF_IN_AUTOMATION=1
-mkdir -p "$RESULTS" "$STATE" "$TF_PLUGIN_CACHE_DIR"
-chmod 700 "$STATE"
 export PATH="$HOME/.local/bin:$PATH"
 
-# Policy builder: python3 -m minter.policy (minter/policy.py). It parses the plan with
-# engine.effect.parse_plan, checks it against the claim, and exits non-zero (writing nothing) on
-# UNKNOWN, claim mismatch or PolicyTooLarge. The spike keeps LOCAL Terraform state, so the state
-# statements name a key that does not exist ($BUCKET/spike-a/no-remote-state): the S3 backend
-# grants are not exercised here (WP5 does that).
-build_policy() { # PLAN_JSON OUT_FILE MODE(session|role) CLAIM_JSON
+prepare_state() {
+  mkdir -p "$RESULTS" "$STATE" "$TF_PLUGIN_CACHE_DIR"
+  chmod 700 "$STATE"
+}
+
+# Offline JSON preview. Spike state is local, so the backend key is a placeholder.
+preview_policy() { # PLAN_JSON OUT_FILE MODE(session|role) CLAIM_JSON
   (cd "$REPO_ROOT" && python3 -m minter.policy --plan "$1" --claim "$4" --mode "$3" --out "$2" \
     --account-id "$ACCOUNT" --region "$REGION" \
     --state-bucket "$BUCKET" --state-key "spike-a/no-remote-state" \
@@ -40,12 +39,13 @@ build_policy() { # PLAN_JSON OUT_FILE MODE(session|role) CLAIM_JSON
 # Deterministic stand-in ticket hash per step (a real one is the hash of the human's ticket).
 ticket() { printf 'spike-a-%s' "$1" | sha256sum | cut -d' ' -f1; }
 
-# write_claim KIND OUT_FILE : the claim for each step (contracts/claim.schema.json).
+# write_claim KIND OUT_FILE : synthetic preview fixture (contracts/claim.schema.json).
 write_claim() {
   local kind type attrs max=1
+  local values=""
   case "$1" in
     delete) kind=delete type=aws_lambda_function attrs='[]' ;;
-    update) kind=update type=aws_lambda_function attrs='["timeout"]' ;;
+    update) kind=update type=aws_lambda_function attrs='["timeout"]' values=',"attribute_values":{"timeout":5}' ;;
     create) kind=create type=aws_dynamodb_table attrs='[]' ;;
     replace) kind=replace type=aws_dynamodb_table attrs='["hash_key","attribute"]' ;;
     bulk) kind=delete type=aws_lambda_function attrs='[]' max=20 ;;
@@ -53,11 +53,15 @@ write_claim() {
   esac
   cat >"$2" <<JSON
 {"ticket_hash":"$(ticket "$1")","kind":"$kind","type":"$type","selector":"spike-a","max_count":$max,
- "env":["test"],"attributes":$attrs,"confirmed_by_author":true}
+ "env":["test"],"attributes":$attrs$values,"confirmed_by_author":true}
 JSON
 }
 
 die() { echo "ERROR: $*" >&2; exit 1; }
+
+require_trusted_runner() {
+  die "Spike A credential issuance and apply are disabled pending trusted runner integration."
+}
 
 guard_not_root() {
   local arn
@@ -73,6 +77,7 @@ MSG
       exit 2
       ;;
   esac
+  prepare_state
 }
 
 load_ids() {
@@ -139,6 +144,7 @@ loggroup_is_spike() { # LOG_GROUP_NAME
 # assume ROLE_ARN SESSION_NAME CREDS_FILE [SESSION_POLICY_FILE]
 # Writes "key<TAB>secret<TAB>token" (mode 600) and sets PACKED to PackedPolicySize (percent).
 assume() {
+  require_trusted_runner
   local args out
   args=(--role-arn "$1" --role-session-name "$2" --duration-seconds 900 --output text
     --query '[Credentials.AccessKeyId,Credentials.SecretAccessKey,Credentials.SessionToken,PackedPolicySize]')
@@ -219,6 +225,7 @@ finish() { # exits non-zero if any check failed
 # make_change_role NAME POLICY_FILE   -> creates via the minter-iam role (limits apply), sets
 # T_CREATED, T_POLICY (epoch seconds). Trust: only PRINCIPAL_ARN (the runner stand-in).
 make_change_role() {
+  require_trusted_runner
   local name=$1 policy=$2 trust="$STATE/trust_$1.json"
   cat >"$trust" <<JSON
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"$PRINCIPAL_ARN"},"Action":"sts:AssumeRole"}]}

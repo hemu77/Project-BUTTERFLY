@@ -160,7 +160,7 @@ def test_scp_workload_protects_minter_iam_and_readonly_roles():
     acts, s = _all_actions(doc, "DenyOtherCoreRoleChanges")
     assert {"iam:UpdateAssumeRolePolicy", "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:DeleteRole"} <= acts
     assert {r.rsplit("/", 1)[1] for r in s["Resource"]} == {"butterfly-minter-iam", "butterfly-plan",
-                                                             "butterfly-developer"}
+                                                             "butterfly-developer", "butterfly-state-backend"}
     acts, s = _all_actions(doc, "DenyMinterIdentityPolicyChanges")
     assert {"iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion"} <= acts
 
@@ -282,6 +282,11 @@ module "m" {
   developer_trusted_principal_arns         = ["arn:aws:iam::444455556666:role/dev"]
   should_tier_allow_lambda_create_passrole = %(flag)s
   lambda_create_passable_role_arns         = ["%(exec)s"]
+  state_backend = {
+    runner_arn = "arn:aws:iam::444455556666:role/butterfly-runner"
+    bucket     = "butterfly-test-state"
+    key        = "estate/terraform.tfstate"
+  }
 }
 """
 
@@ -338,12 +343,30 @@ def _doc(rendered, flag, key):
 
 
 EXPECTED_DOCS = {
+    "aws_iam_role.backend[0]:assume_role_policy", "aws_iam_role_policy.backend[0]:policy",
     "aws_iam_policy.boundary:policy", "aws_iam_policy.minter_identity:policy",
     "aws_iam_role_policy.deploy:policy", 'aws_iam_role_policy.readonly["plan"]:policy',
     'aws_iam_role_policy.readonly["developer"]:policy', "aws_iam_role.deploy:assume_role_policy",
     "aws_iam_role.plan:assume_role_policy", "aws_iam_role.developer:assume_role_policy",
     "aws_iam_role.minter_iam[0]:assume_role_policy",
 }
+
+
+def test_runner_backend_has_only_exact_state_and_native_lock_access(rendered):
+    bucket = "arn:aws:s3:::butterfly-test-state"
+    state = bucket + "/estate/terraform.tfstate"
+    lock = state + ".tflock"
+    policy = rendered[False]["aws_iam_role_policy.backend[0]:policy"]
+    grants = {(action, resource) for stmt in _stmts(policy, "Allow")
+              for action in _as_list(stmt["Action"]) for resource in _as_list(stmt["Resource"])}
+    assert grants == {("s3:ListBucket", bucket), ("s3:GetObject", state), ("s3:PutObject", state),
+                      ("s3:GetObject", lock), ("s3:PutObject", lock), ("s3:DeleteObject", lock)}
+    trust = _stmts(rendered[False]["aws_iam_role.backend[0]:assume_role_policy"], "Allow")
+    assert len(trust) == 1
+    assert trust[0]["Principal"] == {"AWS": "arn:aws:iam::444455556666:role/butterfly-runner"}
+    for key in ("aws_iam_policy.boundary:policy", "aws_iam_role_policy.deploy:policy"):
+        protected = _all_actions(rendered[False][key], "DenyAllOnButterflyResources")[1]
+        assert {bucket, bucket + "/*"} <= set(protected["Resource"])
 
 
 @pytest.mark.parametrize("flag", [False, True])
@@ -519,6 +542,11 @@ def test_spike_negative_probes_never_target_real_butterfly_resources():
 
 def test_spike_scripts_refuse_root_and_tag_guard_deletes():
     for p in SPIKE.glob("[0-9]*.sh"):
+        if p.name == "02_build_policy.sh":
+            # This local preview must work without the STS lookup used by guard_not_root.
+            assert "preview_policy" in p.read_text()
+            assert not re.search(r"\b(aws|guard_not_root|mint_key)\b", p.read_text())
+            continue
         assert "guard_not_root" in p.read_text(), p.name
     td = (SPIKE / "99_teardown.sh").read_text()
     for line in td.splitlines():

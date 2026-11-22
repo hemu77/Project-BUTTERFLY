@@ -87,19 +87,14 @@ def test_example3_exact_policy():
                         "lambda:GetRuntimeManagementConfig", "lambda:ListTags",
                         "lambda:ListVersionsByFunction"],
              "Resource": arns},
-            {"Effect": "Allow", "Action": ["s3:ListBucket"], "Resource": ["arn:aws:s3:::butterfly-state"]},
-            {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject"],
-             "Resource": ["arn:aws:s3:::butterfly-state/tf/terraform.tfstate"]},
-            {"Effect": "Allow", "Action": ["s3:DeleteObject", "s3:PutObject"],
-             "Resource": ["arn:aws:s3:::butterfly-state/tf/terraform.tfstate.tflock"]},
+            {"Effect": "Deny", "Action": ["*"],
+             "Resource": ["arn:aws:s3:::butterfly-state", "arn:aws:s3:::butterfly-state/*"]},
             {"Effect": "Deny",
              "Action": ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:GetRecords", "dynamodb:Query",
                         "dynamodb:Scan", "kinesis:GetRecords", "kms:Decrypt", "lambda:GetFunction",
-                        "logs:FilterLogEvents", "logs:GetLogEvents", "s3:GetObjectVersion",
+                        "logs:FilterLogEvents", "logs:GetLogEvents", "s3:GetObject", "s3:GetObjectVersion",
                         "secretsmanager:GetSecretValue", "ssm:GetParameter*"],
              "Resource": ["*"]},
-            {"Effect": "Deny", "Action": ["s3:GetObject"],
-             "NotResource": ["arn:aws:s3:::butterfly-state/tf/terraform.tfstate"]},
             {"Effect": "Deny", "Action": ["*"], "Resource": list(BFLY)},
             {"Effect": "Deny", "Action": ["iam:*"], "Resource": ["*"]},
         ],
@@ -181,44 +176,33 @@ def test_deny_data_reads_present():
     assert set(DENIED) <= denied
 
 
-def test_getobject_deny_carves_out_only_state_key():
-    p = build_policy(lambdas(1), **KW)
-    carve = [s for s in denies(p) if "NotResource" in s]
-    assert len(carve) == 1
-    assert carve[0]["Action"] == ["s3:GetObject"]
-    assert carve[0]["NotResource"] == [f"arn:aws:s3:::{SB}/{SK}"]
-    # no other deny of a data read carries a carve-out
-    for s in denies(p):
-        if "NotResource" not in s and "s3:GetObject" in s["Action"]:
-            pytest.fail("unconditional GetObject deny would block state")
-
-
 def test_lambda_getfunction_never_allowed():
     for eff_ in (lambdas(3), mixed()):
         p = build_policy(eff_, enforce_size=False, **KW)
         assert "lambda:GetFunction" not in {a for s in allows(p) for a in s["Action"]}
 
 
-def test_no_allowed_action_is_denied_data_read_except_state_key():
+def test_no_allowed_action_is_denied_data_read():
     p = build_policy(mixed(), enforce_size=False, **KW)
     for s in allows(p):
         for a in s["Action"]:
-            assert a not in DENIED or (a == "s3:GetObject" and s["Resource"] == [f"arn:aws:s3:::{SB}/{SK}"])
+            assert a not in DENIED
 
 
 # ---------- state backend ----------
-def test_state_statements():
-    p = build_policy(lambdas(1), **KW)
-    st = {(tuple(s["Action"]), tuple(s["Resource"])) for s in allows(p)}
-    assert (("s3:ListBucket",), (f"arn:aws:s3:::{SB}",)) in st
-    assert (("s3:GetObject", "s3:PutObject"), (f"arn:aws:s3:::{SB}/{SK}",)) in st
-    assert (("s3:DeleteObject", "s3:PutObject"), (f"arn:aws:s3:::{SB}/{SK}.tflock",)) in st
-
-
 def test_state_inputs_reject_wildcards():
     for bad in ({"state_key": "tf/*"}, {"state_bucket": "b*"}, {"state_key": ""}, {"account_id": "12"}):
         with pytest.raises(ValueError):
             build_policy(lambdas(1), **{**KW, **bad})
+
+
+def test_workload_session_has_no_backend_access():
+    policy = build_policy(lambdas(1), **KW)
+    assert not any(a.startswith("s3:") for s in allows(policy) for a in s["Action"])
+    assert any("s3:GetObject" in s["Action"] and s.get("Resource") == ["*"] for s in denies(policy))
+    bucket = f"arn:aws:s3:::{SB}"
+    assert any(s["Action"] == ["*"] and {bucket, bucket + "/*"} <= set(s["Resource"])
+               for s in denies(policy) if "Resource" in s)
 
 
 # ---------- butterfly + iam deny ----------
@@ -528,6 +512,29 @@ def test_cli_foreign_arn_refused(tmp_path):
 def test_cli_claim_mismatch_refused(tmp_path, claim_kw):
     rc, out = _cli(tmp_path, _plan(tmp_path, [_rc(i) for i in range(3)]), _claim(tmp_path, **claim_kw))
     assert rc == policy_mod.EXIT_CLAIM and not out.exists()
+
+
+@pytest.mark.parametrize("extra,expected", [
+    ({}, policy_mod.EXIT_CLAIM),
+    ({"attribute_values": {"timeout": 5}}, policy_mod.EXIT_OK),
+    ({"attribute_values": {"timeout": 9}}, policy_mod.EXIT_CLAIM),
+    ({"attribute_values": {"timeout": "synthetic-value"}}, policy_mod.EXIT_CLAIM),
+    ({"attribute_values": ["synthetic-value"]}, policy_mod.EXIT_CLAIM),
+])
+def test_cli_update_checks_exact_claim_values(tmp_path, capsys, extra, expected):
+    plan = _plan(tmp_path, [_rc(0, actions=("update",))])
+    claim = _claim(tmp_path, kind="update", attributes=["timeout"], **extra)
+    code, out = _cli(tmp_path, plan, claim)
+    assert code == expected and out.exists() == (expected == policy_mod.EXIT_OK)
+    assert "synthetic-value" not in capsys.readouterr().err
+
+
+def test_cli_rejects_duplicate_claim_value_keys(tmp_path):
+    plan = _plan(tmp_path, [_rc(0, actions=("update",))])
+    claim = _claim(tmp_path, kind="update", attributes=["timeout"], attribute_values={"timeout": 5})
+    claim.write_text(claim.read_text().replace('{"timeout": 5}', '{"timeout": 9, "timeout": 5}'))
+    code, out = _cli(tmp_path, plan, claim)
+    assert code == policy_mod.EXIT_USAGE and not out.exists()
 
 
 def test_cli_create_claim_refused(tmp_path):

@@ -1,15 +1,14 @@
 {
   "ticket_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "kind": "delete",
+  "kind": "update",
   "type": "aws_lambda_function",
   "selector": "index-billing",
   "max_count": 3,
   "env": [
     "prod"
   ],
-  "attributes": [],
-  "describing_words": [
-    "idle"
-  ],
+  "attributes": ["memory_size"],
+  "attribute_values": {"memory_size": 256},
+  "qualifiers": ["lambda-idle-7d"],
   "confirmed_by_author": true
 }

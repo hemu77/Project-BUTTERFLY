@@ -30,3 +30,13 @@ variable "common_tags" {
   type    = map(string)
   default = { project = "butterfly" }
 }
+
+variable "state_backend" {
+  description = "Optional isolated S3 backend for the trusted runner."
+  type = object({
+    runner_arn = string
+    bucket     = string
+    key        = string
+  })
+  default = null
+}

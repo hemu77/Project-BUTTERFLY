@@ -8,6 +8,7 @@ Track 2 brief.
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from botocore.exceptions import ClientError
@@ -18,7 +19,7 @@ from engine.comparator import decide
 from engine.lookups import FakeEstate, run_mandatory
 from engine.types import (
     Action, AttributeChange, BackupStatus, Change, Claim, CredentialPath, EffectSet, Outcome,
-    Signature,
+    Qualifier, Signature, UsageEvidence,
 )
 
 TH = "b" * 64
@@ -26,6 +27,9 @@ ACCT = "111122223333"
 LAMBDA = "aws_lambda_function"
 TABLE = "aws_dynamodb_table"
 BUCKET = "aws_s3_bucket"
+NOW = datetime(2026, 11, 22, 12, tzinfo=timezone.utc)
+START = NOW - timedelta(days=7)
+IDLE = Qualifier.LAMBDA_IDLE_7D
 
 
 def fn_arn(name):
@@ -45,7 +49,7 @@ def eff(*changes, plan_hash="a" * 64):
 
 def claim(**kw):
     d = dict(ticket_hash=TH, kind=Action.DELETE, type=LAMBDA, selector="index-billing", max_count=3,
-             env=("prod",), attributes=(), describing_words=("idle",), confirmed_by_author=True)
+             env=("prod",), attributes=(), confirmed_by_author=True)
     d.update(kw)
     return Claim(**d)
 
@@ -60,8 +64,16 @@ INDEX_ESTATE = {
 
 
 def run(c, e, spec=None, findings=(), used=0):
-    lk = run_mandatory(e, FakeEstate(INDEX_ESTATE if spec is None else spec))
-    return decide(c, e, lk, findings, used), lk
+    lk = run_mandatory(e, FakeEstate(INDEX_ESTATE if spec is None else spec), claim=c, now=NOW)
+    return decide(c, e, lk, findings, used, now=NOW), lk
+
+
+def usage_for(e, *, count=0):
+    return {
+        c.arn: UsageEvidence(e.plan_hash, c.arn, IDLE, START, NOW, NOW,
+                             tuple((START + timedelta(days=i), count) for i in range(7)))
+        for c in e.changes
+    }
 
 
 def rules(v):
@@ -71,13 +83,13 @@ def rules(v):
 # ------------------------------------------------------------------ Example 1
 def test_ex1_remove_3_idle_workers_plan_deletes_30_refused_overselect_floor():
     # Ticket: "Remove 3 idle workers from the billing index group"
-    c = claim()
+    c = claim(qualifiers=(IDLE,))
     changes = ([worker("index-billing", i) for i in range(4)]
                + [worker("index-metadata", i) for i in range(14)]
                + [worker("index-placement", i) for i in range(12)])
     e = eff(*changes)
     assert len(e.changes) == 30
-    v, lk = run(c, e)
+    v, lk = run(c, e, dict(INDEX_ESTATE, usage_evidence=usage_for(e)))
     assert lk.missing == ()
     assert lk.capacities["index-placement"].current == 12
     assert lk.capacities["index-placement"].min_capacity == 8
@@ -99,7 +111,7 @@ def bucket_update(*attrs):
 
 
 EX2_CLAIM = dict(kind=Action.UPDATE, type=BUCKET, selector="logs-prod", max_count=1,
-                 attributes=("tags",), describing_words=())
+                 attributes=("tags",), attribute_values={"tags.owner": "platform"}, describing_words=())
 
 TAGS_B = {"group": "logs-prod", "env": "prod", "owner": "data"}
 TAGS_A = {"group": "logs-prod", "env": "prod", "owner": "platform"}
@@ -164,6 +176,14 @@ def test_ex2_tags_all_without_matching_tags_change_refused():
     assert run(claim(**EX2_CLAIM), e, LOGS_SPEC)[0].outcome == Outcome.REFUSE
 
 
+def test_ex2_tags_all_mirror_cannot_override_confirmed_tags_value():
+    e = eff(bucket_update(AttributeChange("tags.owner", "data", "other"),
+                          AttributeChange("tags_all.owner", "data", "other")))
+    v, _ = run(claim(**EX2_CLAIM), e, LOGS_SPEC)
+    assert v.outcome == Outcome.REFUSE
+    assert any(r.rule == "R3" and "does not match confirmed value" in r.detail for r in v.reasons)
+
+
 def test_ex2_claimed_tag_key_does_not_cover_sibling_key():
     e = eff(bucket_update(AttributeChange("tags.cost", "a", "b")))
     v, _ = run(claim(**dict(EX2_CLAIM, attributes=("tags.owner",))), e, LOGS_SPEC)
@@ -178,7 +198,7 @@ def test_ex2_claimed_tag_key_does_not_cover_sibling_key():
     "tags.cost",
 ])
 def test_ex2_claimed_tag_key_covers_only_that_exact_key(path):
-    c = claim(**dict(EX2_CLAIM, attributes=("tags.owner",)))
+    c = claim(**dict(EX2_CLAIM, attributes=("tags.owner",), attribute_values={"tags.owner": "b"}))
     e = eff(bucket_update(AttributeChange(path, "a", "b")))
     v, _ = run(c, e, LOGS_SPEC)
     assert v.outcome == Outcome.REFUSE and any(r.rule == "R3" and "not named" in r.detail for r in v.reasons)
@@ -187,12 +207,22 @@ def test_ex2_claimed_tag_key_covers_only_that_exact_key(path):
 
 
 def test_ex2_dotted_tag_key_claimed_exactly_passes():
-    c = claim(**dict(EX2_CLAIM, attributes=("tags.owner.cost",)))
+    c = claim(**dict(EX2_CLAIM, attributes=("tags.owner.cost",),
+                     attribute_values={"tags.owner.cost": "b"}))
     e = eff(bucket_update(AttributeChange("tags.owner.cost", "a", "b")))
     assert run(c, e, LOGS_SPEC)[0].outcome == Outcome.PASS
     # a claim for the dotted key does not cover the shorter key either
     e = eff(bucket_update(AttributeChange("tags.owner", "a", "b")))
     assert run(c, e, LOGS_SPEC)[0].outcome == Outcome.REFUSE
+
+
+def test_exact_tag_key_alias_canonicalizes_and_conflicting_aliases_are_unknown():
+    c = claim(**dict(EX2_CLAIM, attributes=('tags["owner.cost"]',),
+                     attribute_values={'tags["owner.cost"]': "b"}))
+    e = eff(bucket_update(AttributeChange("tags.owner.cost", "a", "b")))
+    assert run(c, e, LOGS_SPEC)[0].outcome == Outcome.PASS
+    ambiguous = replace(c, attribute_values={'tags["owner.cost"]': "b", "tags.owner.cost": "c"})
+    assert run(ambiguous, e, LOGS_SPEC)[0].outcome == Outcome.UNKNOWN
 
 
 def test_sub_path_claim_under_non_tag_attribute_is_exact_only():
@@ -210,7 +240,7 @@ def test_sub_path_claim_under_non_tag_attribute_is_exact_only():
     ("tags.owner", ("tags",)),
 ])
 def test_update_with_value_unknown_until_apply_refused(path, claimed):
-    c = claim(kind=Action.UPDATE, max_count=1, attributes=claimed)
+    c = claim(kind=Action.UPDATE, max_count=1, attributes=claimed, attribute_values={path: 2})
     known = eff(worker("index-billing", 1, action=Action.UPDATE, attrs=[AttributeChange(path, 1, 2)]))
     assert run(c, known)[0].outcome == Outcome.PASS  # near miss: same change, value visible
     unk = eff(worker("index-billing", 1, action=Action.UPDATE,
@@ -304,6 +334,60 @@ def test_ex4_unconfirmed_or_countless_claim_unknown(kw):
 
 
 # ------------------------------------------------------------------ Example 5 shape
+def test_legacy_qualifier_requires_independent_evidence():
+    e = eff(worker("index-billing", 3))
+    v, _ = run(claim(describing_words=("idle",)), e)
+    assert v.outcome == Outcome.UNKNOWN and v.credential_path == CredentialPath.NONE
+
+
+def test_complete_qualifier_evidence_decides_without_model_findings():
+    e = eff(worker("index-billing", 3), worker("index-billing", 7))
+    c = claim(qualifiers=(IDLE,))
+    v, lk = run(c, e, dict(INDEX_ESTATE, usage_evidence=usage_for(e)))
+    assert v.outcome == Outcome.PASS
+    assert decide(c, e, lk, now=NOW + timedelta(minutes=6)).outcome == Outcome.UNKNOWN
+    assert decide(c, e, lk).outcome == Outcome.UNKNOWN
+    assert decide(c, e, lk, ("advisory finding",), now=NOW).outcome == Outcome.REFUSE
+    busy = usage_for(e, count=4112)
+    busy[e.changes[0].arn] = usage_for(e)[e.changes[0].arn]
+    blocked, _ = run(c, e, dict(INDEX_ESTATE, usage_evidence=busy))
+    assert blocked.outcome == Outcome.REFUSE and blocked.credential_path == CredentialPath.NONE
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda u: replace(u, plan_hash="f" * 64),
+    lambda u: replace(u, arn=fn_arn("other")),
+    lambda u: replace(u, arn=u.arn.replace(ACCT, "222233334444")),
+    lambda u: replace(u, arn=u.arn.replace("us-east-1", "us-west-2")),
+    lambda u: replace(u, qualifier="lambda-idle-7d"),  # a model's string is not a trusted requirement
+    lambda u: replace(u, window_start=START + timedelta(days=1)),
+    lambda u: replace(u, collected_at=NOW + timedelta(seconds=1)),
+    lambda u: replace(u, daily_counts=()),
+    lambda u: replace(u, daily_counts=u.daily_counts[:-1]),
+    lambda u: replace(u, daily_counts=(u.daily_counts[1], *u.daily_counts[1:])),
+    lambda u: replace(u, daily_counts=((START, False), *u.daily_counts[1:])),
+])
+def test_bad_evidence_cannot_clear_one_missing_target(mutate):
+    e = eff(worker("index-billing", 3), worker("index-billing", 7))
+    c = claim(qualifiers=(IDLE,))
+    usage = usage_for(e)
+    arn = e.changes[0].arn
+    usage[arn] = mutate(usage[arn])
+    v, _ = run(c, e, dict(INDEX_ESTATE, usage_evidence=usage))
+    assert v.outcome == Outcome.UNKNOWN and v.credential_path == CredentialPath.NONE
+
+
+@pytest.mark.parametrize("extra", [
+    {"qualifiers": (IDLE, IDLE)},
+    {"qualifiers": (IDLE, "some-other-condition")},
+    {"qualifiers": (IDLE,), "describing_words": ("also should be untagged",)},
+])
+def test_uncovered_qualifier_cannot_be_cleared_by_any_other_evidence(extra):
+    e = eff(worker("index-billing", 3))
+    v, _ = run(claim(**extra), e, dict(INDEX_ESTATE, usage_evidence=usage_for(e)))
+    assert v.outcome == Outcome.UNKNOWN and v.credential_path == CredentialPath.NONE
+
+
 def test_ex5_agent_finding_refuses_otherwise_passing_change():
     e = eff(*[worker("index-billing", i) for i in range(3)])
     assert run(claim(), e)[0].outcome == Outcome.PASS
@@ -332,7 +416,7 @@ def test_41_deletes_refused(max_count):
 def test_gitlab_primary_table_delete_refused_wrongtarget():
     spec = {"groups": {"pg": {"count": 2, "min_capacity": 0}},
             "backups": {"aws_dynamodb_table.db1": BackupStatus("aws_dynamodb_table.db1", True, False)}}
-    c = claim(type=TABLE, selector="pg", max_count=1, describing_words=("replica", "not the primary"))
+    c = claim(type=TABLE, selector="pg", max_count=1)
     e = eff(table_delete("aws_dynamodb_table.db1", group="pg", role="primary", name="db1"))
     v, lk = run(c, e, spec)
     assert lk.missing == ()
@@ -341,6 +425,7 @@ def test_gitlab_primary_table_delete_refused_wrongtarget():
     spec["backups"] = {"aws_dynamodb_table.db2": BackupStatus("aws_dynamodb_table.db2", True, False)}
     e = eff(table_delete("aws_dynamodb_table.db2", group="pg", role="replica", name="db2"))
     assert run(c, e, spec)[0].outcome == Outcome.PASS
+    assert run(replace(c, describing_words=("replica", "not the primary")), e, spec)[0].outcome == Outcome.UNKNOWN
 
 
 # ------------------------------------------------------------------ PocketOS 2026 shape
@@ -472,6 +557,11 @@ def scenario(draw):
     spec = {"groups": groups, "backups": backups, "dependents": deps}
     findings = () if draw(st.integers(0, 3)) else ("finding",)
     used = draw(st.sampled_from([0, 0, 30, 79]))
+    if kind is Action.UPDATE:
+        paths = sorted({attr.path for x in changes for attr in x.changed_attributes})
+        expected = {path: draw(st.sampled_from(["y", "y", "z", None])) for path in paths
+                    if _split(path)[0] != "tags_all" and _claim_covers(c.attributes, path)}
+        c = replace(c, attribute_values=expected)
     return c, eff(*changes), spec, findings, used
 
 
@@ -497,7 +587,7 @@ def _claim_covers(claimed, path):
 def _oracle_pass_allowed(c, e, spec, findings, used):
     """Independent, plainly written statement of when PASS is permissible at all."""
     ch = e.changes
-    if findings or c.confirmed_by_author is not True or not ch:
+    if findings or c.describing_words or c.confirmed_by_author is not True or not ch:
         return False
     if len(ch) > c.max_count or len(ch) > 40 or used + len(ch) > 80:
         return False
@@ -509,14 +599,20 @@ def _oracle_pass_allowed(c, e, spec, findings, used):
         for a in x.changed_attributes:
             if x.action == Action.UPDATE and a.known_after_apply:
                 return False  # approvers cannot judge a value they cannot see
-            top, rest = _split(a.path)
+            top, _ = _split(a.path)
+            confirmed_path = a.path
             if top == "tags_all":
                 mirror = "tags" + a.path[len("tags_all"):]
                 if not _claim_covers(claimed, mirror) or not any(
                         o.path == mirror and (o.before, o.after, o.known_after_apply)
                         == (a.before, a.after, a.known_after_apply) for o in x.changed_attributes):
                     return False
+                confirmed_path = mirror
             elif not _claim_covers(claimed, a.path):
+                return False
+            if x.action is Action.UPDATE and (
+                    c.attribute_values is None or confirmed_path not in c.attribute_values
+                    or c.attribute_values[confirmed_path] != a.after):
                 return False
         if x.action in (Action.DELETE, Action.REPLACE):
             if spec["dependents"].get(x.arn):
@@ -586,7 +682,9 @@ def attr_scenario(draw):
             same = draw(st.integers(0, 4)) > 0
             attrs.append(AttributeChange("tags_all." + p[5:], "x", "y" if same else "z"))
     attrs = sorted({a.path: a for a in attrs}.values(), key=lambda a: a.path)
-    c = claim(kind=Action.UPDATE, max_count=1, attributes=tuple(claimed))
+    expected = {p: draw(st.sampled_from(["y", "y", "y", "z", None])) for p in paths
+                if _split(p)[0] != "tags_all" and _claim_covers(claimed, p)}
+    c = claim(kind=Action.UPDATE, max_count=1, attributes=tuple(claimed), attribute_values=expected)
     e = eff(worker("index-billing", 1, action=Action.UPDATE, attrs=attrs))
     return c, e, {"groups": dict(INDEX_ESTATE["groups"]), "backups": {}, "dependents": {}}, (), 0
 
@@ -635,7 +733,8 @@ def test_prop_generator_reaches_pass():
 def test_update_with_no_visible_changes_is_unknown_and_agrees_with_policy_builder():
     """An update with nothing to compare cannot be judged; the policy builder refuses it too."""
     from minter.policy import Unsupported, build_policy  # noqa: F401
-    c = claim(kind=Action.UPDATE, attributes=("memory_size",), max_count=1)
+    c = claim(kind=Action.UPDATE, attributes=("memory_size",), max_count=1,
+              attribute_values={"memory_size": 256})
     empty = eff(worker("index-billing", 7, action=Action.UPDATE))
     v, _ = run(c, empty)
     assert v.outcome == Outcome.UNKNOWN

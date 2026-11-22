@@ -16,6 +16,7 @@ from engine.types import (
 )
 
 NOW = dt.datetime(2026, 11, 22, 12, 0, tzinfo=dt.timezone.utc)
+MIDNIGHT = NOW.replace(hour=0)
 FN_ARN = "arn:aws:lambda:us-east-1:111122223333:function:w-07"
 Q_ARN = "arn:aws:sqs:us-east-1:111122223333:q"
 
@@ -384,19 +385,37 @@ def test_backup_unsupported_type_is_none(stubs):
 
 def test_usage_sums_daily_invocations(stubs):
     est, st, _ = stubs
-    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": [
-        {"Sum": 4.0, "Timestamp": NOW}, {"Sum": 3.0, "Timestamp": NOW}]}, {
+    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": metric_points(14, 4.0, 3.0)}, {
         "Namespace": "AWS/Lambda", "MetricName": "Invocations",
         "Dimensions": [{"Name": "FunctionName", "Value": "w-07"}],
-        "StartTime": NOW - dt.timedelta(days=14), "EndTime": NOW,
+        "StartTime": MIDNIGHT - dt.timedelta(days=14), "EndTime": MIDNIGHT,
         "Period": 86400, "Statistics": ["Sum"]})
     assert est.usage_last_days(FN_ARN, 14) == 7
+
+
+def metric_points(days, *counts):
+    return [{"Sum": counts[i] if i < len(counts) else 0.0,
+             "Timestamp": MIDNIGHT - dt.timedelta(days=days - i)} for i in range(days)]
 
 
 def test_usage_unsupported_arn_raises(stubs):
     est, _, _ = stubs
     with pytest.raises(ValueError):
         est.usage_last_days("arn:aws:s3:::b", 7)
+
+
+def test_empty_cloudwatch_usage_is_unknown(stubs):
+    est, st, _ = stubs
+    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": []})
+    with pytest.raises(ValueError, match="no invocation datapoints"):
+        est.usage_last_days(FN_ARN, 7)
+
+
+def test_sparse_cloudwatch_usage_is_unknown(stubs):
+    est, st, _ = stubs
+    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": metric_points(7)[:-1]})
+    with pytest.raises(ValueError, match="incomplete invocation datapoints"):
+        est.usage_last_days(FN_ARN, 7)
 
 
 def test_run_mandatory_with_boto3_throttle(stubs):
@@ -425,7 +444,7 @@ def test_boto3_estate_is_read_only(stubs):
     st["s3"].add_response("get_bucket_versioning", {"Status": "Enabled"})
     st["dynamodb"].add_response("describe_continuous_backups", {"ContinuousBackupsDescription": {
         "ContinuousBackupsStatus": "ENABLED"}})
-    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": []})
+    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": metric_points(7, 1.0)})
     est.count_group("g"); est.min_capacity("g")
     est.dependents(FN_ARN)
     est.backup_for(chg(type_="aws_s3_bucket", name="b"))

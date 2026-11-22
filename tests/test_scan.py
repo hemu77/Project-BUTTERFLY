@@ -461,11 +461,20 @@ def test_any_committed_state_file_rejected(tmp_path, name):
     assert rules(r) == {"committed-state-file"}
 
 
+def test_native_hcl_crlf_lines_match_terraform(tmp_path):
+    root = tree(tmp_path, {"main.tf": PROV})
+    for path in root.glob("*.tf"):
+        path.write_bytes(path.read_text().replace("\n", "\r\n").encode())
+    assert scan(root).ok
+
+
 def test_init_backend_metadata_accepted_only_when_s3_and_resource_free(tmp_path):
     meta = {"version": 3, "serial": 1, "lineage": "l", "terraform_version": "1.9.8",
             "backend": {"type": "s3", "config": {"bucket": "b", "key": "k", "region": "us-east-1",
                                                  "profile": None}, "hash": 1}}
     assert scan(tree(tmp_path / "a", {"main.tf": PROV, ".terraform/terraform.tfstate": json.dumps(meta)})).ok
+    trusted = dict(meta, backend=dict(meta["backend"], config={"profile": "butterfly-state"}))
+    assert scan(tree(tmp_path / "backend", {"main.tf": PROV, ".terraform/terraform.tfstate": json.dumps(trusted)})).ok
     for bad in (dict(meta, resources=[]), dict(meta, backend=dict(meta["backend"], type="local")),
                 dict(meta, backend=dict(meta["backend"], config={"profile": "evil"}))):
         r = scan(tree(tmp_path / str(len(json.dumps(bad))), {"main.tf": PROV,

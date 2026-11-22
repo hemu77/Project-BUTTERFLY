@@ -3,6 +3,7 @@
 # usage: 03_apply.sh delete|update|create|replace
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_trusted_runner
 guard_not_root
 load_ids
 K=${1:?usage: $0 delete|update|create|replace}
@@ -32,7 +33,7 @@ esac
 
 # v1 must tier: delete and update only. A create or replace must be REFUSED by the builder.
 if [ "$K" = create ] || [ "$K" = replace ]; then
-  if "$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" session "$K" 2>"$P.refusal.txt"; then
+  if "$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" session "$K" "$ACCOUNT" 2>"$P.refusal.txt"; then
     rec "$OUT" kind="$K" plan_summary="$SUMMARY" status=failed detail="builder minted a policy for $K"
     die "the policy builder did NOT refuse a $K plan"
   fi
@@ -40,7 +41,7 @@ if [ "$K" = create ] || [ "$K" = replace ]; then
   echo "$K refused by the builder, as v1 requires."
   exit 0
 fi
-"$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" session "$K"
+"$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" session "$K" "$ACCOUNT"
 CHARS=$(python3 -c 'import json,sys;print(len(json.dumps(json.load(open(sys.argv[1])),separators=(",",":"))))' "$P.policy.json")
 
 assume "$DEPLOY_ROLE_ARN" "spike-$K" "$P.creds" "$P.policy.json"

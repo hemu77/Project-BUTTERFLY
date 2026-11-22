@@ -7,10 +7,29 @@ permissions:
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    env:
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_ENDPOINT_URL: http://127.0.0.1:9
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install -r requirements-dev.txt
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+      - name: Prepare the locked provider for offline Terraform tests
+        run: |
+          TF_DATA_DIR="$RUNNER_TEMP/tf-install" terraform -chdir=spikes/spike_a/tf init -backend=false -input=false -lockfile=readonly
+          cp -R "$RUNNER_TEMP/tf-install/providers" /tmp/pd
+          cat > "$RUNNER_TEMP/offline.tfrc" <<'EOF'
+          provider_installation {
+            filesystem_mirror {
+              path = "/tmp/pd"
+            }
+          }
+          EOF
+          echo "TF_CLI_CONFIG_FILE=$RUNNER_TEMP/offline.tfrc" >> "$GITHUB_ENV"
       - run: python -m pytest -q

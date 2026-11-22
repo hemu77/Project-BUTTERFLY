@@ -13,6 +13,7 @@ module "iam_workload" {
   minter_principal_arn             = var.minter_principal_arn
   plan_trusted_principal_arns      = var.plan_trusted_principal_arns
   developer_trusted_principal_arns = var.developer_trusted_principal_arns
+  state_backend                    = var.state_backend
 
   # SHOULD TIER, off by default: no iam:PassRole on the deploy role in v1.
   should_tier_allow_lambda_create_passrole = var.should_tier_allow_lambda_create_passrole

@@ -4,6 +4,7 @@
 # assumed by anyone but the runner. (The Organizations SCPs are NOT tested: no Organization.)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_trusted_runner
 guard_not_root
 load_ids
 O="$RESULTS/boundary_negative.json"

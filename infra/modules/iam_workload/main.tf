@@ -14,7 +14,7 @@ locals {
   deploy_role_arn      = "arn:aws:iam::${local.acct}:role/${local.deploy_role_name}"
 
   # Every resource that belongs to Butterfly itself.
-  butterfly_arns = [
+  butterfly_arns = concat([
     "arn:aws:iam::${local.acct}:role/${var.butterfly_prefix}-*",
     "arn:aws:iam::${local.acct}:policy/${var.butterfly_prefix}-*",
     "arn:aws:lambda:${var.region}:${local.acct}:function:${var.butterfly_prefix}-*",
@@ -22,7 +22,7 @@ locals {
     "arn:aws:logs:${var.region}:${local.acct}:log-group:/aws/lambda/${var.butterfly_prefix}-*",
     "arn:aws:s3:::${var.butterfly_prefix}-*",
     "arn:aws:s3:::${var.butterfly_prefix}-*/*",
-  ]
+  ], var.state_backend == null ? [] : [local.backend_bucket, "${local.backend_bucket}/*"])
 
   # Shared deny statements, built once.
   deny_data_reads = {
