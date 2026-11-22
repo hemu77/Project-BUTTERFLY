@@ -1,0 +1,43 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_s3_bucket_policy.logs",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "bucket": "bf-logs",
+     "id": "bf-logs",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": \"*\", \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::bf-logs/*\"}]}"
+    },
+    "after_sensitive": {},
+    "after_unknown": {},
+    "before": {
+     "bucket": "bf-logs",
+     "id": "bf-logs",
+     "policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:root\"}, \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::bf-logs/*\"}]}"
+    },
+    "before_sensitive": {}
+   },
+   "mode": "managed",
+   "name": "logs",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_policy"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

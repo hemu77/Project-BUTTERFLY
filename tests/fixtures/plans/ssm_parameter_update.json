@@ -1,0 +1,73 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_ssm_parameter.db",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "arn": "arn:aws:ssm:us-east-1:123456789012:parameter/bf/db",
+     "name": "/bf/db",
+     "tags": {
+      "env": "sandbox",
+      "group": "db",
+      "role": "primary"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "db",
+      "role": "primary"
+     },
+     "type": "SecureString",
+     "value": "s3cr3t-new"
+    },
+    "after_sensitive": {
+     "tags": {},
+     "tags_all": {},
+     "value": true
+    },
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:ssm:us-east-1:123456789012:parameter/bf/db",
+     "name": "/bf/db",
+     "tags": {
+      "env": "sandbox",
+      "group": "db",
+      "role": "primary"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "db",
+      "role": "primary"
+     },
+     "type": "SecureString",
+     "value": "s3cr3t-old"
+    },
+    "before_sensitive": {
+     "tags": {},
+     "tags_all": {},
+     "value": true
+    }
+   },
+   "mode": "managed",
+   "name": "db",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_ssm_parameter"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

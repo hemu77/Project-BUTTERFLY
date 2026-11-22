@@ -1,0 +1,45 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_cloudcontrolapi_resource.r",
+   "change": {
+    "actions": [
+     "create"
+    ],
+    "after": {
+     "desired_state": "{\"RoleName\":\"x\"}",
+     "role_arn": null,
+     "schema": null,
+     "type_name": "AWS::IAM::Role",
+     "type_version_id": null
+    },
+    "after_sensitive": {},
+    "after_unknown": {
+     "id": true,
+     "properties": true,
+     "schema": true
+    },
+    "before": null,
+    "before_sensitive": false
+   },
+   "mode": "managed",
+   "name": "r",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_cloudcontrolapi_resource"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

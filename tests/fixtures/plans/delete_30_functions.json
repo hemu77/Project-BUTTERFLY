@@ -1,0 +1,1092 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "aws_lambda_function.fn[\"alpha-00\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-00",
+          "function_name": "bf-alpha-00",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-01\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-01",
+          "function_name": "bf-alpha-01",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-02\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-02",
+          "function_name": "bf-alpha-02",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-03\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-03",
+          "function_name": "bf-alpha-03",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-04\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-04",
+          "function_name": "bf-alpha-04",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-05\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-05",
+          "function_name": "bf-alpha-05",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-06\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-06",
+          "function_name": "bf-alpha-06",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-07\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-07",
+          "function_name": "bf-alpha-07",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-08\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-08",
+          "function_name": "bf-alpha-08",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"alpha-09\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-alpha-09",
+          "function_name": "bf-alpha-09",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "alpha",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-00\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-00",
+          "function_name": "bf-beta-00",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-01\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-01",
+          "function_name": "bf-beta-01",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-02\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-02",
+          "function_name": "bf-beta-02",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-03\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-03",
+          "function_name": "bf-beta-03",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-04\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-04",
+          "function_name": "bf-beta-04",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-05\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-05",
+          "function_name": "bf-beta-05",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-06\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-06",
+          "function_name": "bf-beta-06",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-07\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-07",
+          "function_name": "bf-beta-07",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-08\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-08",
+          "function_name": "bf-beta-08",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"beta-09\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-beta-09",
+          "function_name": "bf-beta-09",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "beta",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-00\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-00",
+          "function_name": "bf-gamma-00",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-01\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-01",
+          "function_name": "bf-gamma-01",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-02\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-02",
+          "function_name": "bf-gamma-02",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-03\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-03",
+          "function_name": "bf-gamma-03",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-04\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-04",
+          "function_name": "bf-gamma-04",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-05\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-05",
+          "function_name": "bf-gamma-05",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-06\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-06",
+          "function_name": "bf-gamma-06",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-07\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-07",
+          "function_name": "bf-gamma-07",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-08\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-08",
+          "function_name": "bf-gamma-08",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.fn[\"gamma-09\"]",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "fn",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:bf-gamma-09",
+          "function_name": "bf-gamma-09",
+          "handler": "index.handler",
+          "memory_size": 128,
+          "runtime": "python3.12",
+          "tags": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "sandbox",
+            "group": "gamma",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_sensitive": false
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}

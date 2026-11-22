@@ -1,0 +1,73 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "aws_s3_bucket.logs",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "arn": "arn:aws:s3:::bf-logs",
+     "bucket": "bf-logs",
+     "force_destroy": false,
+     "tags": {
+      "env": "sandbox",
+      "group": "logs",
+      "owner": "alice",
+      "role": "primary"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "logs",
+      "owner": "alice",
+      "role": "primary"
+     }
+    },
+    "after_sensitive": {
+     "tags": {},
+     "tags_all": {}
+    },
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:s3:::bf-logs",
+     "bucket": "bf-logs",
+     "force_destroy": false,
+     "tags": {
+      "env": "sandbox",
+      "group": "logs",
+      "owner": "alice",
+      "role": "primary"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "logs",
+      "owner": "alice",
+      "role": "primary"
+     }
+    },
+    "before_sensitive": {
+     "tags": {},
+     "tags_all": {}
+    }
+   },
+   "mode": "managed",
+   "name": "logs",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

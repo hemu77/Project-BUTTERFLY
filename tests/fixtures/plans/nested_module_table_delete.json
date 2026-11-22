@@ -1,0 +1,52 @@
+{
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws"
+   }
+  },
+  "root_module": {}
+ },
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "resource_changes": [
+  {
+   "address": "module.data.module.store.aws_dynamodb_table.t[\"x\"]",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": false,
+    "before": {
+     "arn": "arn:aws:dynamodb:us-east-1:123456789012:table/bf-x",
+     "billing_mode": "PAY_PER_REQUEST",
+     "hash_key": "id",
+     "name": "bf-x",
+     "tags": {
+      "env": "sandbox",
+      "group": "tables",
+      "role": "primary"
+     },
+     "tags_all": {
+      "env": "sandbox",
+      "group": "tables",
+      "role": "primary"
+     }
+    },
+    "before_sensitive": {}
+   },
+   "index": "x",
+   "mode": "managed",
+   "module_address": "module.data.module.store",
+   "name": "t",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_dynamodb_table"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

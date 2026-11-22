@@ -1,0 +1,5 @@
+{"Modules":[
+ {"Key":"","Source":"","Dir":"."},
+ {"Key":"child","Source":"git::https://example.com/org/child.git?ref=v1.0.0","Dir":".terraform/modules/child"},
+ {"Key":"child.inner","Source":"./inner","Dir":".terraform/modules/child/inner"}
+]}
