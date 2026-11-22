@@ -186,6 +186,10 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used) -> Verdic
             raise TypeError("change is not a Change")
         if not isinstance(c.action, Action):
             unknown.add(("R2", f"action of {c.address} is not an Action"))
+        elif c.action == Action.UPDATE and not c.changed_attributes:
+            # an update with nothing visible to compare cannot be judged; the policy
+            # builder refuses it too, so both layers agree
+            unknown.add(("R2", f"update of {c.address} has no visible changes"))
     for t in sorted({c.type for c in changes}):
         if attributes.is_out_of_scope(t):
             unknown.add(("R9", f"type out of scope: {t}"))

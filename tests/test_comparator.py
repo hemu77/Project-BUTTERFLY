@@ -190,7 +190,9 @@ def test_unknown_beats_refuse_but_reasons_collected():
 
 # ---- refuse ----
 def test_kind_mismatch_and_replace():
-    assert decide(claim(), eff(chg(0, action=Action.UPDATE)), LookupResults()).outcome == Outcome.REFUSE
+    visible_update = chg(0, action=Action.UPDATE,
+                         changed_attributes=(AttributeChange("memory_size", 128, 256, False),))
+    assert decide(claim(), eff(visible_update), LookupResults()).outcome == Outcome.REFUSE
     assert decide(claim(), eff(chg(0, action=Action.REPLACE)), LookupResults()).outcome == Outcome.REFUSE
     assert decide(claim(kind=Action.REPLACE), eff(chg(0, action=Action.REPLACE)), LookupResults()).outcome == Outcome.PASS
     assert decide(claim(kind=Action.REPLACE), eff(chg(0, action=Action.DELETE)), LookupResults()).outcome == Outcome.REFUSE
