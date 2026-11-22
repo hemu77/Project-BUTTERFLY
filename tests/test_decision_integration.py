@@ -202,6 +202,24 @@ def test_sub_path_claim_under_non_tag_attribute_is_exact_only():
     assert run(c, e)[0].outcome == Outcome.REFUSE
 
 
+# ------------------------------------------------------------------ values unknown until apply
+@pytest.mark.parametrize("path,claimed", [
+    ("memory_size", ("memory_size",)),        # claimed, not two-people
+    ("description", ("description",)),
+    ("timeout", ("memory_size", "timeout")),
+    ("tags.owner", ("tags",)),
+])
+def test_update_with_value_unknown_until_apply_refused(path, claimed):
+    c = claim(kind=Action.UPDATE, max_count=1, attributes=claimed)
+    known = eff(worker("index-billing", 1, action=Action.UPDATE, attrs=[AttributeChange(path, 1, 2)]))
+    assert run(c, known)[0].outcome == Outcome.PASS  # near miss: same change, value visible
+    unk = eff(worker("index-billing", 1, action=Action.UPDATE,
+                     attrs=[AttributeChange(path, 1, None, known_after_apply=True)]))
+    v, _ = run(c, unk)
+    assert v.outcome == Outcome.REFUSE and v.credential_path == CredentialPath.NONE
+    assert any(r.rule == "R6" and "value unknown until apply" in r.detail for r in v.reasons)
+
+
 # ------------------------------------------------------------------ budget input and plan binding
 @pytest.mark.parametrize("used", [float("nan"), float("inf"), 1.5, True, -1, "0", None])
 def test_malformed_daily_usage_unknown(used):
@@ -489,6 +507,8 @@ def _oracle_pass_allowed(c, e, spec, findings, used):
                 or (x.role or "").strip().lower() == "primary" or x.arn is None):
             return False
         for a in x.changed_attributes:
+            if x.action == Action.UPDATE and a.known_after_apply:
+                return False  # approvers cannot judge a value they cannot see
             top, rest = _split(a.path)
             if top == "tags_all":
                 mirror = "tags" + a.path[len("tags_all"):]
@@ -560,8 +580,9 @@ def attr_scenario(draw):
     paths = sorted(set(draw(st.lists(st.sampled_from(pool), min_size=1, max_size=4))))
     attrs = []
     for p in paths:
-        attrs.append(AttributeChange(p, "x", "y"))
-        if p.startswith("tags.") and draw(st.booleans()):
+        unk = draw(st.integers(0, 9)) == 0
+        attrs.append(AttributeChange(p, "x", None if unk else "y", known_after_apply=unk))
+        if p.startswith("tags.") and not unk and draw(st.booleans()):
             same = draw(st.integers(0, 4)) > 0
             attrs.append(AttributeChange("tags_all." + p[5:], "x", "y" if same else "z"))
     attrs = sorted({a.path: a for a in attrs}.values(), key=lambda a: a.path)
@@ -578,6 +599,20 @@ def test_prop_pass_never_on_unnamed_attribute_full_paths(sc):
         assert _oracle_pass_allowed(*sc), (sc[0].attributes, [a.path for a in sc[1].changes[0].changed_attributes])
     else:  # and the converse: when every path is covered, nothing else is wrong, so it must PASS
         assert not _oracle_pass_allowed(*sc) or v.outcome == Outcome.NEEDS_TWO, v
+
+
+@given(attr_scenario(), st.data())
+@PROPS
+def test_prop_update_with_unknown_value_never_passes(sc, data):
+    c, e, spec, f, u = sc
+    ch = e.changes[0]
+    i = data.draw(st.integers(0, len(ch.changed_attributes) - 1))
+    attrs = list(ch.changed_attributes)
+    attrs[i] = replace(attrs[i], after=None, known_after_apply=True)
+    e2 = eff(replace(ch, changed_attributes=tuple(attrs)))
+    v, _ = run(c, e2, spec, f, u)
+    assert v.outcome in (Outcome.REFUSE, Outcome.UNKNOWN)
+    assert any(r.rule == "R6" and "value unknown until apply" in r.detail for r in v.reasons)
 
 
 def test_prop_generator_reaches_pass_on_tag_update_with_awkward_key():

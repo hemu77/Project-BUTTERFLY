@@ -5,8 +5,8 @@ Every lookup that fails, is throttled or returns None is recorded in
 `run_mandatory` never raises. Boto3Estate is read-only (Get*/List*/Describe* only).
 
 Known limitation: `dependents` sees only declared links (Lambda event source mappings, incl.
-mappings on a DynamoDB table's latest stream, the table's Kinesis streaming destinations, and
-`depends_on` tags). Older DynamoDB stream ARNs and S3 event notifications are not checked. Runtime dependencies (a service calling a function by name, hard-coded
+mappings on every stream ListStreams returns for a DynamoDB table (older ones included), the table's Kinesis streaming destinations, and
+`depends_on` tags). S3 event notifications are not checked. Runtime dependencies (a service calling a function by name, hard-coded
 ARNs, DNS) are invisible; that is why the agent's usage evidence exists as well.
 """
 from __future__ import annotations
@@ -186,7 +186,7 @@ class FakeEstate:
 class Boto3Estate:
     """Estate over live AWS. Clients are passed in (never created here); read-only calls only.
 
-    clients: tagging (resourcegroupstaggingapi), lambda_, s3, dynamodb, cloudwatch.
+    clients: tagging (resourcegroupstaggingapi), lambda_, s3, dynamodb, cloudwatch, dynamodbstreams.
     Backup semantics:
       S3 bucket: versioning Enabled => backup exists, and it shares fate (versions live in the
         target bucket; backup bucket == target bucket).
@@ -198,9 +198,11 @@ class Boto3Estate:
     """
 
     def __init__(self, *, tagging: Any, lambda_: Any, s3: Any, dynamodb: Any, cloudwatch: Any,
+                 dynamodbstreams: Any,
                  now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc)) -> None:
         self._tagging, self._lambda, self._s3 = tagging, lambda_, s3
         self._ddb, self._cw, self._now = dynamodb, cloudwatch, now
+        self._streams = dynamodbstreams
 
     def _resources(self, key: str, value: str, type_filter: Optional[str] = None) -> list[dict[str, Any]]:
         kw: dict[str, Any] = {"TagFilters": [{"Key": key, "Values": [value]}]}
@@ -243,8 +245,10 @@ class Boto3Estate:
             # table can also feed Kinesis Data Streams. Any failure here propagates -> missing.
             table = arn.split(":table/", 1)[1].split("/", 1)[0]
             desc = self._ddb.describe_table(TableName=table)["Table"]
-            stream = desc.get("LatestStreamArn")
-            if stream:
+            streams = set(self._table_streams(table))  # every stream, older ones included
+            if desc.get("LatestStreamArn"):
+                streams.add(desc["LatestStreamArn"])
+            for stream in sorted(streams):
                 self._mappings({"EventSourceArn": stream}, "FunctionArn", found)
             kin = self._ddb.describe_kinesis_streaming_destination(TableName=table)
             for d in kin.get("KinesisDataStreamDestinations", []):
@@ -253,6 +257,26 @@ class Boto3Estate:
         for r in self._resources("depends_on", arn):
             found.add(r["ResourceARN"])
         return tuple(sorted(found))
+
+    _MAX_STREAM_PAGES = 100
+
+    def _table_streams(self, table: str) -> list[str]:
+        """dynamodbstreams ListStreams(TableName) has no paginator: follow LastEvaluatedStreamArn.
+        A repeated token or too many pages raises (-> missing -> UNKNOWN), never a partial list."""
+        out: list[str] = []
+        kw: dict[str, Any] = {"TableName": table}
+        seen: set[str] = set()
+        for _ in range(self._MAX_STREAM_PAGES):
+            resp = self._streams.list_streams(**kw)
+            out += [x["StreamArn"] for x in resp.get("Streams", []) if x.get("StreamArn")]
+            last = resp.get("LastEvaluatedStreamArn")
+            if not last:
+                return out
+            if last in seen:
+                raise RuntimeError("ListStreams paging token repeated")
+            seen.add(last)
+            kw["ExclusiveStartStreamArn"] = last
+        raise RuntimeError("ListStreams exceeded page limit")
 
     def _mappings(self, kw: dict[str, Any], field: str, found: set[str]) -> None:
         for page in self._lambda.get_paginator("list_event_source_mappings").paginate(**kw):
