@@ -115,6 +115,7 @@ class LookupResults:
     dependents: dict[str, tuple[str, ...]] = field(default_factory=dict)  # by address
     backups: dict[str, BackupStatus] = field(default_factory=dict)  # by address
     missing: tuple[str, ...] = ()  # mandatory lookups that failed or were throttled -> UNKNOWN
+    plan_hash: str = ""  # the EffectSet.plan_hash these lookups were run for; mismatch -> UNKNOWN
 
 
 @dataclass(frozen=True)

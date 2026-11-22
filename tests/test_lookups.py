@@ -1,0 +1,381 @@
+"""WP4 mandatory lookups. No AWS calls: Boto3Estate is driven by botocore Stubber."""
+from __future__ import annotations
+
+import datetime as dt
+
+import boto3
+import pytest
+from botocore.exceptions import ClientError
+from botocore.stub import Stubber
+
+from engine.lookups import (
+    MANDATORY, STATELESS_TYPES, Boto3Estate, FakeEstate, mandatory_for, run_mandatory,
+)
+from engine.types import (
+    Action, BackupStatus, Change, EffectSet, GroupCapacity, LookupResults,
+)
+
+NOW = dt.datetime(2026, 11, 22, 12, 0, tzinfo=dt.timezone.utc)
+FN_ARN = "arn:aws:lambda:us-east-1:111122223333:function:w-07"
+Q_ARN = "arn:aws:sqs:us-east-1:111122223333:q"
+
+
+def chg(addr="aws_lambda_function.w[\"07\"]", action=Action.DELETE, type_="aws_lambda_function",
+        group="workers", arn=FN_ARN, name="w-07", reversible=True):
+    return Change(address=addr, type=type_, action=action, env="sandbox", group=group,
+                  role="primary", arn=arn, name=name, reversible=reversible)
+
+
+def effect(*changes):
+    return EffectSet(plan_hash="h", changes=tuple(changes))
+
+
+def throttle():
+    return ClientError({"Error": {"Code": "ThrottlingException", "Message": "slow"}}, "GetResources")
+
+
+# ---------- table ----------
+def test_mandatory_table():
+    assert MANDATORY[Action.DELETE] == ("capacity", "dependents", "backup")
+    assert MANDATORY[Action.REPLACE] == ("capacity", "dependents", "backup")
+    assert MANDATORY[Action.UPDATE] == ("capacity", "dependents")
+    assert MANDATORY[Action.CREATE] == ()
+
+
+# ---------- run_mandatory with FakeEstate ----------
+def fake(**kw):
+    base = {
+        "groups": {"workers": {"count": 12, "min_capacity": 3}},
+        "dependents": {FN_ARN: [Q_ARN, "arn:aws:a"]},
+        "backups": {"aws_lambda_function.w[\"07\"]": BackupStatus("x", True, False)},
+        "usage": {FN_ARN: 0},
+    }
+    base.update(kw)
+    return FakeEstate(base)
+
+
+def test_mandatory_is_type_aware_stateless_skips_backup_only():
+    assert STATELESS_TYPES == frozenset({"aws_lambda_function"})
+    assert mandatory_for(chg()) == ("capacity", "dependents")
+    assert mandatory_for(chg(action=Action.REPLACE)) == ("capacity", "dependents")
+    for t in ("aws_dynamodb_table", "aws_s3_bucket", "aws_db_instance", "aws_rds_cluster",
+              "aws_something_new"):
+        assert mandatory_for(chg(type_=t)) == ("capacity", "dependents", "backup"), t
+        assert mandatory_for(chg(type_=t, action=Action.REPLACE)) == ("capacity", "dependents", "backup")
+    assert mandatory_for(chg(action="delete")) is None  # not an Action: fail closed
+
+
+def test_happy_path_delete():
+    r = run_mandatory(effect(chg()), fake())
+    assert isinstance(r, LookupResults)
+    assert r.capacities == {"workers": GroupCapacity("workers", 12, 3)}
+    assert r.dependents == {'aws_lambda_function.w["07"]': ("arn:aws:a", Q_ARN)}  # sorted
+    assert r.backups == {}  # stateless: no backup lookup
+    assert r.missing == ()
+
+
+def test_happy_path_stateful_delete_runs_backup():
+    c = chg(type_="aws_dynamodb_table", reversible=False)
+    r = run_mandatory(effect(c), fake())
+    assert r.backups[c.address].exists is True
+    assert r.missing == ()
+
+
+def test_stateless_backup_error_not_consulted():
+    r = run_mandatory(effect(chg()), fake(errors={("backup_for", chg().address): RuntimeError("x")}))
+    assert r.missing == ()
+
+
+def test_string_action_is_missing():
+    r = run_mandatory(effect(chg(action="delete")), fake())
+    assert r.missing == ('action:aws_lambda_function.w["07"]',)
+
+
+def test_update_runs_no_backup_and_create_runs_nothing():
+    upd = chg(addr="u", action=Action.UPDATE)
+    crt = chg(addr="c", action=Action.CREATE, arn=None, group="newg")
+    r = run_mandatory(effect(upd, crt), fake())
+    assert r.backups == {}
+    assert "newg" not in r.capacities
+    assert set(r.dependents) == {"u"}
+    assert r.missing == ()
+
+
+def test_throttled_lookup_lands_in_missing_and_never_raises():
+    est = fake(errors={("count_group", "workers"): throttle()})
+    r = run_mandatory(effect(chg()), est)
+    assert "capacity:aws_lambda_function.w[\"07\"]" in r.missing
+    assert r.capacities == {}
+    assert r.dependents  # other lookups still ran
+
+
+@pytest.mark.parametrize("code", ["Throttling", "ThrottlingException", "TooManyRequestsException"])
+def test_all_throttle_codes(code):
+    exc = ClientError({"Error": {"Code": code, "Message": "x"}}, "Op")
+    r = run_mandatory(effect(chg()), fake(errors={("dependents", FN_ARN): exc}))
+    assert r.missing == ('dependents:aws_lambda_function.w["07"]',)
+
+
+def test_arbitrary_exception_is_missing():
+    c = chg(type_="aws_s3_bucket")
+    r = run_mandatory(effect(c), fake(errors={("backup_for", c.address): RuntimeError("boom")}))
+    assert r.missing == ('backup:aws_lambda_function.w["07"]',)
+
+
+def test_none_backup_missing_for_irreversible_delete():
+    c = chg(type_="aws_dynamodb_table", reversible=False)
+    r = run_mandatory(effect(c), fake(backups={}))
+    assert 'backup:aws_lambda_function.w["07"]' in r.missing
+    assert r.backups == {}
+
+
+def test_missing_min_capacity_or_group_is_missing():
+    r = run_mandatory(effect(chg()), fake(groups={"workers": {"count": 3, "min_capacity": None}}))
+    assert r.missing == ('capacity:aws_lambda_function.w["07"]',)
+    r = run_mandatory(effect(chg(group=None)), fake())
+    assert r.missing == ('capacity:aws_lambda_function.w["07"]',)
+
+
+def test_missing_arn_is_missing_dependents():
+    r = run_mandatory(effect(chg(arn=None)), fake())
+    assert r.missing == ('dependents:aws_lambda_function.w["07"]',)
+
+
+def test_deterministic_ordering():
+    a = chg(addr="b.x"); b = chg(addr="a.x")
+    r1 = run_mandatory(effect(a, b), fake(errors={("dependents", FN_ARN): throttle()}))
+    r2 = run_mandatory(effect(b, a), fake(errors={("dependents", FN_ARN): throttle()}))
+    assert r1 == r2
+    assert list(r1.missing) == sorted(r1.missing)
+    assert list(r1.dependents) == sorted(r1.dependents)
+
+
+def test_fake_usage():
+    assert fake().usage_last_days(FN_ARN, 7) == 0
+
+
+# ---------- Boto3Estate with Stubber ----------
+def mk(service):
+    return boto3.client(service, region_name="us-east-1",
+                        aws_access_key_id="x", aws_secret_access_key="y")
+
+
+@pytest.fixture
+def stubs():
+    names = {"tagging": "resourcegroupstaggingapi", "lambda_": "lambda", "s3": "s3",
+             "dynamodb": "dynamodb", "cloudwatch": "cloudwatch"}
+    clients = {k: mk(v) for k, v in names.items()}
+    st = {k: Stubber(c) for k, c in clients.items()}
+    for s in st.values():
+        s.activate()
+    est = Boto3Estate(now=lambda: NOW, **clients)
+    yield est, st, clients
+    for s in st.values():
+        s.deactivate()
+
+
+def res(arn, **tags):
+    return {"ResourceARN": arn, "Tags": [{"Key": k, "Value": v} for k, v in tags.items()]}
+
+
+def test_count_group_paginates(stubs):
+    est, st, _ = stubs
+    f = {"TagFilters": [{"Key": "group", "Values": ["workers"]}]}
+    st["tagging"].add_response("get_resources", {"PaginationToken": "t",
+        "ResourceTagMappingList": [res("a1"), res("a2")]}, f)
+    st["tagging"].add_response("get_resources", {"PaginationToken": "",
+        "ResourceTagMappingList": [res("a3")]}, {**f, "PaginationToken": "t"})
+    assert est.count_group("workers") == 3
+    st["tagging"].assert_no_pending_responses()
+
+
+def test_count_group_filters_by_type(stubs):
+    est, st, _ = stubs
+    f = {"TagFilters": [{"Key": "group", "Values": ["workers"]}],
+         "ResourceTypeFilters": ["lambda:function"]}
+    st["tagging"].add_response("get_resources", {"PaginationToken": "",
+        "ResourceTagMappingList": [res("a1"), res("a2")]}, f)
+    assert est.count_group("workers", "aws_lambda_function") == 2
+    st["tagging"].assert_no_pending_responses()
+    with pytest.raises(ValueError):
+        est.count_group("workers", "aws_unknown_thing")  # never over-count: -> missing
+
+
+def test_min_capacity_from_tag(stubs):
+    est, st, _ = stubs
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": [
+        res("a1", group="workers", min_capacity="3"), res("a2", group="workers", min_capacity="5")]})
+    assert est.min_capacity("workers") == 5  # strictest wins
+
+
+def test_min_capacity_none_when_untagged_or_bad(stubs):
+    est, st, _ = stubs
+    st["tagging"].add_response("get_resources", {"PaginationToken": "",
+        "ResourceTagMappingList": [res("a1", group="workers")]})
+    assert est.min_capacity("workers") is None
+    st["tagging"].add_response("get_resources", {"PaginationToken": "",
+        "ResourceTagMappingList": [res("a1", min_capacity="lots")]})
+    assert est.min_capacity("workers") is None
+
+
+def test_dependents_function_arn(stubs):
+    est, st, _ = stubs
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": [
+        {"EventSourceArn": Q_ARN, "FunctionArn": FN_ARN}]}, {"FunctionName": FN_ARN})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": [
+        res("arn:aws:s3:::dep")]}, {"TagFilters": [{"Key": "depends_on", "Values": [FN_ARN]}]})
+    assert est.dependents(FN_ARN) == ("arn:aws:s3:::dep", Q_ARN)
+
+
+def test_dependents_event_source_arn(stubs):
+    est, st, _ = stubs
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": [
+        {"FunctionArn": FN_ARN}]}, {"EventSourceArn": Q_ARN})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    assert est.dependents(Q_ARN) == (FN_ARN,)
+
+
+TBL_ARN = "arn:aws:dynamodb:us-east-1:111122223333:table/orders"
+STREAM_ARN = TBL_ARN + "/stream/2026-11-01T00:00:00.000"
+KIN_ARN = "arn:aws:kinesis:us-east-1:111122223333:stream/orders-cdc"
+
+
+def _table_desc(stream=True):
+    t = {"TableName": "orders", "TableArn": TBL_ARN}
+    if stream:
+        t["LatestStreamArn"] = STREAM_ARN
+    return {"Table": t}
+
+
+def test_dependents_dynamodb_table_finds_stream_consumer_and_kinesis_destination(stubs):
+    est, st, _ = stubs
+    # mappings on the table ARN itself: none (they are keyed by the STREAM ARN)
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
+                               {"EventSourceArn": TBL_ARN})
+    st["dynamodb"].add_response("describe_table", _table_desc(), {"TableName": "orders"})
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": [
+        {"FunctionArn": FN_ARN}]}, {"EventSourceArn": STREAM_ARN})
+    st["dynamodb"].add_response("describe_kinesis_streaming_destination", {
+        "TableName": "orders", "KinesisDataStreamDestinations": [
+            {"StreamArn": KIN_ARN, "DestinationStatus": "ACTIVE"},
+            {"StreamArn": KIN_ARN + "-old", "DestinationStatus": "DISABLED"}]},
+        {"TableName": "orders"})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    assert est.dependents(TBL_ARN) == tuple(sorted((KIN_ARN, FN_ARN)))
+    for s_ in st.values():
+        s_.assert_no_pending_responses()
+
+
+def test_dependents_dynamodb_stream_lookup_failure_is_missing(stubs):
+    est, st, _ = stubs
+    c = Change(address="aws_dynamodb_table.orders", type="aws_dynamodb_table", action=Action.DELETE,
+               env="prod", group="g", role=None, arn=TBL_ARN, name="orders", reversible=False)
+    # call order in run_mandatory: capacity (count, floor), dependents, backup
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": [
+        res("x")]}, {"TagFilters": [{"Key": "group", "Values": ["g"]}], "ResourceTypeFilters": ["dynamodb:table"]})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": [
+        res("x", min_capacity="0")]}, {"TagFilters": [{"Key": "group", "Values": ["g"]}]})
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
+                               {"EventSourceArn": TBL_ARN})
+    st["dynamodb"].add_client_error("describe_table", service_error_code="ThrottlingException",
+                                    expected_params={"TableName": "orders"})
+    st["dynamodb"].add_response("describe_continuous_backups", {"ContinuousBackupsDescription": {
+        "ContinuousBackupsStatus": "ENABLED",
+        "PointInTimeRecoveryDescription": {"PointInTimeRecoveryStatus": "ENABLED"}}})
+    r = run_mandatory(effect(c), est)
+    assert r.missing == ("dependents:aws_dynamodb_table.orders",)
+    assert r.capacities["g"].current == 1 and r.backups[c.address].exists
+    for s_ in st.values():
+        s_.assert_no_pending_responses()
+
+
+def test_run_mandatory_binds_plan_hash():
+    r = run_mandatory(EffectSet(plan_hash="p" * 64, changes=(chg(),)), fake())
+    assert r.plan_hash == "p" * 64
+
+
+def test_backup_s3_versioning_shares_fate(stubs):
+    est, st, _ = stubs
+    st["s3"].add_response("get_bucket_versioning", {"Status": "Enabled"}, {"Bucket": "bkt"})
+    b = est.backup_for(chg(addr="b", type_="aws_s3_bucket", name="bkt", arn="arn:aws:s3:::bkt"))
+    assert b == BackupStatus("b", True, True)  # versions live in the target bucket itself
+
+
+def test_backup_s3_unversioned(stubs):
+    est, st, _ = stubs
+    st["s3"].add_response("get_bucket_versioning", {}, {"Bucket": "bkt"})
+    b = est.backup_for(chg(addr="b", type_="aws_s3_bucket", name="bkt"))
+    assert b == BackupStatus("b", False, False)
+
+
+def test_backup_dynamodb_pitr(stubs):
+    est, st, _ = stubs
+    st["dynamodb"].add_response("describe_continuous_backups", {"ContinuousBackupsDescription": {
+        "ContinuousBackupsStatus": "ENABLED",
+        "PointInTimeRecoveryDescription": {"PointInTimeRecoveryStatus": "ENABLED"}}},
+        {"TableName": "t1"})
+    b = est.backup_for(chg(addr="t", type_="aws_dynamodb_table", name="t1"))
+    assert b == BackupStatus("t", True, False)
+    st["dynamodb"].add_response("describe_continuous_backups", {"ContinuousBackupsDescription": {
+        "ContinuousBackupsStatus": "ENABLED",
+        "PointInTimeRecoveryDescription": {"PointInTimeRecoveryStatus": "DISABLED"}}},
+        {"TableName": "t1"})
+    assert est.backup_for(chg(addr="t", type_="aws_dynamodb_table", name="t1")).exists is False
+
+
+def test_backup_unsupported_type_is_none(stubs):
+    est, _, _ = stubs
+    assert est.backup_for(chg(type_="aws_lambda_function")) is None
+
+
+def test_usage_sums_daily_invocations(stubs):
+    est, st, _ = stubs
+    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": [
+        {"Sum": 4.0, "Timestamp": NOW}, {"Sum": 3.0, "Timestamp": NOW}]}, {
+        "Namespace": "AWS/Lambda", "MetricName": "Invocations",
+        "Dimensions": [{"Name": "FunctionName", "Value": "w-07"}],
+        "StartTime": NOW - dt.timedelta(days=14), "EndTime": NOW,
+        "Period": 86400, "Statistics": ["Sum"]})
+    assert est.usage_last_days(FN_ARN, 14) == 7
+
+
+def test_usage_unsupported_arn_raises(stubs):
+    est, _, _ = stubs
+    with pytest.raises(ValueError):
+        est.usage_last_days("arn:aws:s3:::b", 7)
+
+
+def test_run_mandatory_with_boto3_throttle(stubs):
+    est, st, _ = stubs
+    st["tagging"].add_client_error("get_resources", service_error_code="ThrottlingException")
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    st["s3"].add_response("get_bucket_versioning", {"Status": "Enabled"})
+    r = run_mandatory(effect(chg(type_="aws_s3_bucket", name="bkt")), est)
+    assert r.missing == ('capacity:aws_lambda_function.w["07"]',)
+    assert r.backups
+
+
+def test_boto3_estate_is_read_only(stubs):
+    est, st, clients = stubs
+    # exercise every method, collect operation names actually sent
+    ops = []
+    for name, c in clients.items():
+        c.meta.events.register("before-parameter-build.*.*", lambda model, **kw: ops.append(model.name))
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": [
+        res("a", min_capacity="1")]})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    st["s3"].add_response("get_bucket_versioning", {"Status": "Enabled"})
+    st["dynamodb"].add_response("describe_continuous_backups", {"ContinuousBackupsDescription": {
+        "ContinuousBackupsStatus": "ENABLED"}})
+    st["cloudwatch"].add_response("get_metric_statistics", {"Datapoints": []})
+    est.count_group("g"); est.min_capacity("g")
+    est.dependents(FN_ARN)
+    est.backup_for(chg(type_="aws_s3_bucket", name="b"))
+    est.backup_for(chg(type_="aws_dynamodb_table", name="t"))
+    est.usage_last_days(FN_ARN, 7)
+    assert ops, "no calls observed"
+    assert all(o.startswith(("Get", "List", "Describe")) for o in ops), ops
