@@ -1,0 +1,287 @@
+"""Comparator: the verdict, computed by plain code. Pure, deterministic, no I/O.
+
+Fail closed: any internal error becomes UNKNOWN (never PASS). Agent findings can only add refusals.
+
+Rule codes used in Reason.rule (details are code-derived; free text never enters a detail):
+  R1 claim not confirmed by author     R2 effect unknown or empty
+  R3 touched more/other than claimed   R4 floor / protected tag change
+  R5 backup shares fate with target    R6 always-two-people attribute
+  R7 mandatory lookup missing          R8 count over 40 or daily budget (stage it)
+  R9 change type out of scope          R10 internal error (fail closed)
+  R11 agent finding present            R12 live dependent outside the plan
+
+Defence in depth: decide() does not trust its inputs to be well formed or complete. A malformed
+claim, a change that is not a Change, an action that is not an Action, or a mandatory lookup
+that is neither present in `lookups` nor listed in `lookups.missing` is UNKNOWN.
+"""
+from __future__ import annotations
+
+import re
+
+from engine import attributes, lookups as lookups_mod, signatures
+from engine.types import (
+    PER_CHANGE_ROLE_MAX_RESOURCES,
+    DAILY_BUDGET_PER_AUTHOR,
+    PROTECTED_TAG_KEYS,
+    SESSION_POLICY_MAX_RESOURCES,
+    Action,
+    Change,
+    Claim,
+    CredentialPath,
+    EffectSet,
+    LookupResults,
+    Outcome,
+    Reason,
+    Signature,
+    Verdict,
+)
+
+_SIG_RULE = {
+    Signature.OVERSELECT: "R3",
+    Signature.ENV: "R3",
+    Signature.WRONGTARGET: "R3",
+    Signature.FLOOR: "R4",
+    Signature.SHAREDFATE: "R5",
+}
+_TAG_ATTRS = ("tags", "tags_all")
+
+
+def _top(path: str) -> str:
+    return re.split(r"[.\[]", path, maxsplit=1)[0]
+
+
+_DESTRUCTIVE = (Action.DELETE, Action.REPLACE)
+_CLAIM_TAG_KEY = re.compile(r"""(tags_all|tags)\[(?:"(.*)"|'(.*)')\]""", re.S)
+
+
+def _claim_path(path: str) -> str:
+    """Claimed paths are compared as written, except the bracket spelling of one tag key
+    (`tags["a.b"]`) which becomes the parser's spelling (`tags.a.b`)."""
+    m = _CLAIM_TAG_KEY.fullmatch(path)
+    if m:
+        return f"{m.group(1)}.{m.group(2) if m.group(2) is not None else m.group(3)}"
+    return path
+
+
+def _covered(path: str, claimed: frozenset[str]) -> bool:
+    """Coverage on FULL paths, never by string prefix.
+
+    A bare attribute name (`tags`, `environment`) covers its whole subtree. Any more specific
+    claim covers only the identical path. Tag keys may contain '.', '[', ']' and spaces, so
+    `tags.owner` is a claim on the key "owner" and nothing else: not `tags.owner.cost` (key
+    "owner.cost") and not `tags.owner[1]`. Sub-path claims under other attributes are exact too.
+    """
+    return path in claimed or _top(path) in claimed
+
+
+def _tags_all_covered(change, attr, claimed: frozenset[str]) -> bool:
+    """The one explicit tags_all rule: tags_all[.k] is covered only when tags[.k] is claimed AND the
+    same change carries an identical tags[.k] change. A tags_all-only change (provider default_tags)
+    is not covered."""
+    p = attr.path
+    if not (p == "tags_all" or p.startswith("tags_all.")):
+        return False
+    mirror = "tags" + p[len("tags_all"):]
+    if not _covered(mirror, claimed):
+        return False
+    return any(o.path == mirror and o.before == attr.before and o.after == attr.after
+               and o.known_after_apply == attr.known_after_apply
+               for o in change.changed_attributes)
+
+
+def _claim_problems(claim) -> list[str]:
+    """Structural checks the type hints do not enforce. Any problem -> UNKNOWN (R1)."""
+    probs = []
+    if not isinstance(claim, Claim):
+        return ["claim is not a Claim"]
+    if not isinstance(claim.kind, Action):
+        probs.append("kind")
+    if not isinstance(claim.type, str) or not claim.type:
+        probs.append("type")
+    if not isinstance(claim.selector, str) or not claim.selector:
+        probs.append("selector")
+    if isinstance(claim.max_count, bool) or not isinstance(claim.max_count, int) or claim.max_count < 1:
+        probs.append("max_count")
+    if (not isinstance(claim.env, (tuple, list, frozenset, set)) or not claim.env
+            or not all(isinstance(e, str) and e for e in claim.env)):
+        probs.append("env")
+    if (not isinstance(claim.attributes, (tuple, list, frozenset, set))
+            or not all(isinstance(a, str) and a for a in claim.attributes)):
+        probs.append("attributes")
+    return probs
+
+
+def _absent_lookups(changes, lookups) -> list[str]:
+    """Mandatory lookups that are neither in the results nor reported missing."""
+    out = []
+    for c in changes:
+        needed = lookups_mod.mandatory_for(c)
+        if needed is None:
+            out.append(f"action:{c.address}")
+            continue
+        for name in needed:
+            if name == "capacity":
+                cap = lookups.capacities.get(c.group) if isinstance(c.group, str) else None
+                ok = cap is not None and cap.group == c.group
+            elif name == "dependents":
+                ok = c.address in lookups.dependents
+            elif name == "backup":
+                ok = c.address in lookups.backups
+            else:
+                ok = False
+            if not ok:
+                out.append(f"{name}:{c.address}")
+    return out
+
+
+def _is_two_people(rtype: str, path: str) -> bool:
+    return bool(attributes.requires_two_people(rtype, path))
+
+
+def _protected_tag_keys_changed(attr) -> list[str]:
+    """Protected tag keys touched by this attribute change, found by code (key by key)."""
+    top = _top(attr.path)
+    if top not in _TAG_ATTRS:
+        return []
+    if attr.known_after_apply:
+        return list(PROTECTED_TAG_KEYS)  # unknown new tag map could set any key
+    if attr.path == top:
+        b = attr.before if isinstance(attr.before, dict) else {}
+        a = attr.after if isinstance(attr.after, dict) else {}
+        if not isinstance(attr.before, (dict, type(None))) or not isinstance(attr.after, (dict, type(None))):
+            return list(PROTECTED_TAG_KEYS)
+        return [k for k in PROTECTED_TAG_KEYS if (k in b) != (k in a) or b.get(k) != a.get(k)]
+    key = re.sub(r"^[^.\[]*[.\[]", "", attr.path).strip("[]'\"")
+    return [key] if key in PROTECTED_TAG_KEYS else []
+
+
+def _decide(claim, effect, lookups, agent_findings, author_daily_used) -> Verdict:
+    unknown: set[tuple[str, str]] = set()
+    refuse: set[tuple[str, str]] = set()
+    two: set[tuple[str, str]] = set()
+    sigs: set[Signature] = set()
+    changes = tuple(effect.changes)
+    count = len(changes)
+
+    # 1. UNKNOWN
+    used_ok = (isinstance(author_daily_used, int) and not isinstance(author_daily_used, bool)
+               and author_daily_used >= 0)
+    if not used_ok:
+        unknown.add(("R8", "daily usage malformed"))
+    lk_hash = getattr(lookups, "plan_hash", "")
+    if not isinstance(lk_hash, str) or not lk_hash or lk_hash != effect.plan_hash:
+        unknown.add(("R7", "lookups not bound to this plan hash"))
+    if effect.unknown or effect.unknown_reasons:
+        unknown.add(("R2", "effect is unknown"))
+    if not changes:
+        unknown.add(("R2", "effect has no changes"))
+    for p in _claim_problems(claim):
+        unknown.add(("R1", f"claim malformed: {p}"))
+    if unknown & {("R1", "claim malformed: claim is not a Claim")}:
+        raise TypeError("claim is not a Claim")
+    if claim.confirmed_by_author is not True:
+        unknown.add(("R1", "claim not confirmed by author"))
+    for c in changes:
+        if not isinstance(c, Change):
+            raise TypeError("change is not a Change")
+        if not isinstance(c.action, Action):
+            unknown.add(("R2", f"action of {c.address} is not an Action"))
+    for t in sorted({c.type for c in changes}):
+        if attributes.is_out_of_scope(t):
+            unknown.add(("R9", f"type out of scope: {t}"))
+    for m in sorted(lookups.missing):
+        unknown.add(("R7", f"lookup missing: {m}"))
+    if not any(r == "R2" for r, _ in unknown):
+        for m in sorted(set(_absent_lookups(changes, lookups)) - set(lookups.missing)):
+            unknown.add(("R7", f"lookup absent: {m}"))
+
+    # 2. REFUSE
+    if count > PER_CHANGE_ROLE_MAX_RESOURCES:
+        refuse.add(("R8", f"count {count} over {PER_CHANGE_ROLE_MAX_RESOURCES}: stage the change"))
+    if not used_ok or author_daily_used + count > DAILY_BUDGET_PER_AUTHOR:
+        refuse.add(("R8", f"daily budget {DAILY_BUDGET_PER_AUTHOR} exceeded"))
+    if count > claim.max_count:
+        refuse.add(("R3", f"count {count} over claimed {claim.max_count}"))
+
+    claimed_attrs = frozenset(_claim_path(a) for a in claim.attributes)
+    destroyed_arns = {c.arn for c in changes if c.action in _DESTRUCTIVE and c.arn}
+    for c in changes:
+        if c.type != claim.type:
+            refuse.add(("R3", f"type {c.type} differs from claim"))
+        if c.env is None or c.env not in claim.env:
+            refuse.add(("R3", f"env of {c.address} not claimed"))
+        if c.group != claim.selector:
+            refuse.add(("R3", f"group of {c.address} not claimed"))
+        if c.action != claim.kind:
+            refuse.add(("R3", f"action {c.action.value} of {c.address} differs from claim {claim.kind.value}"))
+        if c.action in _DESTRUCTIVE:
+            outside = [d for d in lookups.dependents.get(c.address, ()) if d not in destroyed_arns]
+            if outside:
+                refuse.add(("R12", f"{len(outside)} live dependent(s) of {c.address} outside the plan"))
+        for a in c.changed_attributes:
+            if not (_covered(a.path, claimed_attrs) or _tags_all_covered(c, a, claimed_attrs)):
+                refuse.add(("R3", f"attribute {a.path} of {c.address} not named"))
+            # 3. R6 unknown new value -> REFUSE
+            if _is_two_people(c.type, a.path) and a.known_after_apply:
+                refuse.add(("R6", f"unknown new value for {a.path} of {c.address}"))
+            elif _is_two_people(c.type, a.path):
+                two.add(("R6", f"two-person attribute {a.path} of {c.address}"))
+            if _top(a.path) in _TAG_ATTRS and a.known_after_apply:
+                refuse.add(("R6", f"unknown tag value in {a.path} of {c.address}"))
+            elif _protected_tag_keys_changed(a) or attributes.is_protected_tag_change(a.path, a.before, a.after):
+                for k in _protected_tag_keys_changed(a) or ["unspecified"]:
+                    two.add(("R6", f"protected tag key {k} changed on {c.address}"))
+
+    if not unknown:
+        for sig, _detail in signatures.detect(claim, effect, lookups):
+            sigs.add(sig)
+            refuse.add((_SIG_RULE[sig], f"signature {sig.value}"))
+
+    findings = tuple(agent_findings)
+    if findings:
+        refuse.add(("R11", f"{len(findings)} agent finding(s)"))
+
+    if unknown:
+        outcome, path = Outcome.UNKNOWN, CredentialPath.NONE
+    elif refuse:
+        outcome, path = Outcome.REFUSE, CredentialPath.NONE
+    elif two:
+        outcome, path = Outcome.NEEDS_TWO, CredentialPath.NONE
+    else:
+        outcome = Outcome.PASS
+        path = (
+            CredentialPath.SESSION_POLICY
+            if count <= SESSION_POLICY_MAX_RESOURCES
+            else CredentialPath.PER_CHANGE_ROLE
+        )
+    reasons = tuple(Reason(r, d) for r, d in sorted(unknown | refuse | two))
+    return Verdict(
+        plan_hash=effect.plan_hash,
+        ticket_hash=claim.ticket_hash,
+        outcome=outcome,
+        reasons=reasons,
+        signatures=tuple(sorted(sigs, key=lambda s: s.value)),
+        credential_path=path,
+        agent_findings=findings,
+    )
+
+
+def decide(
+    claim: Claim,
+    effect: EffectSet,
+    lookups: LookupResults,
+    agent_findings: tuple[str, ...] = (),
+    author_daily_used: int = 0,
+) -> Verdict:
+    try:
+        return _decide(claim, effect, lookups, agent_findings, author_daily_used)
+    except Exception as e:  # fail closed
+        return Verdict(
+            plan_hash=str(getattr(effect, "plan_hash", "")),
+            ticket_hash=str(getattr(claim, "ticket_hash", "")),
+            outcome=Outcome.UNKNOWN,
+            reasons=(Reason("R10", f"internal error: {type(e).__name__}"),),
+            signatures=(),
+            credential_path=CredentialPath.NONE,
+            agent_findings=tuple(agent_findings) if isinstance(agent_findings, (tuple, list)) else (),
+        )
