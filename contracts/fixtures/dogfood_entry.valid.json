@@ -1,0 +1,9 @@
+{
+  "seq": 0,
+  "time": "2026-11-23T14:17:10Z",
+  "ticket_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "plan_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "outcome": "PASS",
+  "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "entry_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

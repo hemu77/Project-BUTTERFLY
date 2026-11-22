@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Claim",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ticket_hash",
+    "kind",
+    "type",
+    "selector",
+    "max_count",
+    "env",
+    "attributes",
+    "confirmed_by_author"
+  ],
+  "properties": {
+    "ticket_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "kind": {
+      "enum": [
+        "delete",
+        "update",
+        "create",
+        "replace"
+      ]
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^aws_[a-z0-9_]+$"
+    },
+    "selector": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "max_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+    },
+    "env": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "prod",
+          "staging",
+          "test",
+          "dev"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_.\\[\\]]+$"
+      },
+      "uniqueItems": true
+    },
+    "describing_words": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 32
+      },
+      "maxItems": 8
+    },
+    "confirmed_by_author": {
+      "type": "boolean"
+    }
+  }
+}

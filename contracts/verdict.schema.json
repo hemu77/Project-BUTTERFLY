@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Verdict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plan_hash",
+    "ticket_hash",
+    "outcome",
+    "reasons",
+    "signatures",
+    "credential_path"
+  ],
+  "properties": {
+    "plan_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "ticket_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "outcome": {
+      "enum": [
+        "PASS",
+        "REFUSE",
+        "NEEDS-TWO",
+        "UNKNOWN"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^R([1-9]|1[0-2])$"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "signatures": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "SIG-OVERSELECT",
+          "SIG-FLOOR",
+          "SIG-WRONGTARGET",
+          "SIG-SHAREDFATE",
+          "SIG-ENV"
+        ]
+      }
+    },
+    "agent_findings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "credential_path": {
+      "enum": [
+        "none",
+        "session_policy",
+        "per_change_role"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "PASS"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "credential_path": {
+            "enum": [
+              "session_policy",
+              "per_change_role"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "credential_path": {
+            "const": "none"
+          }
+        }
+      }
+    }
+  ]
+}

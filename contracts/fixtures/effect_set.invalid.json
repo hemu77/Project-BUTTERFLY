@@ -1,0 +1,14 @@
+{
+  "plan_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "unknown": false,
+  "changes": [
+    {
+      "address": "x",
+      "type": "aws_lambda_function",
+      "action": "remove",
+      "env": "prod",
+      "changed_attributes": [],
+      "reversible": false
+    }
+  ]
+}
