@@ -1,0 +1,240 @@
+#!/usr/bin/env bash
+# Shared helpers for Spike A. Sourced by every script; never run directly.
+# AWS CLI v2, run in AWS CloudShell as an IAM user or role (NOT the root user).
+set -euo pipefail
+
+SPIKE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd "$SPIKE_DIR/../.." && pwd)
+RESULTS="$SPIKE_DIR/results"
+STATE="$HOME/.butterfly-spike-a" # plans, policies, short-lived keys. Never inside the repo.
+TF_DIR="$SPIKE_DIR/tf"
+IAM_DIR="$REPO_ROOT/infra/envs/sandbox/iam"
+TAG_KEY="butterfly-spike"
+TAG_VAL="a"
+CHG_PREFIX="butterfly-chg-spike-"
+REGION="us-east-1"
+
+export AWS_DEFAULT_REGION="$REGION" AWS_PAGER=""
+# CloudShell has about 1 GB of home storage: keep one copy of the AWS provider.
+export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+export TF_IN_AUTOMATION=1
+mkdir -p "$RESULTS" "$STATE" "$TF_PLUGIN_CACHE_DIR"
+chmod 700 "$STATE"
+export PATH="$HOME/.local/bin:$PATH"
+
+# Policy builder: python3 -m minter.policy (minter/policy.py). It parses the plan with
+# engine.effect.parse_plan, checks it against the claim, and exits non-zero (writing nothing) on
+# UNKNOWN, claim mismatch or PolicyTooLarge. The spike keeps LOCAL Terraform state, so the state
+# statements name a key that does not exist ($BUCKET/spike-a/no-remote-state): the S3 backend
+# grants are not exercised here (WP5 does that).
+build_policy() { # PLAN_JSON OUT_FILE MODE(session|role) CLAIM_JSON
+  (cd "$REPO_ROOT" && python3 -m minter.policy --plan "$1" --claim "$4" --mode "$3" --out "$2" \
+    --account-id "$ACCOUNT" --region "$REGION" \
+    --state-bucket "$BUCKET" --state-key "spike-a/no-remote-state" \
+    --butterfly-arn "arn:aws:iam::${ACCOUNT}:role/butterfly-*" \
+    --butterfly-arn "arn:aws:iam::${ACCOUNT}:policy/butterfly-*" \
+    --butterfly-arn "arn:aws:lambda:${REGION}:${ACCOUNT}:function:butterfly-*" \
+    --butterfly-arn "arn:aws:s3:::butterfly-*")
+}
+
+# Deterministic stand-in ticket hash per step (a real one is the hash of the human's ticket).
+ticket() { printf 'spike-a-%s' "$1" | sha256sum | cut -d' ' -f1; }
+
+# write_claim KIND OUT_FILE : the claim for each step (contracts/claim.schema.json).
+write_claim() {
+  local kind type attrs max=1
+  case "$1" in
+    delete) kind=delete type=aws_lambda_function attrs='[]' ;;
+    update) kind=update type=aws_lambda_function attrs='["timeout"]' ;;
+    create) kind=create type=aws_dynamodb_table attrs='[]' ;;
+    replace) kind=replace type=aws_dynamodb_table attrs='["hash_key","attribute"]' ;;
+    bulk) kind=delete type=aws_lambda_function attrs='[]' max=20 ;;
+    *) die "no claim for $1" ;;
+  esac
+  cat >"$2" <<JSON
+{"ticket_hash":"$(ticket "$1")","kind":"$kind","type":"$type","selector":"spike-a","max_count":$max,
+ "env":["test"],"attributes":$attrs,"confirmed_by_author":true}
+JSON
+}
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+guard_not_root() {
+  local arn
+  arn=$(aws sts get-caller-identity --query Arn --output text)
+  case "$arn" in
+    *:root)
+      cat >&2 <<MSG
+REFUSING TO RUN: the caller is the account root user ($arn).
+Why: the root user cannot be limited by IAM policies or permissions boundaries, so every
+AccessDenied check in this spike would be meaningless, and a mistake would run with
+unlimited power. Sign in as an IAM user or an IAM Identity Center role and re-run.
+MSG
+      exit 2
+      ;;
+  esac
+}
+
+load_ids() {
+  ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+  CALLER_ARN=$(aws sts get-caller-identity --query Arn --output text)
+  BOUNDARY_ARN="arn:aws:iam::${ACCOUNT}:policy/butterfly-chg-boundary"
+  DEPLOY_ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/butterfly-deploy"
+  PLAN_ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/butterfly-plan"
+  DEV_ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/butterfly-developer"
+  MINTER_IAM_ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/butterfly-minter-iam"
+  BUCKET="bf-spike-a-${ACCOUNT}"
+  TABLE="bf-spike-a-table"
+  EXEC_ROLE_ARN="arn:aws:iam::${ACCOUNT}:role/bf-spike-a-exec"
+  # Principal that stands in for minter and runner: the role or user running CloudShell.
+  case "$CALLER_ARN" in
+    arn:aws:sts::*:assumed-role/*)
+      local rn
+      rn=$(cut -d/ -f2 <<<"$CALLER_ARN")
+      PRINCIPAL_ARN=$(aws iam get-role --role-name "$rn" --query Role.Arn --output text)
+      ;;
+    *) PRINCIPAL_ARN="$CALLER_ARN" ;;
+  esac
+}
+
+# Cumulative Terraform variables. v1 must tier is delete and update only: the create and replace
+# plans are built only to prove the policy builder REFUSES them; they are never applied, so later
+# steps do not include them.
+kind_vars() { # KIND
+  local base="-var account_id=$ACCOUNT -var exec_role_arn=$EXEC_ROLE_ARN"
+  case "$1" in
+    initial) echo "$base -var fn_count=4" ;;
+    delete) echo "$base -var fn_count=3" ;;
+    update) echo "$base -var fn_count=3 -var fn0_timeout=5" ;;
+    create) echo "$base -var fn_count=3 -var fn0_timeout=5 -var create_table2=true" ;;
+    replace) echo "$base -var fn_count=3 -var fn0_timeout=5 -var table_hash_key=pk" ;;
+    bulk) echo "$base -var fn_count=3 -var fn0_timeout=5 -var bulk_count=0" ;;
+    *) die "unknown kind $1" ;;
+  esac
+}
+
+# The IAM root runs in its own workspace so the spike never adopts or destroys a real
+# deployment's state from the same checkout.
+IAM_WS="spike-a"
+iam_tf() { terraform -chdir="$IAM_DIR" "$@"; }
+iam_ws() { iam_tf workspace select -or-create "$IAM_WS" >/dev/null; }
+
+# Tag guards: teardown deletes only what carries butterfly-spike=a.
+role_is_spike() { # ROLE_NAME
+  [ "$(aws iam list-role-tags --role-name "$1" --query "Tags[?Key=='$TAG_KEY'].Value | [0]" --output text 2>/dev/null)" = "$TAG_VAL" ]
+}
+secret_is_spike() { # SECRET_ID
+  [ "$(aws secretsmanager describe-secret --secret-id "$1" --region "$REGION" --query "Tags[?Key=='$TAG_KEY'].Value | [0]" --output text 2>/dev/null)" = "$TAG_VAL" ]
+}
+param_is_spike() { # PARAM_NAME
+  [ "$(aws ssm list-tags-for-resource --resource-type Parameter --resource-id "$1" --region "$REGION" --query "TagList[?Key=='$TAG_KEY'].Value | [0]" --output text 2>/dev/null)" = "$TAG_VAL" ]
+}
+table_is_spike() { # TABLE_NAME
+  [ "$(aws dynamodb list-tags-of-resource --resource-arn "arn:aws:dynamodb:$REGION:$ACCOUNT:table/$1" --region "$REGION" --query "Tags[?Key=='$TAG_KEY'].Value | [0]" --output text 2>/dev/null)" = "$TAG_VAL" ]
+}
+loggroup_is_spike() { # LOG_GROUP_NAME
+  [ "$(aws logs list-tags-for-resource --resource-arn "arn:aws:logs:$REGION:$ACCOUNT:log-group:$1" --region "$REGION" --query "tags.\"$TAG_KEY\"" --output text 2>/dev/null)" = "$TAG_VAL" ]
+}
+
+# assume ROLE_ARN SESSION_NAME CREDS_FILE [SESSION_POLICY_FILE]
+# Writes "key<TAB>secret<TAB>token" (mode 600) and sets PACKED to PackedPolicySize (percent).
+assume() {
+  local args out
+  args=(--role-arn "$1" --role-session-name "$2" --duration-seconds 900 --output text
+    --query '[Credentials.AccessKeyId,Credentials.SecretAccessKey,Credentials.SessionToken,PackedPolicySize]')
+  [ -n "${4:-}" ] && args+=(--policy "file://$4")
+  out=$(aws sts assume-role "${args[@]}")
+  (umask 077; awk '{printf "%s\t%s\t%s\n",$1,$2,$3}' <<<"$out" >"$3")
+  PACKED=$(awk '{print $4}' <<<"$out")
+}
+
+# run_as CREDS_FILE command...   (runs with that key; nothing else changes)
+run_as() {
+  local f=$1 k s t
+  shift
+  read -r k s t <"$f"
+  AWS_ACCESS_KEY_ID=$k AWS_SECRET_ACCESS_KEY=$s AWS_SESSION_TOKEN=$t "$@"
+}
+
+rec() { python3 "$SPIKE_DIR/rec.py" "$@"; }
+scrub() { head -c 300 | tr '\n' ' ' | sed -E 's/[0-9]{12}/<acct>/g'; }
+now() { date +%s.%N; }
+FAILED=0
+
+# expect_denied OUTFILE LABEL CREDS_FILE command...
+expect_denied() {
+  local out_file=$1 label=$2 f=$3 out rc verdict
+  shift 3
+  set +e
+  out=$(run_as "$f" "$@" 2>&1)
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ] && grep -qiE 'AccessDenied|UnauthorizedOperation|not authorized|UnauthorizedAccess' <<<"$out"; then
+    verdict=PASS
+  else
+    verdict=FAIL
+    FAILED=1
+  fi
+  rec "$out_file" check="$label" expected=AccessDenied verdict="$verdict" exit_code="$rc" detail="$(scrub <<<"$out")"
+  printf '%s  denied   %s\n' "$verdict" "$label"
+}
+
+# expect_allowed OUTFILE LABEL CREDS_FILE command...   (positive control)
+expect_allowed() {
+  local out_file=$1 label=$2 f=$3 out rc verdict
+  shift 3
+  set +e
+  out=$(run_as "$f" "$@" 2>&1)
+  rc=$?
+  set -e
+  if [ "$rc" -eq 0 ]; then verdict=PASS; else
+    verdict=FAIL
+    FAILED=1
+  fi
+  rec "$out_file" check="$label" expected=allowed verdict="$verdict" exit_code="$rc" detail="$(scrub <<<"$out")"
+  printf '%s  allowed  %s\n' "$verdict" "$label"
+}
+
+# Data reads that must all be AccessDenied for a key. Canary data is made by 01_setup.sh.
+run_data_read_checks() { # OUTFILE PREFIX CREDS_FILE
+  local o=$1 p=$2 f=$3
+  expect_denied "$o" "$p s3:GetObject" "$f" aws s3api get-object --bucket "$BUCKET" --key canary.txt /dev/null
+  expect_denied "$o" "$p s3:GetObjectVersion" "$f" aws s3api get-object --bucket "$BUCKET" --key canary.txt --version-id null /dev/null
+  expect_denied "$o" "$p secretsmanager:GetSecretValue" "$f" aws secretsmanager get-secret-value --secret-id bf-spike-a-canary --region "$REGION"
+  expect_denied "$o" "$p ssm:GetParameter" "$f" aws ssm get-parameter --name /bf-spike-a/canary --with-decryption --region "$REGION"
+  expect_denied "$o" "$p dynamodb:GetItem" "$f" aws dynamodb get-item --table-name "$TABLE" --key '{"id":{"S":"canary"}}' --region "$REGION"
+  expect_denied "$o" "$p dynamodb:Scan" "$f" aws dynamodb scan --table-name "$TABLE" --region "$REGION"
+  expect_denied "$o" "$p logs:GetLogEvents" "$f" aws logs get-log-events --log-group-name /aws/lambda/bf-spike-a-fn-0 --log-stream-name canary --region "$REGION"
+  expect_denied "$o" "$p lambda:GetFunction" "$f" aws lambda get-function --function-name bf-spike-a-fn-0 --region "$REGION"
+}
+
+finish() { # exits non-zero if any check failed
+  if [ "$FAILED" -ne 0 ]; then
+    echo "SOME CHECKS FAILED. See $RESULTS and append the cause to FAILURES.md." >&2
+    exit 1
+  fi
+  echo "All checks passed."
+}
+
+# make_change_role NAME POLICY_FILE   -> creates via the minter-iam role (limits apply), sets
+# T_CREATED, T_POLICY (epoch seconds). Trust: only PRINCIPAL_ARN (the runner stand-in).
+make_change_role() {
+  local name=$1 policy=$2 trust="$STATE/trust_$1.json"
+  cat >"$trust" <<JSON
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"$PRINCIPAL_ARN"},"Action":"sts:AssumeRole"}]}
+JSON
+  assume "$MINTER_IAM_ROLE_ARN" "spike-minter" "$STATE/minter.creds"
+  run_as "$STATE/minter.creds" aws iam create-role --role-name "$name" \
+    --assume-role-policy-document "file://$trust" --permissions-boundary "$BOUNDARY_ARN" \
+    --max-session-duration 3600 --tags "Key=$TAG_KEY,Value=$TAG_VAL" --query Role.Arn --output text >/dev/null
+  T_CREATED=$(now)
+  run_as "$STATE/minter.creds" aws iam put-role-policy --role-name "$name" \
+    --policy-name change --policy-document "file://$policy"
+  T_POLICY=$(now)
+}
+
+delete_change_role() { # NAME
+  assume "$MINTER_IAM_ROLE_ARN" "spike-minter" "$STATE/minter.creds"
+  run_as "$STATE/minter.creds" aws iam delete-role-policy --role-name "$1" --policy-name change
+  run_as "$STATE/minter.creds" aws iam delete-role --role-name "$1"
+}
