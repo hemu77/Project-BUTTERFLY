@@ -1,0 +1,526 @@
+"""Infra checks: terraform fmt/validate per root, SCP JSON shape and condition keys."""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+INFRA = ROOT / "infra"
+TF = shutil.which("terraform")
+TF_ROOTS = [
+    INFRA / "envs" / "sandbox" / "estate",
+    INFRA / "envs" / "sandbox" / "iam",
+    ROOT / "spikes" / "spike_a" / "tf",
+]
+SCPS = sorted((INFRA / "org").glob("scp_*.json"))
+
+# Global keys, plus IAM service keys, checked against AWS docs (IAM condition keys reference,
+# service authorization reference for IAM).
+KNOWN_CONDITION_KEYS = {"aws:PrincipalArn", "aws:TagKeys", "aws:RequestTag", "aws:RequestedRegion",
+                        "iam:PermissionsBoundary", "iam:PassedToService"}
+CONDITION_OPERATORS = {"ArnLike", "ArnNotLike", "ArnEquals", "ArnNotEquals", "StringEquals",
+                       "StringNotEquals", "StringLike", "StringNotLike"}
+SCP_MAX_CHARS = 5120
+NETWORK_MARKERS = ("Failed to query available provider", "Failed to install provider",
+                   "could not connect", "no such host", "proxyconnect", "Temporary failure")
+
+needs_tf = pytest.mark.skipif(TF is None, reason="terraform not installed")
+
+
+def _run(cmd, cwd, env=None):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env)
+
+
+@needs_tf
+def test_terraform_fmt_check():
+    r = _run([TF, "fmt", "-check", "-recursive", "-diff"], INFRA)
+    assert r.returncode == 0, r.stdout + r.stderr
+    r = _run([TF, "fmt", "-check", "-recursive", "-diff"], ROOT / "spikes" / "spike_a" / "tf")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@needs_tf
+@pytest.mark.parametrize("root", TF_ROOTS, ids=lambda p: str(p.relative_to(ROOT)))
+def test_terraform_validate(root, tmp_path_factory):
+    import os
+
+    env = dict(os.environ)
+    env["TF_DATA_DIR"] = str(tmp_path_factory.mktemp("tfdata"))  # keep .terraform out of the repo
+    cache = Path(os.environ.get("TF_PLUGIN_CACHE_DIR") or Path.home() / ".terraform.d" / "plugin-cache")
+    cache.mkdir(parents=True, exist_ok=True)
+    env["TF_PLUGIN_CACHE_DIR"] = str(cache)
+    init = _run([TF, "init", "-backend=false", "-input=false", "-no-color"], root, env)
+    if init.returncode != 0:
+        out = init.stdout + init.stderr
+        if any(m in out for m in NETWORK_MARKERS):
+            pytest.skip("cannot download the AWS provider (no network)")
+        pytest.fail(out)
+    val = _run([TF, "validate", "-no-color"], root, env)
+    assert val.returncode == 0, val.stdout + val.stderr
+
+
+def _statements(doc):
+    stmts = doc["Statement"]
+    return stmts if isinstance(stmts, list) else [stmts]
+
+
+def test_scp_files_exist():
+    assert {p.name for p in SCPS} >= {"scp_tooling.json", "scp_workload.json"}
+
+
+@pytest.mark.parametrize("path", SCPS, ids=lambda p: p.name)
+def test_scp_shape(path):
+    raw = path.read_text()
+    doc = json.loads(raw)
+    assert doc["Version"] == "2012-10-17"
+    assert len(json.dumps(doc, separators=(",", ":"))) <= SCP_MAX_CHARS
+    sids = []
+    for s in _statements(doc):
+        assert s["Effect"] == "Deny", "SCPs here only deny"
+        assert "Principal" not in s and "NotPrincipal" not in s
+        assert "Action" in s and "Resource" in s
+        sids.append(s["Sid"])
+        actions = s["Action"] if isinstance(s["Action"], list) else [s["Action"]]
+        assert actions and all(re.fullmatch(r"[a-z0-9-]+:[A-Za-z*]+", a) for a in actions)
+        resources = s["Resource"] if isinstance(s["Resource"], list) else [s["Resource"]]
+        assert all(r == "*" or r.startswith("arn:aws:") for r in resources)
+        for op, conds in s.get("Condition", {}).items():
+            assert op in CONDITION_OPERATORS, op
+            for key in conds:
+                assert key in KNOWN_CONDITION_KEYS, f"{key} is not a verified condition key"
+    assert len(sids) == len(set(sids))
+
+
+def _all_actions(doc, sid):
+    for s in _statements(doc):
+        if s["Sid"] == sid:
+            return set(s["Action"] if isinstance(s["Action"], list) else [s["Action"]]), s
+    raise AssertionError(f"no statement {sid}")
+
+
+def test_scp_workload_protections():
+    doc = json.loads((INFRA / "org" / "scp_workload.json").read_text())
+    acts, s = _all_actions(doc, "DenyDeployRoleChanges")
+    assert {"iam:UpdateAssumeRolePolicy", "iam:PutRolePolicy", "iam:DeleteRole"} <= acts
+    assert s["Resource"].endswith(":role/butterfly-deploy")
+    acts, _ = _all_actions(doc, "DenyBoundaryPolicyChanges")
+    assert {"iam:CreatePolicyVersion", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion"} <= acts
+    acts, _ = _all_actions(doc, "DenyBoundaryRemovalOrSwapOnChangeRoles")
+    assert acts == {"iam:DeleteRolePermissionsBoundary", "iam:PutRolePermissionsBoundary"}
+    acts, s = _all_actions(doc, "DenyCreateChangeRoleWithoutBoundary")
+    assert acts == {"iam:CreateRole"} and "iam:PermissionsBoundary" in s["Condition"]["StringNotLike"]
+    acts, s = _all_actions(doc, "DenyAssumeChangeRoleUnlessRunner")
+    assert "sts:AssumeRole" in acts and s["Resource"].endswith("role/butterfly-chg-*")
+    assert s["Condition"]["ArnNotLike"]["aws:PrincipalArn"].endswith("role/butterfly-runner")
+
+
+def test_scp_tooling_protects_minter():
+    doc = json.loads((INFRA / "org" / "scp_tooling.json").read_text())
+    acts, s = _all_actions(doc, "DenyMinterLambdaChanges")
+    assert {"lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:DeleteFunction"} <= acts
+    for s in _statements(doc):
+        exempt = "butterfly-runner" if s["Sid"] == "DenyAssumeChangeRoleUnlessRunner" else "butterfly-release"
+        assert s["Condition"]["ArnNotLike"]["aws:PrincipalArn"].endswith(f"role/{exempt}")
+    # cross-account: the workload SCP cannot govern tooling callers, so tooling denies it too
+    acts, s = _all_actions(doc, "DenyAssumeChangeRoleUnlessRunner")
+    assert "sts:AssumeRole" in acts and s["Resource"].endswith("role/butterfly-chg-*")
+    acts, _ = _all_actions(doc, "DenyMinterRoleChanges")
+    assert {"iam:UpdateAssumeRolePolicy", "iam:AttachRolePolicy", "iam:PutRolePolicy"} <= acts
+
+
+def test_iam_module_policies_text():
+    """Static guard on the module source: required denies and no mutating IAM allowances."""
+    src = (INFRA / "modules" / "iam_workload" / "main.tf").read_text()
+    for needle in ("iam:PermissionsBoundary", "aws:TagKeys", "ForAnyValue:StringEquals",
+                   "iam:DeleteRolePermissionsBoundary", "iam:PutRolePermissionsBoundary", '"iam:*"'):
+        assert needle in src, needle
+    variables = (INFRA / "modules" / "iam_workload" / "variables.tf").read_text()
+    for needle in ("s3:GetObject*", "secretsmanager:GetSecretValue", "ssm:GetParameter*",
+                   "dynamodb:GetItem", "logs:GetLogEvents", "kms:Decrypt", "lambda:GetFunction"):
+        assert needle in variables, needle
+    assert not re.search(r'"archive_file"', "".join(p.read_text() for p in INFRA.rglob("*.tf")))
+
+
+@pytest.mark.parametrize("path", SCPS, ids=lambda p: p.name)
+def test_scp_exempt_role_names_cannot_be_squatted(path):
+    """butterfly-release and butterfly-runner are the SCP exemptions; anyone else creating or
+    altering a role with those names would inherit the exemption."""
+    doc = json.loads(path.read_text())
+    acts, s = _all_actions(doc, "DenyExemptRoleNameSquatting")
+    assert {"iam:CreateRole", "iam:UpdateAssumeRolePolicy", "iam:PutRolePolicy", "iam:AttachRolePolicy"} <= acts
+    assert set(s["Resource"]) == {"arn:aws:iam::*:role/butterfly-release", "arn:aws:iam::*:role/butterfly-runner"}
+    assert s["Condition"]["ArnNotLike"]["aws:PrincipalArn"].endswith("role/butterfly-release")
+
+
+def test_scp_workload_protects_minter_iam_and_readonly_roles():
+    doc = json.loads((INFRA / "org" / "scp_workload.json").read_text())
+    acts, s = _all_actions(doc, "DenyOtherCoreRoleChanges")
+    assert {"iam:UpdateAssumeRolePolicy", "iam:PutRolePolicy", "iam:AttachRolePolicy", "iam:DeleteRole"} <= acts
+    assert {r.rsplit("/", 1)[1] for r in s["Resource"]} == {"butterfly-minter-iam", "butterfly-plan",
+                                                             "butterfly-developer"}
+    acts, s = _all_actions(doc, "DenyMinterIdentityPolicyChanges")
+    assert {"iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion"} <= acts
+
+
+# ---------------------------------------------------------------------------------------------
+# Shared lists: Terraform must cover what minter/ grants and denies (parsed from HCL, no terraform).
+
+def _unq(v):
+    if isinstance(v, str):
+        return v[1:-1] if len(v) >= 2 and v[0] == v[-1] == '"' else v
+    if isinstance(v, list):
+        return [_unq(x) for x in v]
+    if isinstance(v, dict):
+        return {_unq(k): _unq(x) for k, x in v.items()}
+    return v
+
+
+def _tf_defaults():
+    import hcl2
+
+    with open(INFRA / "modules" / "iam_workload" / "variables.tf") as f:
+        doc = hcl2.load(f)
+    out = {}
+    for block in doc["variable"]:
+        for name, body in block.items():
+            out[_unq(name)] = _unq(body.get("default"))
+    return out
+
+
+def _covers(patterns, action):
+    """True if some IAM action pattern in `patterns` matches every action `action` can mean."""
+    import fnmatch
+
+    a = action.lower()
+    for p in (x.lower() for x in patterns):
+        if "*" in a:
+            if p == a or (p.endswith("*") and a.rstrip("*").startswith(p[:-1])):
+                return True
+        elif fnmatch.fnmatchcase(a, p):
+            return True
+    return False
+
+
+def _action_map_sets():
+    from engine.types import Action
+    from minter import action_map
+
+    mut, reads = set(), set()
+    for t in action_map.SUPPORTED_TYPES:
+        for act in Action:
+            try:
+                mut |= set(action_map.mutating_actions(t, act))
+            except action_map.Unsupported:
+                pass
+        reads |= set(action_map.read_actions(t))
+    return mut, reads
+
+
+def test_terraform_data_read_deny_covers_policy_list():
+    from minter.policy import DENY_DATA_READS
+
+    tf = _tf_defaults()["data_read_deny_actions"]
+    missing = [a for a in (*DENY_DATA_READS, "s3:GetObject") if not _covers(tf, a)]
+    assert not missing, f"infra data_read_deny_actions does not cover minter/policy.py: {missing}"
+
+
+def test_terraform_ceilings_cover_action_map():
+    """Every action a minted key may be granted must be inside the deploy role / boundary ceiling,
+    otherwise the minted key silently cannot do what the policy says."""
+    d = _tf_defaults()
+    mut, reads = _action_map_sets()
+    tf_mut = [a for acts in d["supported_mutating_actions"].values() for a in acts]
+    assert not sorted(a for a in mut if not _covers(tf_mut, a))
+    assert set(tf_mut) == mut, "ceiling must be exactly the must-tier actions (no creates, no extras)"
+    assert not sorted(a for a in reads if not _covers(d["metadata_read_actions"], a))
+
+
+def test_passrole_flag_defaults_off_and_getfunction_not_a_read():
+    d = _tf_defaults()
+    assert d["should_tier_allow_lambda_create_passrole"] is False
+    assert d["lambda_create_passable_role_arns"] == []
+    assert "lambda:GetFunction" not in d["metadata_read_actions"]
+    assert "lambda:GetFunction" in d["data_read_deny_actions"]
+    for a in ("lambda:GetFunctionConfiguration", "lambda:GetPolicy", "lambda:ListTags", "lambda:ListVersionsByFunction"):
+        assert a in d["metadata_read_actions"]
+
+
+def test_no_iam_or_data_read_type_in_planned_roots():
+    """Any aws_iam_* resource in a root Butterfly plans makes every plan UNKNOWN (engine scope)."""
+    for root in (INFRA / "modules" / "estate", ROOT / "spikes" / "spike_a" / "tf"):
+        src = "".join(p.read_text() for p in root.glob("*.tf"))
+        assert not re.search(r'resource\s+"aws_iam_', src), root
+
+
+# ---------------------------------------------------------------------------------------------
+# Rendered policies: terraform plan of the iam_workload module with fake credentials, -refresh=false.
+
+ACCT = "111122223333"
+MINTER = "arn:aws:iam::444455556666:role/butterfly-minter"
+EXEC = f"arn:aws:iam::{ACCT}:role/bf-sbx-lambda-exec"
+BOUNDARY = f"arn:aws:iam::{ACCT}:policy/butterfly-chg-boundary"
+CHG = f"arn:aws:iam::{ACCT}:role/butterfly-chg-*"
+
+_RENDER_ROOT = """
+provider "aws" {
+  region                      = "us-east-1"
+  access_key                  = "AKIAFAKEFAKEFAKEFAKE"
+  secret_key                  = "fake"
+  skip_credentials_validation = true
+  skip_requesting_account_id  = true
+  skip_metadata_api_check     = true
+  skip_region_validation      = true
+}
+module "m" {
+  source                                   = "%(src)s"
+  workload_account_id                      = "%(acct)s"
+  minter_principal_arn                     = "%(minter)s"
+  plan_trusted_principal_arns              = ["arn:aws:iam::444455556666:role/butterfly-runner"]
+  developer_trusted_principal_arns         = ["arn:aws:iam::444455556666:role/dev"]
+  should_tier_allow_lambda_create_passrole = %(flag)s
+  lambda_create_passable_role_arns         = ["%(exec)s"]
+}
+"""
+
+
+def _render(tmp_dir: Path, flag: bool) -> dict:
+    import os
+
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    (tmp_dir / "main.tf").write_text(_RENDER_ROOT % {
+        "src": (INFRA / "modules" / "iam_workload").as_posix(), "acct": ACCT, "minter": MINTER,
+        "flag": "true" if flag else "false", "exec": EXEC})
+    env = dict(os.environ)
+    cache = Path(os.environ.get("TF_PLUGIN_CACHE_DIR") or Path.home() / ".terraform.d" / "plugin-cache")
+    cache.mkdir(parents=True, exist_ok=True)
+    env.update(TF_PLUGIN_CACHE_DIR=str(cache), AWS_EC2_METADATA_DISABLED="true", TF_IN_AUTOMATION="1")
+    for k in ("AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
+        env.pop(k, None)
+    init = _run([TF, "init", "-input=false", "-no-color"], tmp_dir, env)
+    if init.returncode != 0:
+        out = init.stdout + init.stderr
+        if any(m in out for m in NETWORK_MARKERS):
+            pytest.skip("cannot download the AWS provider (no network)")
+        pytest.fail(out)
+    plan = _run([TF, "plan", "-refresh=false", "-input=false", "-no-color", "-out=p.bin"], tmp_dir, env)
+    assert plan.returncode == 0, plan.stdout + plan.stderr
+    show = _run([TF, "show", "-json", "p.bin"], tmp_dir, env)
+    assert show.returncode == 0, show.stderr
+    docs = {}
+    for r in json.loads(show.stdout)["planned_values"]["root_module"]["child_modules"][0]["resources"]:
+        for k in ("policy", "assume_role_policy"):
+            if r["values"].get(k):
+                docs[f"{r['address'].removeprefix('module.m.')}:{k}"] = json.loads(r["values"][k])
+    return docs
+
+
+@pytest.fixture(scope="module")
+def rendered(tmp_path_factory):
+    if TF is None:
+        pytest.skip("terraform not installed")
+    base = tmp_path_factory.mktemp("render")
+    return {False: _render(base / "off", False), True: _render(base / "on", True)}
+
+
+def _as_list(x):
+    return x if isinstance(x, list) else [x]
+
+
+def _stmts(doc, effect=None):
+    return [s for s in _statements(doc) if effect is None or s["Effect"] == effect]
+
+
+def _doc(rendered, flag, key):
+    return rendered[flag][key]
+
+
+EXPECTED_DOCS = {
+    "aws_iam_policy.boundary:policy", "aws_iam_policy.minter_identity:policy",
+    "aws_iam_role_policy.deploy:policy", 'aws_iam_role_policy.readonly["plan"]:policy',
+    'aws_iam_role_policy.readonly["developer"]:policy', "aws_iam_role.deploy:assume_role_policy",
+    "aws_iam_role.plan:assume_role_policy", "aws_iam_role.developer:assume_role_policy",
+    "aws_iam_role.minter_iam[0]:assume_role_policy",
+}
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_rendered_every_policy_present(rendered, flag):
+    assert set(rendered[flag]) == EXPECTED_DOCS
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_rendered_no_allow_with_wildcard_action(rendered, flag):
+    """No Allow with Action "*" or "service:*" anywhere, and no Allow with NotAction/NotResource."""
+    docs = list(rendered[flag].items()) + [(p.name, json.loads(p.read_text())) for p in SCPS]
+    for name, doc in docs:
+        for s in _stmts(doc, "Allow"):
+            assert "NotAction" not in s and "NotResource" not in s, name
+            for a in _as_list(s["Action"]):
+                assert a != "*" and not a.endswith(":*") and "*" not in a, f"{name}: {a}"
+
+
+def test_rendered_minter_create_role_requires_boundary(rendered):
+    doc = _doc(rendered, False, "aws_iam_policy.minter_identity:policy")
+    creates = [s for s in _stmts(doc, "Allow") if "iam:CreateRole" in _as_list(s["Action"])]
+    assert len(creates) == 1
+    s = creates[0]
+    assert _as_list(s["Action"]) == ["iam:CreateRole"]
+    assert _as_list(s["Resource"]) == [CHG]
+    assert s["Condition"] == {"StringEquals": {"iam:PermissionsBoundary": BOUNDARY}}
+    # and a deny backs it up for any other boundary (or none: StringNotEquals matches a missing key)
+    deny = [d for d in _stmts(doc, "Deny") if "iam:CreateRole" in _as_list(d["Action"])]
+    assert any(d["Condition"] == {"StringNotEquals": {"iam:PermissionsBoundary": BOUNDARY}}
+               and _as_list(d["Resource"]) == ["*"] for d in deny)
+
+
+def test_rendered_minter_iam_actions_limited_to_change_prefix(rendered):
+    doc = _doc(rendered, False, "aws_iam_policy.minter_identity:policy")
+    for s in _stmts(doc, "Allow"):
+        iam_acts = [a for a in _as_list(s["Action"]) if a.startswith("iam:")]
+        if iam_acts:
+            assert _as_list(s["Resource"]) == [CHG], s
+    allowed = {a for s in _stmts(doc, "Allow") for a in _as_list(s["Action"])}
+    assert {"iam:PutRolePolicy", "iam:DeleteRole"} <= allowed
+    # trust is set once at CreateRole; the minter can never retarget an existing change role
+    for forbidden in ("iam:UpdateAssumeRolePolicy", "iam:PassRole", "iam:AttachRolePolicy", "iam:CreatePolicyVersion", "iam:CreateUser",
+                      "iam:CreateAccessKey", "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary"):
+        assert forbidden not in allowed
+    sts = [s for s in _stmts(doc, "Allow") if any(a.startswith("sts:") for a in _as_list(s["Action"]))]
+    assert all(_as_list(s["Resource"]) == [f"arn:aws:iam::{ACCT}:role/butterfly-deploy"] for s in sts)
+    denied = {a for s in _stmts(doc, "Deny") for a in _as_list(s["Action"])}
+    assert {"iam:DeleteRolePermissionsBoundary", "iam:PutRolePermissionsBoundary"} <= denied
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_rendered_boundary_denies_all_iam(rendered, flag):
+    doc = _doc(rendered, flag, "aws_iam_policy.boundary:policy")
+    assert any("iam:*" in _as_list(s["Action"]) and _as_list(s.get("Resource")) == ["*"] and "Condition" not in s
+               for s in _stmts(doc, "Deny"))
+    assert not any(a.startswith("iam:") for s in _stmts(doc, "Allow") for a in _as_list(s["Action"]))
+
+
+def test_rendered_deploy_role_passrole_off_by_default(rendered):
+    doc = _doc(rendered, False, "aws_iam_role_policy.deploy:policy")
+    assert not any(a.startswith("iam:") for s in _stmts(doc, "Allow") for a in _as_list(s["Action"]))
+    assert any("iam:*" in _as_list(s["Action"]) and _as_list(s.get("Resource")) == ["*"] and "Condition" not in s
+               for s in _stmts(doc, "Deny"))
+    assert any("sts:AssumeRole*" in _as_list(s["Action"]) for s in _stmts(doc, "Deny"))
+
+
+def test_rendered_deploy_role_passrole_when_should_tier_flag_on(rendered):
+    doc = _doc(rendered, True, "aws_iam_role_policy.deploy:policy")
+    iam_allows = [s for s in _stmts(doc, "Allow") if any(a.startswith("iam:") for a in _as_list(s["Action"]))]
+    assert len(iam_allows) == 1
+    s = iam_allows[0]
+    assert _as_list(s["Action"]) == ["iam:PassRole"] and _as_list(s["Resource"]) == [EXEC]
+    assert s["Condition"] == {"StringEquals": {"iam:PassedToService": "lambda.amazonaws.com"}}
+    assert any("iam:*" in _as_list(d["Action"]) and _as_list(d.get("NotResource")) == [EXEC]
+               for d in _stmts(doc, "Deny"))
+
+
+@pytest.mark.parametrize("flag", [False, True])
+def test_rendered_only_minter_and_flagged_deploy_allow_iam(rendered, flag):
+    for name, doc in rendered[flag].items():
+        if name.endswith("assume_role_policy") or name in ("aws_iam_policy.minter_identity:policy",
+                                                          "aws_iam_role_policy.deploy:policy"):
+            continue
+        assert not any(a.startswith("iam:") for s in _stmts(doc, "Allow") for a in _as_list(s["Action"])), name
+
+
+@pytest.mark.parametrize("key", ["aws_iam_policy.boundary:policy", "aws_iam_role_policy.deploy:policy",
+                                 'aws_iam_role_policy.readonly["plan"]:policy',
+                                 'aws_iam_role_policy.readonly["developer"]:policy'])
+def test_rendered_data_read_deny_covers_policy_list(rendered, key):
+    from minter.policy import DENY_DATA_READS
+
+    doc = _doc(rendered, False, key)
+    denied = [a for s in _stmts(doc, "Deny") if _as_list(s.get("Resource")) == ["*"] and "Condition" not in s
+              for a in _as_list(s["Action"])]
+    missing = [a for a in (*DENY_DATA_READS, "s3:GetObject") if not _covers(denied, a)]
+    assert not missing, f"{key}: {missing}"
+    allowed = [a for s in _stmts(doc, "Allow") for a in _as_list(s["Action"])]
+    assert "lambda:GetFunction" not in allowed
+
+
+def test_rendered_ceilings_cover_action_map(rendered):
+    mut, reads = _action_map_sets()
+    for key in ("aws_iam_policy.boundary:policy", "aws_iam_role_policy.deploy:policy"):
+        allowed = [a for s in _stmts(_doc(rendered, False, key), "Allow") for a in _as_list(s["Action"])]
+        assert not [a for a in mut | reads if not _covers(allowed, a)], key
+
+
+def test_rendered_readonly_roles_have_no_mutating_allow(rendered):
+    mut, _ = _action_map_sets()
+    for key in ('aws_iam_role_policy.readonly["plan"]:policy', 'aws_iam_role_policy.readonly["developer"]:policy'):
+        allowed = {a for s in _stmts(_doc(rendered, False, key), "Allow") for a in _as_list(s["Action"])}
+        assert not (allowed & mut), key
+        assert all(re.match(r"[a-z0-9-]+:(Get|List|Describe)", a) for a in allowed), key
+
+
+def test_rendered_deploy_role_trusts_only_minter(rendered):
+    doc = _doc(rendered, False, "aws_iam_role.deploy:assume_role_policy")
+    allows_ = _stmts(doc, "Allow")
+    assert len(allows_) == 1 and allows_[0]["Principal"] == {"AWS": MINTER}
+    assert _as_list(allows_[0]["Action"]) == ["sts:AssumeRole"]
+
+
+PROTECTED = {"group", "env", "role", "min_capacity"}
+TAG_ACTIONS = {"lambda:TagResource", "lambda:UntagResource", "dynamodb:TagResource", "dynamodb:UntagResource",
+               "ec2:CreateTags", "ec2:DeleteTags"}
+WHOLE_SET_TAG_ACTIONS = {"s3:PutBucketTagging", "s3:DeleteBucketTagging"}
+
+
+@pytest.mark.parametrize("flag", [False, True])
+@pytest.mark.parametrize("key", ["aws_iam_role_policy.deploy:policy", "aws_iam_policy.boundary:policy"])
+def test_rendered_protected_tag_keys_denied(rendered, flag, key):
+    """Minted keys (deploy role) and per-change roles (boundary) can never add, change or remove
+    group/env/role/min_capacity: explicit Deny on every tagging action, keyed on aws:TagKeys."""
+    doc = _doc(rendered, flag, key)
+    keyed = [s for s in _stmts(doc, "Deny")
+             if set(_as_list(s["Action"])) >= TAG_ACTIONS and _as_list(s.get("Resource")) == ["*"]
+             and set(s.get("Condition", {}).get("ForAnyValue:StringEquals", {}).get("aws:TagKeys", [])) == PROTECTED]
+    assert keyed, f"{key}: no explicit protected-tag-key deny"
+    # whole-set calls carry no key list: denied outright
+    assert any(set(_as_list(s["Action"])) >= WHOLE_SET_TAG_ACTIONS and "Condition" not in s
+               and _as_list(s.get("Resource")) == ["*"] for s in _stmts(doc, "Deny")), key
+    # ec2:DeleteTags with no keys deletes every tag: denied when aws:TagKeys is absent
+    assert any("ec2:DeleteTags" in _as_list(s["Action"])
+               and s.get("Condition") == {"Null": {"aws:TagKeys": "true"}} for s in _stmts(doc, "Deny")), key
+
+
+def test_ceilings_do_not_grant_whole_set_bucket_tagging():
+    tf_mut = [a for acts in _tf_defaults()["supported_mutating_actions"].values() for a in acts]
+    assert not WHOLE_SET_TAG_ACTIONS & set(tf_mut)
+
+
+SPIKE = ROOT / "spikes" / "spike_a"
+
+
+def test_spike_negative_probes_never_target_real_butterfly_resources():
+    """Probes that must be denied target a dedicated tagged decoy, never butterfly-minter or any
+    untagged Butterfly resource."""
+    code = [l for p in SPIKE.glob("*.sh") for l in p.read_text().splitlines() if not l.lstrip().startswith("#")]
+    # no command names butterfly-minter (the minter-iam role ARN variable is the only allowed mention)
+    assert not [l for l in code if re.search(r"butterfly-minter(?!-iam)", l)]
+    neg = (SPIKE / "08_boundary_negative.sh").read_text().replace("\\\n", " ")  # join continuations
+    assert "butterfly-decoy-" in neg
+    m = re.search(r'DECOY="(butterfly-decoy-[^"]*)"', neg)
+    assert m, "decoy name must be fixed in a DECOY variable"
+    create = [l for l in neg.splitlines() if "create-table" in l and "$DECOY" in l]
+    assert create and all('Key=$TAG_KEY,Value=$TAG_VAL' in l for l in create), "decoy must be tagged"
+    probes = [l for l in neg.splitlines() if l.startswith("expect_denied") and "Butterfly" in l]
+    assert probes and all("$DECOY" in l for l in probes)
+    td = (SPIKE / "99_teardown.sh").read_text()
+    assert "butterfly-decoy-" in td and "table_is_spike" in td
+
+
+def test_spike_scripts_refuse_root_and_tag_guard_deletes():
+    for p in SPIKE.glob("[0-9]*.sh"):
+        assert "guard_not_root" in p.read_text(), p.name
+    td = (SPIKE / "99_teardown.sh").read_text()
+    for line in td.splitlines():
+        if re.search(r"aws \S+ delete-|delete-role |delete-table", line) and "delete-role-policy" not in line:
+            assert re.search(r"_is_spike", td), line
