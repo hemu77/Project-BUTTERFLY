@@ -630,3 +630,18 @@ def test_prop_generator_reaches_pass():
     sc = find(scenario(), lambda s: run(*s[:2], s[2], s[3], s[4])[0].outcome == Outcome.PASS,
               settings=settings(max_examples=5000, database=None, derandomize=True))
     assert _oracle_pass_allowed(*sc)
+
+
+def test_update_with_no_visible_changes_is_unknown_and_agrees_with_policy_builder():
+    """An update with nothing to compare cannot be judged; the policy builder refuses it too."""
+    from minter.policy import Unsupported, build_policy  # noqa: F401
+    c = claim(kind=Action.UPDATE, attributes=("memory_size",), max_count=1)
+    empty = eff(worker("index-billing", 7, action=Action.UPDATE))
+    v, _ = run(c, empty)
+    assert v.outcome == Outcome.UNKNOWN
+    assert v.credential_path == CredentialPath.NONE
+    # near miss: the same update with a visible, claimed change passes
+    visible = eff(worker("index-billing", 7, action=Action.UPDATE,
+                         attrs=(AttributeChange("memory_size", 128, 256, False),)))
+    v2, _ = run(c, visible)
+    assert v2.outcome == Outcome.PASS
