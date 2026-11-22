@@ -32,4 +32,10 @@ jobs:
           }
           EOF
           echo "TF_CLI_CONFIG_FILE=$RUNNER_TEMP/offline.tfrc" >> "$GITHUB_ENV"
-      - run: python -m pytest -q
+      - name: Run tests with loopback access only
+        run: |
+          sudo unshare --net -- sh -ec 'ip link set lo up; exec "$@"' sh \
+            sudo -u "$(id -un)" -- env "PATH=$PATH" "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:-}" \
+            "TF_CLI_CONFIG_FILE=$TF_CLI_CONFIG_FILE" \
+            "AWS_EC2_METADATA_DISABLED=$AWS_EC2_METADATA_DISABLED" "AWS_ENDPOINT_URL=$AWS_ENDPOINT_URL" \
+            python -m pytest -q -rs
