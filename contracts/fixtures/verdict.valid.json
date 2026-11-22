@@ -1,0 +1,16 @@
+{
+  "plan_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ticket_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "outcome": "REFUSE",
+  "reasons": [
+    {
+      "rule": "R3",
+      "detail": "30 resources touched, 3 claimed"
+    }
+  ],
+  "signatures": [
+    "SIG-OVERSELECT",
+    "SIG-FLOOR"
+  ],
+  "credential_path": "none"
+}

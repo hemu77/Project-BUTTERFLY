@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DogfoodEntry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "seq",
+    "time",
+    "ticket_hash",
+    "plan_hash",
+    "outcome",
+    "prev_hash",
+    "entry_hash"
+  ],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ticket_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "plan_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "outcome": {
+      "enum": [
+        "PASS",
+        "REFUSE",
+        "NEEDS-TWO",
+        "UNKNOWN"
+      ]
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^([a-f0-9]{64}|0{64})$"
+    },
+    "entry_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

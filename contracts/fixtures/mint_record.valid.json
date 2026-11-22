@@ -1,0 +1,11 @@
+{
+  "nonce": "0b8f5c1e-3c2a-4f6e-9a7d-1c2b3d4e5f60",
+  "plan_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ticket_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "credential_path": "session_policy",
+  "expires_at": "2026-11-23T14:32:10Z",
+  "policy_chars": 1712,
+  "token_utilization_pct": 71.5,
+  "resource_count": 3,
+  "cosigned_by": null
+}

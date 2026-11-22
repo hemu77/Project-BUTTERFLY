@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MintRecord",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "nonce",
+    "plan_hash",
+    "ticket_hash",
+    "credential_path",
+    "expires_at",
+    "policy_chars",
+    "resource_count"
+  ],
+  "properties": {
+    "nonce": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "plan_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "ticket_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "credential_path": {
+      "enum": [
+        "session_policy",
+        "per_change_role"
+      ]
+    },
+    "role_name": {
+      "type": "string",
+      "pattern": "^butterfly-chg-[a-z0-9-]{8,48}$"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "policy_chars": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10240
+    },
+    "token_utilization_pct": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "resource_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+    },
+    "cosigned_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

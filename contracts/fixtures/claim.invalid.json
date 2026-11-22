@@ -1,0 +1,11 @@
+{
+  "ticket_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "index-billing",
+  "env": [
+    "prod"
+  ],
+  "attributes": [],
+  "confirmed_by_author": true
+}
