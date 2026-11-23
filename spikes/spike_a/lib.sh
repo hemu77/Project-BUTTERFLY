@@ -15,8 +15,10 @@ CHG_PREFIX="butterfly-chg-spike-"
 REGION="us-east-1"
 
 export AWS_DEFAULT_REGION="$REGION" AWS_PAGER=""
-# CloudShell has about 1 GB of home storage: keep one copy of the AWS provider.
-export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
+# CloudShell home is about 1 GB and the AWS provider alone is several hundred MB, so the one
+# shared provider copy lives on the larger, per-session /tmp. After a CloudShell restart, re-run
+# 01_setup.sh (init is idempotent) before the other steps.
+export TF_PLUGIN_CACHE_DIR="/tmp/butterfly-tf-plugin-cache"
 export TF_IN_AUTOMATION=1
 export PATH="$HOME/.butterfly-venv/bin:$HOME/.local/bin:$PATH" # venv: Python 3.12 + boto3 (01_setup.sh)
 
