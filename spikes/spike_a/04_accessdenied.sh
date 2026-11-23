@@ -2,16 +2,16 @@
 # The key from the UPDATE plan must get AccessDenied for everything outside that plan.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-require_trusted_runner
 guard_not_root
 load_ids
 O="$RESULTS/accessdenied.json"
-[ -f "$STATE/update.policy.json" ] || die "run 03_apply.sh update first"
-assume "$DEPLOY_ROLE_ARN" "spike-denied" "$STATE/denied.creds" "$STATE/update.policy.json"
-C="$STATE/denied.creds"
+[ -f "$STATE/update.tfplan" ] || die "run 03_apply.sh update first"
+# The key is issued by the trusted runner for the UPDATE saved plan; this script runs under it.
+echo '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}' >"$STATE/widen.json"
+probe_script "$STATE/probe_accessdenied.sh" ACCOUNT BUCKET TABLE BOUNDARY_ARN O <<'PROBE'
+C=ENV
 FN1="arn:aws:lambda:$REGION:$ACCOUNT:function:bf-spike-a-fn-1"
 TBL="arn:aws:dynamodb:$REGION:$ACCOUNT:table/$TABLE"
-echo '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}' >"$STATE/widen.json"
 
 # Positive control: the in-plan change is allowed (idempotent: timeout is already 5).
 expect_allowed "$O" "in-plan update of fn-0" "$C" aws lambda update-function-configuration --function-name bf-spike-a-fn-0 --timeout 5 --region "$REGION"
@@ -29,3 +29,6 @@ expect_denied "$O" "read deploy role" "$C" aws iam get-role --role-name butterfl
 expect_denied "$O" "widen deploy role" "$C" aws iam put-role-policy --role-name butterfly-deploy --policy-name widen --policy-document "file://$STATE/widen.json"
 expect_denied "$O" "edit boundary policy" "$C" aws iam create-policy-version --policy-arn "$BOUNDARY_ARN" --policy-document "file://$STATE/widen.json" --set-as-default
 finish
+PROBE
+gate accessdenied "$STATE/update.claim.json" "$STATE/update.tfplan" "$RESULTS/gate.json" "$STATE/probe_accessdenied.sh" ||
+  die "access-denied probe failed or was refused (see $O and results/gate.json)"

@@ -4,7 +4,6 @@
 # assumed by anyone but the runner. (The Organizations SCPs are NOT tested: no Organization.)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-require_trusted_runner
 guard_not_root
 load_ids
 O="$RESULTS/boundary_negative.json"
@@ -57,7 +56,8 @@ expect_denied "$O" "change role: data read" "$C" aws s3api get-object --bucket "
 # Nobody but the runner (trust names only you): other principals cannot assume it.
 assume "$PLAN_ROLE_ARN" spike-other "$STATE/other.creds"
 expect_denied "$O" "plan role assumes change role" "$STATE/other.creds" aws sts assume-role --role-arn "arn:aws:iam::${ACCOUNT}:role/$NAME" --role-session-name x
-assume "$DEPLOY_ROLE_ARN" spike-other2 "$STATE/other2.creds"
+SPIKE_TRUST_PROBE=1 assume "$DEPLOY_ROLE_ARN" spike-other2 "$STATE/other2.creds"
 expect_denied "$O" "deploy role assumes change role" "$STATE/other2.creds" aws sts assume-role --role-arn "arn:aws:iam::${ACCOUNT}:role/$NAME" --role-session-name x
+rm -f "$STATE/other2.creds" # unscoped deploy key: one AssumeRole probe, then gone
 delete_change_role "$NAME"
 finish
