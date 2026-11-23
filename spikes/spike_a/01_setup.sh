@@ -9,13 +9,18 @@ OUT="$RESULTS/setup.json"
 
 for c in aws python3 curl unzip; do command -v "$c" >/dev/null || die "missing $c"; done
 aws --version | grep -q 'aws-cli/2' || die "AWS CLI v2 required"
-# The runner needs Python 3.12 (CloudShell ships 3.9). uv keeps a 3.12 venv in $HOME, which
-# survives CloudShell restarts.
-if ! python3 -c 'import sys, boto3, jsonschema; assert sys.version_info >= (3, 12)' 2>/dev/null; then
-  command -v uv >/dev/null || python3 -m pip install --user --quiet uv
-  uv venv --python 3.12 "$HOME/.butterfly-venv"
-  uv pip install --python "$HOME/.butterfly-venv/bin/python" --quiet boto3 jsonschema
-  hash -r # bash cached python3 -> system 3.9 above
+# The runner needs Python 3.12+ with boto3, jsonschema and python-hcl2. CloudShell's python3 is
+# itself a virtualenv (no --user installs), so build our own venv in $HOME; it survives restarts
+# and lib.sh puts it first on PATH. If python3 is older than 3.12, uv fetches a 3.12 for the venv.
+if ! "$HOME/.butterfly-venv/bin/python" -c 'import sys, boto3, jsonschema, hcl2; assert sys.version_info >= (3, 12)' 2>/dev/null; then
+  if /usr/bin/python3 -c 'import sys; assert sys.version_info >= (3, 12)'; then
+    /usr/bin/python3 -m venv "$HOME/.butterfly-venv"
+  else
+    command -v uv >/dev/null || /usr/bin/python3 -m pip install --quiet uv
+    uv venv --python 3.12 "$HOME/.butterfly-venv"
+  fi
+  "$HOME/.butterfly-venv/bin/python" -m pip install --quiet boto3 jsonschema "python-hcl2>=4,<8" # as requirements-dev.txt
+  hash -r # bash may have cached python3 -> the system interpreter
 fi
 python3 -c 'import sys; assert sys.version_info >= (3, 12)' || die "Python 3.12 venv not active"
 

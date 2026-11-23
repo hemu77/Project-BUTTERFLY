@@ -39,7 +39,9 @@ sys.path.insert(0, str(REPO))
 
 import boto3  # noqa: E402
 
-from engine.lookups import Boto3Estate  # noqa: E402
+from engine.comparator import decide  # noqa: E402
+from engine.lookups import Boto3Estate, run_mandatory  # noqa: E402
+from engine.pipeline import effect_from_plan  # noqa: E402
 from engine.types import Action, Claim, CredentialPath  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
 from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow  # noqa: E402
@@ -91,6 +93,22 @@ def _delete_role(iam, name: str) -> bool:
             print(f"WARNING: could not clean up {name}: {type(e).__name__}", file=sys.stderr)
             return False
     return True
+
+
+def _explain(terraform: Path, tf_dir: Path, plan: Path, claim: Claim, estate) -> list[str]:
+    """Recompute the verdict read-only and list its reasons. Grants nothing."""
+    try:
+        data = plan.read_bytes()
+        plan_json = TerraformShow(terraform, tf_dir)(plan)
+        schema = json.loads(subprocess.run([str(terraform), "providers", "schema", "-json"], cwd=tf_dir,
+                                           check=True, capture_output=True).stdout)
+        effect = effect_from_plan(plan_json, data, schema, claim)
+        now = datetime.now(UTC)
+        v = decide(claim, effect, run_mandatory(effect, estate, claim=claim, now=now), agent_findings=(),
+                   author_daily_used=0, now=now)
+        return [f"{r.rule}: {r.detail}" for r in v.reasons] + [s.value for s in v.signatures]
+    except Exception as e:  # noqa: BLE001 - diagnostics must never change the outcome
+        return [f"explain failed: {type(e).__name__}"]
 
 
 def _refusal_code(e: RunRefused) -> int:
@@ -214,9 +232,13 @@ def main() -> int:
         rc = runner.apply(nonce, plan)
     except RunRefused as e:
         code = _refusal_code(e)
+        if code == 5:  # operator diagnostics only: the runner stays silent about why
+            facts["verdict_reasons"] = _explain(terraform, tf_dir, plan, claim, estate)
         cause = type(e.__context__).__name__ if e.__context__ is not None else None
         _record(out, **facts, status="refused", reason=str(e), cause=cause, exit=code)
         print(f"RUNNER REFUSED {a.label} (exit {code}): {e} [{cause}]", file=sys.stderr)
+        for line in facts.get("verdict_reasons", ()):
+            print(f"  reason: {line}", file=sys.stderr)
         return code
     _record(out, **facts, status="success" if rc == 0 else "failed")
     print(json.dumps(facts))
