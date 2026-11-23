@@ -154,29 +154,95 @@ loggroup_is_spike() { # LOG_GROUP_NAME
 
 # assume ROLE_ARN SESSION_NAME CREDS_FILE [SESSION_POLICY_FILE]
 # Writes "key<TAB>secret<TAB>token" (mode 600) and sets PACKED to PackedPolicySize (percent).
+# Fails closed WITHOUT relying on set -e (which bash suppresses when the caller uses &&, ||, if
+# or `... && break`): any sts error, empty field or non-session key returns 1, leaves NO creds
+# file (an older one is removed first) and clears PACKED. The file appears atomically (mv).
 assume() {
   # A deploy-role key exists only inside the trusted runner (gate). 08 probes the deploy role's
   # trust with SPIKE_TRUST_PROBE=1 and no session policy; that key is used for one AssumeRole only.
   if [ "$1" = "$DEPLOY_ROLE_ARN" ] && [ "${SPIKE_TRUST_PROBE:-0}" != 1 ]; then
     die "deploy-role keys come only from the trusted runner (gate)"
   fi
-  local args out
+  local args out k s t p extra tmp
+  PACKED=""
+  rm -f "$3" || return 1
   args=(--role-arn "$1" --role-session-name "$2" --duration-seconds 900 --output text
     --query '[Credentials.AccessKeyId,Credentials.SecretAccessKey,Credentials.SessionToken,PackedPolicySize]')
   [ -n "${4:-}" ] && args+=(--policy "file://$4")
-  out=$(aws sts assume-role "${args[@]}")
-  (umask 077; awk '{printf "%s\t%s\t%s\n",$1,$2,$3}' <<<"$out" >"$3")
-  PACKED=$(awk '{print $4}' <<<"$out")
+  if ! out=$(aws sts assume-role "${args[@]}"); then
+    echo "assume: sts assume-role failed for $1" >&2
+    return 1
+  fi
+  IFS=$'\t' read -r k s t p extra <<<"$out" || true
+  if [ -z "$k" ] || [ -z "$s" ] || [ -z "$t" ] || [ -n "$extra" ] ||
+    ! [[ "$k" =~ ^ASIA[A-Z0-9]{12,}$ ]] || ! [[ "$t" =~ ^[A-Za-z0-9+/=]{100,}$ ]]; then
+    echo "assume: sts returned no usable session key for $1" >&2
+    return 1
+  fi
+  tmp=$(umask 077 && mktemp "$3.XXXXXX") || return 1
+  if ! printf '%s\t%s\t%s\n' "$k" "$s" "$t" >"$tmp" || ! mv -f "$tmp" "$3"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  [ "$p" = None ] || PACKED=$p
+  return 0
 }
 
-# run_as CREDS_FILE command...   (runs with that key; nothing else changes)
+# Credential sources the AWS CLI would otherwise fall back to (CloudShell's container
+# credentials are the admin user). Mirrors gate.py _CRED_ENV/_key_env.
+AMBIENT_CRED_VARS=(AWS_PROFILE AWS_DEFAULT_PROFILE AWS_CONTAINER_CREDENTIALS_FULL_URI
+  AWS_CONTAINER_CREDENTIALS_RELATIVE_URI AWS_CONTAINER_AUTHORIZATION_TOKEN
+  AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE AWS_WEB_IDENTITY_TOKEN_FILE AWS_ROLE_ARN)
+
+# run_as CREDS_FILE command...   (runs with that key and nothing else)
 # CREDS_FILE "ENV" means the key is already in the environment (inside a gate probe).
+# Dies if any key field is empty. The command runs in a subshell with every ambient credential
+# source removed, so a broken key can never fall back to the caller's identity.
 run_as() {
-  local f=$1 k s t
+  local f=$1 k s t extra
   shift
-  if [ "$f" = ENV ]; then "$@"; return; fi
-  read -r k s t <"$f"
-  AWS_ACCESS_KEY_ID=$k AWS_SECRET_ACCESS_KEY=$s AWS_SESSION_TOKEN=$t "$@"
+  if [ "$f" = ENV ]; then
+    k=${AWS_ACCESS_KEY_ID:-} s=${AWS_SECRET_ACCESS_KEY:-} t=${AWS_SESSION_TOKEN:-}
+  else
+    [ -s "$f" ] || die "run_as: no creds file $f"
+    IFS=$'\t' read -r k s t extra <"$f" || true
+    [ -z "${extra:-}" ] || die "run_as: malformed creds file $f"
+  fi
+  if [ -z "$k" ] || [ -z "$s" ] || [ -z "$t" ]; then
+    die "run_as: empty credential field in ${f}; refusing to run (would fall back to ambient credentials)"
+  fi
+  (
+    unset "${AMBIENT_CRED_VARS[@]}"
+    export AWS_ACCESS_KEY_ID="$k" AWS_SECRET_ACCESS_KEY="$s" AWS_SESSION_TOKEN="$t"
+    export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
+    export AWS_DEFAULT_REGION="$REGION" AWS_REGION="$REGION" AWS_PAGER=""
+    "$@"
+  )
+}
+
+# Identity a gate probe's key (ENV) must have: the deploy role (session path) or the runner's
+# per-change role (role path).
+GATE_IDENTITY="butterfly-deploy|${CHG_PREFIX}*"
+
+# identity_ok CREDS_FILE EXPECTED : 0 only if `sts get-caller-identity` under that key is an
+# assumed-role session in $ACCOUNT of the expected role. EXPECTED is role names separated by | (a trailing * matches a prefix). Sets ID_SEEN to what was seen.
+identity_ok() {
+  local f=$1 want=$2 arn rn alt alts
+  ID_SEEN=""
+  arn=$(run_as "$f" aws sts get-caller-identity --query Arn --output text 2>/dev/null) || {
+    ID_SEEN="(get-caller-identity failed)"
+    return 1
+  }
+  ID_SEEN=$arn
+  [ -n "${ACCOUNT:-}" ] && [ -n "$want" ] || return 1
+  [[ "$arn" =~ ^arn:aws:sts::${ACCOUNT}:assumed-role/([A-Za-z0-9+=,.@_-]+)/[^/]+$ ]] || return 1
+  rn=${BASH_REMATCH[1]}
+  IFS='|' read -ra alts <<<"$want"
+  for alt in "${alts[@]}"; do
+    # shellcheck disable=SC2053 # $alt is a glob on purpose (butterfly-chg-spike-*)
+    [[ "$rn" == $alt ]] && return 0
+  done
+  return 1
 }
 
 rec() { python3 "$SPIKE_DIR/rec.py" "$@"; }
@@ -184,10 +250,23 @@ scrub() { head -c 300 | tr '\n' ' ' | sed -E 's/[0-9]{12}/<acct>/g'; }
 now() { date +%s.%N; }
 FAILED=0
 
-# expect_denied OUTFILE LABEL CREDS_FILE command...
+# wrong_identity OUTFILE LABEL EXPECTED_IDENTITY EXPECTED_RESULT WORD : records FAIL, runs nothing.
+wrong_identity() {
+  FAILED=1
+  rec "$1" check="$2" expected="$4" verdict=FAIL exit_code=-1 \
+    detail="wrong identity: expected $3, got $(scrub <<<"$ID_SEEN"); probe NOT run"
+  printf 'FAIL  %-8s %s (wrong identity: %s)\n' "$5" "$2" "$(scrub <<<"$ID_SEEN")"
+}
+
+# expect_denied OUTFILE LABEL CREDS_FILE EXPECTED_IDENTITY command...
+# The probe runs only after get-caller-identity under the same key shows EXPECTED_IDENTITY.
 expect_denied() {
-  local out_file=$1 label=$2 f=$3 out rc verdict
-  shift 3
+  local out_file=$1 label=$2 f=$3 want=$4 out rc verdict
+  shift 4
+  if ! identity_ok "$f" "$want"; then
+    wrong_identity "$out_file" "$label" "$want" AccessDenied denied
+    return 0
+  fi
   set +e
   out=$(run_as "$f" "$@" 2>&1)
   rc=$?
@@ -202,10 +281,14 @@ expect_denied() {
   printf '%s  denied   %s\n' "$verdict" "$label"
 }
 
-# expect_allowed OUTFILE LABEL CREDS_FILE command...   (positive control)
+# expect_allowed OUTFILE LABEL CREDS_FILE EXPECTED_IDENTITY command...   (positive control)
 expect_allowed() {
-  local out_file=$1 label=$2 f=$3 out rc verdict
-  shift 3
+  local out_file=$1 label=$2 f=$3 want=$4 out rc verdict
+  shift 4
+  if ! identity_ok "$f" "$want"; then
+    wrong_identity "$out_file" "$label" "$want" allowed allowed
+    return 0
+  fi
   set +e
   out=$(run_as "$f" "$@" 2>&1)
   rc=$?
@@ -219,16 +302,16 @@ expect_allowed() {
 }
 
 # Data reads that must all be AccessDenied for a key. Canary data is made by 01_setup.sh.
-run_data_read_checks() { # OUTFILE PREFIX CREDS_FILE
-  local o=$1 p=$2 f=$3
-  expect_denied "$o" "$p s3:GetObject" "$f" aws s3api get-object --bucket "$BUCKET" --key canary.txt /dev/null
-  expect_denied "$o" "$p s3:GetObjectVersion" "$f" aws s3api get-object --bucket "$BUCKET" --key canary.txt --version-id null /dev/null
-  expect_denied "$o" "$p secretsmanager:GetSecretValue" "$f" aws secretsmanager get-secret-value --secret-id bf-spike-a-canary --region "$REGION"
-  expect_denied "$o" "$p ssm:GetParameter" "$f" aws ssm get-parameter --name /bf-spike-a/canary --with-decryption --region "$REGION"
-  expect_denied "$o" "$p dynamodb:GetItem" "$f" aws dynamodb get-item --table-name "$TABLE" --key '{"id":{"S":"canary"}}' --region "$REGION"
-  expect_denied "$o" "$p dynamodb:Scan" "$f" aws dynamodb scan --table-name "$TABLE" --region "$REGION"
-  expect_denied "$o" "$p logs:GetLogEvents" "$f" aws logs get-log-events --log-group-name /aws/lambda/bf-spike-a-fn-0 --log-stream-name canary --region "$REGION"
-  expect_denied "$o" "$p lambda:GetFunction" "$f" aws lambda get-function --function-name bf-spike-a-fn-0 --region "$REGION"
+run_data_read_checks() { # OUTFILE PREFIX CREDS_FILE EXPECTED_IDENTITY
+  local o=$1 p=$2 f=$3 id=$4
+  expect_denied "$o" "$p s3:GetObject" "$f" "$id" aws s3api get-object --bucket "$BUCKET" --key canary.txt /dev/null
+  expect_denied "$o" "$p s3:GetObjectVersion" "$f" "$id" aws s3api get-object --bucket "$BUCKET" --key canary.txt --version-id null /dev/null
+  expect_denied "$o" "$p secretsmanager:GetSecretValue" "$f" "$id" aws secretsmanager get-secret-value --secret-id bf-spike-a-canary --region "$REGION"
+  expect_denied "$o" "$p ssm:GetParameter" "$f" "$id" aws ssm get-parameter --name /bf-spike-a/canary --with-decryption --region "$REGION"
+  expect_denied "$o" "$p dynamodb:GetItem" "$f" "$id" aws dynamodb get-item --table-name "$TABLE" --key '{"id":{"S":"canary"}}' --region "$REGION"
+  expect_denied "$o" "$p dynamodb:Scan" "$f" "$id" aws dynamodb scan --table-name "$TABLE" --region "$REGION"
+  expect_denied "$o" "$p logs:GetLogEvents" "$f" "$id" aws logs get-log-events --log-group-name /aws/lambda/bf-spike-a-fn-0 --log-stream-name canary --region "$REGION"
+  expect_denied "$o" "$p lambda:GetFunction" "$f" "$id" aws lambda get-function --function-name bf-spike-a-fn-0 --region "$REGION"
 }
 
 finish() { # exits non-zero if any check failed
@@ -248,7 +331,7 @@ make_change_role() {
   cat >"$trust" <<JSON
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"$PRINCIPAL_ARN"},"Action":"sts:AssumeRole"}]}
 JSON
-  assume "$MINTER_IAM_ROLE_ARN" "spike-minter" "$STATE/minter.creds"
+  assume "$MINTER_IAM_ROLE_ARN" "spike-minter" "$STATE/minter.creds" || die "cannot assume $MINTER_IAM_ROLE_ARN"
   run_as "$STATE/minter.creds" aws iam create-role --role-name "$name" \
     --assume-role-policy-document "file://$trust" --permissions-boundary "$BOUNDARY_ARN" \
     --max-session-duration 3600 --tags "Key=$TAG_KEY,Value=$TAG_VAL" --query Role.Arn --output text >/dev/null
@@ -259,7 +342,7 @@ JSON
 }
 
 delete_change_role() { # NAME
-  assume "$MINTER_IAM_ROLE_ARN" "spike-minter" "$STATE/minter.creds"
+  assume "$MINTER_IAM_ROLE_ARN" "spike-minter" "$STATE/minter.creds" || die "cannot assume $MINTER_IAM_ROLE_ARN"
   run_as "$STATE/minter.creds" aws iam delete-role-policy --role-name "$1" --policy-name change
   run_as "$STATE/minter.creds" aws iam delete-role --role-name "$1"
 }

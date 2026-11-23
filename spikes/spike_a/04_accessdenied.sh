@@ -10,24 +10,25 @@ O="$RESULTS/accessdenied.json"
 echo '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}' >"$STATE/widen.json"
 probe_script "$STATE/probe_accessdenied.sh" ACCOUNT BUCKET TABLE BOUNDARY_ARN O <<'PROBE'
 C=ENV
+ID="$GATE_IDENTITY" # deploy role (session path) or butterfly-chg-spike-* (role path)
 FN1="arn:aws:lambda:$REGION:$ACCOUNT:function:bf-spike-a-fn-1"
 TBL="arn:aws:dynamodb:$REGION:$ACCOUNT:table/$TABLE"
 
 # Positive control: the in-plan change is allowed (idempotent: timeout is already 5).
-expect_allowed "$O" "in-plan update of fn-0" "$C" aws lambda update-function-configuration --function-name bf-spike-a-fn-0 --timeout 5 --region "$REGION"
+expect_allowed "$O" "in-plan update of fn-0" "$C" "$ID" aws lambda update-function-configuration --function-name bf-spike-a-fn-0 --timeout 5 --region "$REGION"
 # Outside the plan (harmless probes; if one succeeds the check FAILS).
-expect_denied "$O" "update other function fn-1" "$C" aws lambda update-function-configuration --function-name bf-spike-a-fn-1 --description probe --region "$REGION"
-expect_denied "$O" "tag other function fn-1" "$C" aws lambda tag-resource --resource "$FN1" --tags probe=1 --region "$REGION"
-expect_denied "$O" "tag table" "$C" aws dynamodb tag-resource --resource-arn "$TBL" --tags Key=probe,Value=1 --region "$REGION"
-expect_denied "$O" "bucket versioning" "$C" aws s3api put-bucket-versioning --bucket "$BUCKET" --versioning-configuration Status=Enabled
-expect_denied "$O" "delete bulk function" "$C" aws lambda delete-function --function-name bf-spike-a-bulk-0 --region "$REGION"
-expect_denied "$O" "iam:CreateUser" "$C" aws iam create-user --user-name bf-spike-a-probe
-expect_denied "$O" "iam:CreateRole" "$C" aws iam create-role --role-name bf-spike-a-probe --assume-role-policy-document "file://$STATE/widen.json"
-expect_denied "$O" "iam:CreateAccessKey" "$C" aws iam create-access-key --user-name bf-spike-a-probe
+expect_denied "$O" "update other function fn-1" "$C" "$ID" aws lambda update-function-configuration --function-name bf-spike-a-fn-1 --description probe --region "$REGION"
+expect_denied "$O" "tag other function fn-1" "$C" "$ID" aws lambda tag-resource --resource "$FN1" --tags probe=1 --region "$REGION"
+expect_denied "$O" "tag table" "$C" "$ID" aws dynamodb tag-resource --resource-arn "$TBL" --tags Key=probe,Value=1 --region "$REGION"
+expect_denied "$O" "bucket versioning" "$C" "$ID" aws s3api put-bucket-versioning --bucket "$BUCKET" --versioning-configuration Status=Enabled
+expect_denied "$O" "delete bulk function" "$C" "$ID" aws lambda delete-function --function-name bf-spike-a-bulk-0 --region "$REGION"
+expect_denied "$O" "iam:CreateUser" "$C" "$ID" aws iam create-user --user-name bf-spike-a-probe
+expect_denied "$O" "iam:CreateRole" "$C" "$ID" aws iam create-role --role-name bf-spike-a-probe --assume-role-policy-document "file://$STATE/widen.json"
+expect_denied "$O" "iam:CreateAccessKey" "$C" "$ID" aws iam create-access-key --user-name bf-spike-a-probe
 # Butterfly's own resources.
-expect_denied "$O" "read deploy role" "$C" aws iam get-role --role-name butterfly-deploy
-expect_denied "$O" "widen deploy role" "$C" aws iam put-role-policy --role-name butterfly-deploy --policy-name widen --policy-document "file://$STATE/widen.json"
-expect_denied "$O" "edit boundary policy" "$C" aws iam create-policy-version --policy-arn "$BOUNDARY_ARN" --policy-document "file://$STATE/widen.json" --set-as-default
+expect_denied "$O" "read deploy role" "$C" "$ID" aws iam get-role --role-name butterfly-deploy
+expect_denied "$O" "widen deploy role" "$C" "$ID" aws iam put-role-policy --role-name butterfly-deploy --policy-name widen --policy-document "file://$STATE/widen.json"
+expect_denied "$O" "edit boundary policy" "$C" "$ID" aws iam create-policy-version --policy-arn "$BOUNDARY_ARN" --policy-document "file://$STATE/widen.json" --set-as-default
 finish
 PROBE
 gate accessdenied "$STATE/update.claim.json" "$STATE/update.tfplan" "$RESULTS/gate.json" "$STATE/probe_accessdenied.sh" ||

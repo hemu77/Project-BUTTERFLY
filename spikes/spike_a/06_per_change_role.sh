@@ -18,7 +18,8 @@ write_claim bulk "$P.claim.json"
 
 # Under the key: poll a call the plan-derived policy allows until the inline policy has
 # propagated, then apply the runner's snapshot.
-probe_script "$STATE/probe_bulk.sh" O <<'PROBE'
+probe_script "$STATE/probe_bulk.sh" O ACCOUNT <<'PROBE'
+identity_ok ENV "$GATE_IDENTITY" || die "probe is not running under the runner-issued key (saw: $ID_SEEN)"
 t0=$(now)
 ok=0
 for i in $(seq 1 120); do

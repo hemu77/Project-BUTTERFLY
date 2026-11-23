@@ -2,6 +2,7 @@
 import os
 import json
 import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -561,7 +562,8 @@ def test_spike_deploy_keys_come_only_from_the_trusted_runner():
     deploy = [(p.name, l) for p in SPIKE.glob("*.sh") for l in p.read_text().splitlines()
               if re.search(r'\bassume\b "\$DEPLOY_ROLE_ARN"', l)]
     assert deploy == [("08_boundary_negative.sh",
-                       'SPIKE_TRUST_PROBE=1 assume "$DEPLOY_ROLE_ARN" spike-other2 "$STATE/other2.creds"')]
+                       'SPIKE_TRUST_PROBE=1 assume "$DEPLOY_ROLE_ARN" spike-other2 "$STATE/other2.creds" '
+                       '|| die "cannot assume $DEPLOY_ROLE_ARN"')]
     lib = (SPIKE / "lib.sh").read_text()
     assert 'die "deploy-role keys come only from the trusted runner (gate)"' in lib
     for name in ("03_apply.sh", "04_accessdenied.sh", "05_data_reads.sh", "06_per_change_role.sh"):
@@ -683,3 +685,226 @@ def test_spike_setup_does_not_reapply_initial_over_an_existing_estate():
     assert re.search(r'-n "\$estate"', lines[k]) and 'SPIKE_RESET' in lines[k], lines[k]
     assert any(re.match(r'\s*estate=\$\(terraform -chdir="\$TF_DIR" state list\)', l) for l in lines[:k])
     assert lines[i - 1].strip() == "else" or lines[i - 2].strip() == "else"
+
+
+# --- Spike A probe helpers (lib.sh) run against a fake `aws` on PATH: no network. -------------
+# The fake logs every non-STS call (and the child's credential environment) to $FAKE_LOG, so a
+# test can see whether a probe ran and under which identity sources.
+FAKE_AWS = r'''#!/usr/bin/env bash
+log=${FAKE_LOG:?}
+if [ "$1 $2" = "sts assume-role" ]; then
+  case "${FAKE_STS:-ok}" in
+    fail) echo "An error occurred (AccessDenied) when calling the AssumeRole operation" >&2; exit 254 ;;
+    empty) printf '\t\t\tNone\n'; exit 0 ;;
+    badtoken) printf 'ASIAFAKEFAKEFAKEFAKE\tsecret\tnot-a-token\t5\n'; exit 0 ;;
+    *) printf 'ASIAFAKEFAKEFAKEFAKE\tSECRETsecretSECRETsecret0123456789abcdef\t%s\t7\n' "$(printf 'IQoJb3JpZ2luX2VjE%.0s' $(seq 1 12))"; exit 0 ;;
+  esac
+fi
+if [ "$1 $2" = "sts get-caller-identity" ]; then
+  echo "IDENTITY key=${AWS_ACCESS_KEY_ID:-}" >>"$log"
+  [ -n "${FAKE_ARN:-}" ] || { echo "Unable to locate credentials" >&2; exit 253; }
+  echo "$FAKE_ARN"; exit 0
+fi
+echo "RAN $*" >>"$log"
+for v in AWS_PROFILE AWS_DEFAULT_PROFILE AWS_CONTAINER_CREDENTIALS_FULL_URI AWS_CONTAINER_CREDENTIALS_RELATIVE_URI \
+         AWS_CONTAINER_AUTHORIZATION_TOKEN AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE AWS_WEB_IDENTITY_TOKEN_FILE \
+         AWS_ROLE_ARN AWS_CONFIG_FILE AWS_SHARED_CREDENTIALS_FILE AWS_EC2_METADATA_DISABLED \
+         AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
+  if [ -n "${!v+x}" ]; then echo "ENV $v=${!v}" >>"$log"; fi
+done
+if [ "${FAKE_PROBE:-denied}" = denied ]; then
+  echo "An error occurred (AccessDeniedException) when calling the TagResource operation" >&2; exit 254
+fi
+exit 0
+'''
+FAKE_ACCOUNT = "123456789012"
+AMBIENT = {"AWS_PROFILE": "admin", "AWS_DEFAULT_PROFILE": "admin",
+           "AWS_CONTAINER_CREDENTIALS_FULL_URI": "http://localhost:1338/latest/meta-data/container/security-credentials",
+           "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "/v2/credentials/x", "AWS_CONTAINER_AUTHORIZATION_TOKEN": "admin",
+           "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE": "/tmp/admin-token", "AWS_WEB_IDENTITY_TOKEN_FILE": "/tmp/admin-jwt",
+           "AWS_ROLE_ARN": "arn:aws:iam::123456789012:role/admin"}
+
+
+@pytest.fixture
+def fake_lib(tmp_path):
+    """Run a bash snippet with lib.sh sourced and the fake aws first on PATH."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    (bindir / "aws").write_text(FAKE_AWS)
+    (bindir / "aws").chmod(0o755)
+    log = tmp_path / "aws.log"
+    log.touch()
+
+    def run(snippet: str, **env):
+        e = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
+        e.update(HOME=str(tmp_path), FAKE_LOG=str(log), **env)
+        script = (f'source "{SPIKE}/lib.sh"\nPATH="{bindir}:$PATH"\nACCOUNT={FAKE_ACCOUNT}\n'
+                  f'DEPLOY_ROLE_ARN="arn:aws:iam::{FAKE_ACCOUNT}:role/butterfly-deploy"\n' + snippet)
+        p = subprocess.run(["bash", "-c", script], capture_output=True, text=True, env=e, cwd=tmp_path)
+        return p, log.read_text()
+    return run
+
+
+CHG_ARN = f"arn:aws:iam::{FAKE_ACCOUNT}:role/butterfly-chg-spike-tag-1"
+
+
+@pytest.mark.parametrize("mode", ["fail", "empty", "badtoken"])
+def test_spike_assume_failure_writes_no_creds_and_returns_nonzero(fake_lib, tmp_path, mode):
+    creds = tmp_path / "tag.creds"
+    creds.write_text("STALE\tstale\tstale\n")  # an earlier run's file must not survive a failure
+    p, _ = fake_lib(f'PACKED=99\nif assume "{CHG_ARN}" spike-tag "{creds}"; then echo ASSUMED; else echo "REFUSED rc=$?"; fi\n'
+                    'echo "PACKED=[$PACKED]"', FAKE_STS=mode)
+    assert "REFUSED rc=" in p.stdout and "ASSUMED" not in p.stdout, p.stdout + p.stderr
+    assert "PACKED=[]" in p.stdout
+    assert not creds.exists()
+    assert not list(tmp_path.glob("tag.creds*")), "no temporary creds file may be left behind"
+
+
+def test_spike_assume_retry_loop_does_not_break_on_a_failed_attempt(fake_lib, tmp_path):
+    """The 07/08 shape: a loop that breaks only when assume really succeeded."""
+    creds = tmp_path / "tag.creds"
+    p, _ = fake_lib(f'ok=0\nfor i in 1 2 3; do if assume "{CHG_ARN}" spike-tag "{creds}" 2>/dev/null; then ok=1; break; fi; done\n'
+                    'echo "ok=$ok"', FAKE_STS="fail")
+    assert "ok=0" in p.stdout and not creds.exists()
+
+
+def test_spike_assume_success_writes_three_fields_mode_600(fake_lib, tmp_path):
+    creds = tmp_path / "tag.creds"
+    p, _ = fake_lib(f'assume "{CHG_ARN}" spike-tag "{creds}" && echo "PACKED=$PACKED"')
+    assert p.returncode == 0, p.stderr
+    assert "PACKED=7" in p.stdout
+    k, s, t = creds.read_text().rstrip("\n").split("\t")
+    assert k.startswith("ASIA") and s and len(t) > 100
+    assert (creds.stat().st_mode & 0o777) == 0o600
+
+
+@pytest.mark.parametrize("content", ["", "\t\t\n", "ASIAFAKEFAKEFAKEFAKE\t\tTOKEN\n", "ASIAFAKEFAKEFAKEFAKE\tsecret\t\n"])
+def test_spike_run_as_dies_on_empty_fields(fake_lib, tmp_path, content):
+    creds = tmp_path / "tag.creds"
+    creds.write_text(content)
+    p, log = fake_lib(f'run_as "{creds}" aws lambda tag-resource --resource x --tags group=x\necho AFTER')
+    assert p.returncode != 0 and "AFTER" not in p.stdout
+    assert "RAN" not in log, "the command must not run with an incomplete key"
+
+
+def test_spike_run_as_missing_file_dies(fake_lib, tmp_path):
+    p, log = fake_lib(f'run_as "{tmp_path}/nope.creds" aws lambda tag-resource\necho AFTER')
+    assert p.returncode != 0 and "AFTER" not in p.stdout and "RAN" not in log
+
+
+def test_spike_run_as_env_mode_refuses_without_a_key(fake_lib):
+    p, log = fake_lib('run_as ENV aws lambda tag-resource\necho AFTER', **AMBIENT)
+    assert p.returncode != 0 and "AFTER" not in p.stdout and "RAN" not in log
+    p, log = fake_lib('run_as ENV aws lambda tag-resource\necho AFTER', AWS_ACCESS_KEY_ID="",
+                      AWS_SECRET_ACCESS_KEY="s", AWS_SESSION_TOKEN="t")
+    assert p.returncode != 0 and "RAN" not in log
+
+
+@pytest.mark.parametrize("mode", ["file", "env"])
+def test_spike_run_as_child_has_no_ambient_credential_source(fake_lib, tmp_path, mode):
+    creds = tmp_path / "tag.creds"
+    if mode == "file":
+        p, _ = fake_lib(f'assume "{CHG_ARN}" spike-tag "{creds}"')
+        assert p.returncode == 0, p.stderr
+        k = creds.read_text().split("\t")[0]
+        p, log = fake_lib(f'run_as "{creds}" aws lambda list-functions', FAKE_PROBE="allowed", **AMBIENT)
+    else:
+        k = "ASIAMINTEDKEY"
+        p, log = fake_lib('run_as ENV aws lambda list-functions', FAKE_PROBE="allowed", AWS_ACCESS_KEY_ID=k,
+                          AWS_SECRET_ACCESS_KEY="s", AWS_SESSION_TOKEN="t", **AMBIENT)
+    assert p.returncode == 0, p.stderr
+    env = dict(l[4:].split("=", 1) for l in log.splitlines() if l.startswith("ENV "))
+    for v in AMBIENT:
+        assert v not in env, v
+    assert env["AWS_CONFIG_FILE"] == env["AWS_SHARED_CREDENTIALS_FILE"] == "/dev/null"
+    assert env["AWS_EC2_METADATA_DISABLED"] == "true"
+    assert env["AWS_ACCESS_KEY_ID"] == k
+
+
+def _records(path: Path) -> list[dict]:
+    return json.loads(path.read_text()) if path.exists() else []
+
+
+@pytest.mark.parametrize("helper", ["expect_denied", "expect_allowed"])
+@pytest.mark.parametrize("arn", ["arn:aws:sts::123456789012:assumed-role/AdminRole/cloudshell",
+                                 "arn:aws:iam::123456789012:user/admin",
+                                 "arn:aws:sts::999999999999:assumed-role/butterfly-chg-spike-tag-1/spike-tag",
+                                 "arn:aws:sts::123456789012:assumed-role/butterfly-chg-spike-tag-10/spike-tag",
+                                 ""])
+def test_spike_probe_refuses_to_run_under_the_wrong_identity(fake_lib, tmp_path, helper, arn):
+    creds = tmp_path / "tag.creds"
+    out = tmp_path / "out.json"
+    p, log = fake_lib(f'assume "{CHG_ARN}" spike-tag "{creds}"\n'
+                      f'{helper} "{out}" "lambda tag group" "{creds}" butterfly-chg-spike-tag-1 '
+                      'aws lambda tag-resource --resource fn --tags group=x\necho "FAILED=$FAILED"', FAKE_ARN=arn)
+    assert p.returncode == 0, p.stderr
+    assert "RAN" not in log, "the probe must not run under an unverified identity"
+    assert "IDENTITY key=ASIA" in log, "identity must be checked under the probe's own key"
+    (r,) = _records(out)
+    assert r["verdict"] == "FAIL" and "wrong identity" in r["detail"]
+    assert "FAILED=1" in p.stdout
+
+
+def test_spike_probe_runs_under_the_expected_identity(fake_lib, tmp_path):
+    creds = tmp_path / "tag.creds"
+    out = tmp_path / "out.json"
+    arn = "arn:aws:sts::123456789012:assumed-role/butterfly-chg-spike-tag-1/spike-tag"
+    p, log = fake_lib(f'assume "{CHG_ARN}" spike-tag "{creds}"\n'
+                      f'expect_denied "{out}" "lambda tag group" "{creds}" butterfly-chg-spike-tag-1 '
+                      'aws lambda tag-resource --resource fn --tags group=x\necho "FAILED=$FAILED"', FAKE_ARN=arn)
+    assert p.returncode == 0, p.stderr
+    assert "RAN lambda tag-resource" in log
+    assert [r["verdict"] for r in _records(out)] == ["PASS"] and "FAILED=0" in p.stdout
+
+
+@pytest.mark.parametrize("arn,ok", [
+    ("arn:aws:sts::123456789012:assumed-role/butterfly-deploy/spike-accessdenied", True),
+    ("arn:aws:sts::123456789012:assumed-role/butterfly-chg-spike-1700000000/spike-bulk", True),
+    ("arn:aws:sts::123456789012:assumed-role/butterfly-developer/x", False),
+    ("arn:aws:sts::123456789012:assumed-role/AdminRole/cloudshell", False),
+])
+def test_spike_gate_probe_identity_is_deploy_or_change_role(fake_lib, tmp_path, arn, ok):
+    out = tmp_path / "out.json"
+    p, log = fake_lib(f'expect_denied "{out}" "probe" ENV "$GATE_IDENTITY" aws lambda tag-resource --resource fn',
+                      FAKE_ARN=arn, AWS_ACCESS_KEY_ID="ASIAMINTED", AWS_SECRET_ACCESS_KEY="s", AWS_SESSION_TOKEN="t")
+    assert p.returncode == 0, p.stderr
+    assert ("RAN lambda tag-resource" in log) is ok
+    assert (_records(out)[0]["verdict"] == "PASS") is ok
+
+
+def test_spike_every_probe_names_its_expected_identity():
+    """expect_denied/expect_allowed/run_data_read_checks take OUTFILE LABEL CREDS IDENTITY command."""
+    for p in SPIKE.glob("0[4-8]_*.sh"):
+        for l in p.read_text().replace("\\\n", " ").splitlines():
+            if not l.lstrip().startswith(("expect_denied", "expect_allowed", "run_data_read_checks")):
+                continue
+            words = shlex.split(l)
+            if words[0] == "run_data_read_checks":
+                assert len(words) == 5 and words[4], f"{p.name}: {l}"
+                continue
+            assert len(words) > 6 and words[5] == "aws", f"{p.name}: {l}"
+            assert words[4] and words[4] not in ("aws", "ENV"), f"{p.name}: {l}"
+
+
+def test_spike_retry_loops_break_only_on_success_and_die_on_timeout():
+    for name in ("07_tag_deny.sh", "08_boundary_negative.sh"):
+        text = (SPIKE / name).read_text()
+        assert not re.search(r"assume [^\n]*&& break", text), name
+        assert re.search(r"if assume [^\n]*; then ok=1; break; fi", text), name
+        assert re.search(r'\[ "\$ok" = 1 \] \|\| die ', text), name
+
+
+def test_spike_role_session_names_are_at_least_two_characters():
+    """STS rejects RoleSessionName shorter than 2 characters (ParamValidation)."""
+    for p in list(SPIKE.glob("*.sh")):
+        text = p.read_text().replace("\\\n", " ")
+        for v in re.findall(r"--role-session-name[ =](\"[^\"]*\"|'[^']*'|\S+)", text):
+            v = v.strip("\"'")
+            assert v.startswith("$") or len(v) >= 2, f"{p.name}: --role-session-name {v}"
+        for line in text.splitlines():
+            m = re.match(r'\s*(?:\w+=\S+ )*(?:if )?assume ("[^"]*"|\S+) ("[^"]*"|\S+)', line)
+            if m:
+                v = m.group(2).strip('"')
+                assert v.startswith("$") or len(v) >= 2, f"{p.name}: {line}"
+    gate = (SPIKE / "gate.py").read_text()
+    assert all(len(v) >= 2 for v in re.findall(r'RoleSessionName=f?"([^"]*)"', gate))
