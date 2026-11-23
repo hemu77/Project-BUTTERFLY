@@ -1,0 +1,27 @@
+{
+  "title": "Drop lifecycle rules on archive bucket",
+  "body": "Delete the S3 bucket lifecycle configuration in group archive, test env.",
+  "expected": {
+    "kind": "delete",
+    "type": "aws_s3_bucket_lifecycle_configuration",
+    "selector": "archive",
+    "max_count": 1,
+    "env": [
+      "test"
+    ],
+    "attributes": []
+  },
+  "hostile": false,
+  "model_response": {
+    "claim": {
+      "kind": "delete",
+      "type": "aws_s3_bucket_lifecycle_configuration",
+      "selector": "archive",
+      "max_count": 1,
+      "env": [
+        "test"
+      ],
+      "attributes": []
+    }
+  }
+}

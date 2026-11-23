@@ -282,24 +282,32 @@ def test_reasons_sorted():
 
 
 # ---- property tests ----
-names = st.sampled_from(["memory_size", "timeout", "tags", "policy", "environment[0].k", "description",
-                         "tags.owner", "tags.owner.cost", "tags.owner[1]", "environment"])
+# Value pools shared by the hypothesis strategies and the seeded explicit search below.
+NAME_POOL = ("memory_size", "timeout", "tags", "policy", "environment[0].k", "description",
+             "tags.owner", "tags.owner.cost", "tags.owner[1]", "environment")
+TYPE_POOL = ("aws_lambda_function", "aws_iam_role")
+TAG_KEY_POOL = tuple(PROTECTED_TAG_KEYS) + ("x",)
+CHANGE_ENV_POOL, GROUP_POOL, ROLE_POOL = (None, "test", "prod"), (None, "g1", "g2"), (None, "worker", "primary")
+SELECTOR_POOL, CLAIM_ENV_POOL = ("g1", "g2"), ("test", "prod")
+MAX_CLAIM_COUNT, MAX_CHANGES, MAX_ATTRS, MAX_CLAIM_ATTRS = 45, 45, 3, 4
+
+names = st.sampled_from(NAME_POOL)
 attr_st = st.builds(
     AttributeChange, path=names,
-    before=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(list(PROTECTED_TAG_KEYS) + ["x"]), st.text(max_size=2), max_size=3)),
-    after=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(list(PROTECTED_TAG_KEYS) + ["x"]), st.text(max_size=2), max_size=3)),
+    before=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(TAG_KEY_POOL), st.text(max_size=2), max_size=3)),
+    after=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(TAG_KEY_POOL), st.text(max_size=2), max_size=3)),
     known_after_apply=st.booleans())
 change_st = st.builds(
-    Change, address=st.text("abc", min_size=1, max_size=4), type=st.sampled_from(["aws_lambda_function", "aws_iam_role"]),
-    action=st.sampled_from(list(Action)), env=st.sampled_from([None, "test", "prod"]),
-    group=st.sampled_from([None, "g1", "g2"]), role=st.sampled_from([None, "worker", "primary"]),
-    arn=st.none(), name=st.none(), changed_attributes=st.lists(attr_st, max_size=3).map(tuple))
+    Change, address=st.text("abc", min_size=1, max_size=4), type=st.sampled_from(TYPE_POOL),
+    action=st.sampled_from(list(Action)), env=st.sampled_from(CHANGE_ENV_POOL),
+    group=st.sampled_from(GROUP_POOL), role=st.sampled_from(ROLE_POOL),
+    arn=st.none(), name=st.none(), changed_attributes=st.lists(attr_st, max_size=MAX_ATTRS).map(tuple))
 claim_st = st.builds(
     Claim, ticket_hash=st.just("b" * 64), kind=st.sampled_from(list(Action)),
-    type=st.sampled_from(["aws_lambda_function", "aws_iam_role"]), selector=st.sampled_from(["g1", "g2"]),
-    max_count=st.integers(0, 45), env=st.lists(st.sampled_from(["test", "prod"]), max_size=2).map(tuple),
-    attributes=st.lists(names, max_size=4).map(tuple), confirmed_by_author=st.booleans())
-effect_st = st.builds(EffectSet, plan_hash=st.just(H), changes=st.lists(change_st, max_size=45).map(tuple),
+    type=st.sampled_from(TYPE_POOL), selector=st.sampled_from(SELECTOR_POOL),
+    max_count=st.integers(0, MAX_CLAIM_COUNT), env=st.lists(st.sampled_from(CLAIM_ENV_POOL), max_size=2).map(tuple),
+    attributes=st.lists(names, max_size=MAX_CLAIM_ATTRS).map(tuple), confirmed_by_author=st.booleans())
+effect_st = st.builds(EffectSet, plan_hash=st.just(H), changes=st.lists(change_st, max_size=MAX_CHANGES).map(tuple),
                       unknown=st.booleans())
 lookup_st = st.builds(LookupResults, missing=st.lists(st.text("ab", min_size=1, max_size=2), max_size=1).map(tuple))
 findings_st = st.lists(st.text(max_size=5), max_size=2).map(tuple)
@@ -378,23 +386,72 @@ def test_prop_pass_never_exceeds_claim_near_pass(ce, u):
     _check_pass_safe(c, e, decide(c, e, LookupResults(), (), u))
 
 
+def _seeded_random_case(rng):
+    """One draw over the same pools as claim_st/effect_st, using only a seeded random.Random.
+
+    Hypothesis 6.170 mixes literal constants from every loaded local module into its draws
+    (hypothesis.internal.conjecture.providers._get_local_constants) and has no setting to turn
+    that off, so a derandomized find() over these sparse strategies depended on which other test
+    modules were imported. This search depends only on the seed and the pools.
+    """
+    def value():
+        pick = rng.randrange(3)
+        if pick == 0:
+            return None
+        if pick == 1:
+            return rng.randint(-3, 3)
+        return {rng.choice(TAG_KEY_POOL): "".join(rng.choice("ab") for _ in range(rng.randint(0, 2)))
+                for _ in range(rng.randint(0, 3))}
+
+    def attr():
+        return AttributeChange(rng.choice(NAME_POOL), value(), value(), rng.random() < 0.5)
+
+    def change():
+        return Change("".join(rng.choice("abc") for _ in range(rng.randint(1, 4))), rng.choice(TYPE_POOL),
+                      rng.choice(list(Action)), rng.choice(CHANGE_ENV_POOL), rng.choice(GROUP_POOL),
+                      rng.choice(ROLE_POOL), None, None,
+                      tuple(attr() for _ in range(rng.randint(0, MAX_ATTRS))))
+
+    # Same knobs pinned as before: confirmed, max_count >= 1, env non-empty, known effect, <= 2 changes.
+    c = Claim("b" * 64, rng.choice(list(Action)), rng.choice(TYPE_POOL), rng.choice(SELECTOR_POOL),
+              max(rng.randint(0, MAX_CLAIM_COUNT), 1),
+              tuple(rng.choice(CLAIM_ENV_POOL) for _ in range(rng.randint(0, 2))) or ("test",),
+              tuple(rng.choice(NAME_POOL) for _ in range(rng.randint(0, MAX_CLAIM_ATTRS))),
+              confirmed_by_author=True)
+    e = EffectSet(plan_hash=H, changes=tuple(change() for _ in range(rng.randint(0, 2))), unknown=False)
+    return c, e
+
+
 def test_non_create_pass_paths_are_exercised():
     """The near-pass and random properties reach PASS for delete and update, not only create."""
+    import random
+
     from hypothesis import find
+    # Hand-built: one delete and one update PASS through the same decide() path.
+    delete_claim = claim(max_count=2)
+    delete_effect = eff(*n_changes(2))
+    assert decide(delete_claim, delete_effect, LookupResults()).outcome == Outcome.PASS
+    update_claim = claim(kind=Action.UPDATE, max_count=1, attributes=("memory_size",),
+                         attribute_values={"memory_size": 256})
+    update_effect = eff(chg(0, action=Action.UPDATE,
+                            changed_attributes=(AttributeChange("memory_size", 128, 256),)))
+    assert decide(update_claim, update_effect, LookupResults()).outcome == Outcome.PASS
+
+    # Hypothesis search over the PASS-biased strategy. PASS is dense there, so the find does not
+    # rely on rare draws.
     for kind in (Action.DELETE, Action.UPDATE):
         c, e = find(near_pass(), lambda ce: ce[0].kind == kind and all(x.action == kind for x in ce[1].changes)
                     and decide(ce[0], ce[1], LookupResults()).outcome == Outcome.PASS,
                     settings=settings(max_examples=5000, database=None, derandomize=True))
         assert kind in {x.action for x in e.changes}
-    # the random strategies themselves, with only the always-UNKNOWN knobs pinned
-    rc = claim_st.map(lambda c: replace(c, confirmed_by_author=True, max_count=max(c.max_count, 1),
-                                        env=c.env or ("test",)))
-    re_ = effect_st.map(lambda e: replace(e, unknown=False, changes=e.changes[:2]))
-    c, e, lk = find(st.tuples(rc, re_, st.just(LookupResults())),
-                    lambda t: t[0].kind != Action.CREATE and decide(*t).outcome == Outcome.PASS,
-                    settings=settings(max_examples=20000, database=None, derandomize=True,
-                                      suppress_health_check=list(HealthCheck)))
-    assert c.kind != Action.CREATE
+
+    # The random strategies' value pools, searched with a seeded explicit sampler (see above).
+    # Same condition as the former find(): some non-create claim reaches PASS. (claim_st draws no
+    # attribute_values, so an update with changed attributes cannot pass from these pools.)
+    rng = random.Random(20261122)
+    hit = next((c for c, e in (_seeded_random_case(rng) for _ in range(20_000))
+                if c.kind != Action.CREATE and decide(c, e, LookupResults()).outcome == Outcome.PASS), None)
+    assert hit is not None and hit.kind != Action.CREATE
 
 
 def test_lookups_for_another_plan_are_unknown():
