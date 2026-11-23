@@ -18,7 +18,7 @@ export AWS_DEFAULT_REGION="$REGION" AWS_PAGER=""
 # CloudShell has about 1 GB of home storage: keep one copy of the AWS provider.
 export TF_PLUGIN_CACHE_DIR="$HOME/.terraform.d/plugin-cache"
 export TF_IN_AUTOMATION=1
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.butterfly-venv/bin:$HOME/.local/bin:$PATH" # venv: Python 3.12 + boto3 (01_setup.sh)
 
 prepare_state() {
   mkdir -p "$RESULTS" "$STATE" "$TF_PLUGIN_CACHE_DIR"
@@ -59,8 +59,13 @@ JSON
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-require_trusted_runner() {
-  die "Spike A credential issuance and apply are disabled pending trusted runner integration."
+# gate LABEL CLAIM_JSON SAVED_PLAN RECORD_JSON [PROBE_SCRIPT]
+# The only way a spike script gets a plan-derived key: minter.runner.Runner via gate.py.
+# Returns 0 applied/probed, 3 refused by the runner, 4 apply or probe failed.
+gate() {
+  local args=(--label "$1" --claim "$2" --saved-plan "$3" --tf-dir "$TF_DIR" --state-dir "$STATE" --record "$4")
+  [ -n "${5:-}" ] && args+=(--probe "$5")
+  python3 "$SPIKE_DIR/gate.py" "${args[@]}"
 }
 
 guard_not_root() {
@@ -144,7 +149,11 @@ loggroup_is_spike() { # LOG_GROUP_NAME
 # assume ROLE_ARN SESSION_NAME CREDS_FILE [SESSION_POLICY_FILE]
 # Writes "key<TAB>secret<TAB>token" (mode 600) and sets PACKED to PackedPolicySize (percent).
 assume() {
-  require_trusted_runner
+  # A deploy-role key exists only inside the trusted runner (gate). 08 probes the deploy role's
+  # trust with SPIKE_TRUST_PROBE=1 and no session policy; that key is used for one AssumeRole only.
+  if [ "$1" = "$DEPLOY_ROLE_ARN" ] && [ "${SPIKE_TRUST_PROBE:-0}" != 1 ]; then
+    die "deploy-role keys come only from the trusted runner (gate)"
+  fi
   local args out
   args=(--role-arn "$1" --role-session-name "$2" --duration-seconds 900 --output text
     --query '[Credentials.AccessKeyId,Credentials.SecretAccessKey,Credentials.SessionToken,PackedPolicySize]')
@@ -155,9 +164,11 @@ assume() {
 }
 
 # run_as CREDS_FILE command...   (runs with that key; nothing else changes)
+# CREDS_FILE "ENV" means the key is already in the environment (inside a gate probe).
 run_as() {
   local f=$1 k s t
   shift
+  if [ "$f" = ENV ]; then "$@"; return; fi
   read -r k s t <"$f"
   AWS_ACCESS_KEY_ID=$k AWS_SECRET_ACCESS_KEY=$s AWS_SESSION_TOKEN=$t "$@"
 }
@@ -224,8 +235,9 @@ finish() { # exits non-zero if any check failed
 
 # make_change_role NAME POLICY_FILE   -> creates via the minter-iam role (limits apply), sets
 # T_CREATED, T_POLICY (epoch seconds). Trust: only PRINCIPAL_ARN (the runner stand-in).
+# Used only by 07 and 08 for hand-written probe policies; plan-derived per-change roles come
+# from the trusted runner (gate, role path).
 make_change_role() {
-  require_trusted_runner
   local name=$1 policy=$2 trust="$STATE/trust_$1.json"
   cat >"$trust" <<JSON
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"$PRINCIPAL_ARN"},"Action":"sts:AssumeRole"}]}
@@ -244,4 +256,15 @@ delete_change_role() { # NAME
   assume "$MINTER_IAM_ROLE_ARN" "spike-minter" "$STATE/minter.creds"
   run_as "$STATE/minter.creds" aws iam delete-role-policy --role-name "$1" --policy-name change
   run_as "$STATE/minter.creds" aws iam delete-role --role-name "$1"
+}
+
+# probe_script OUT_FILE VAR... : stdin is the probe body. Writes a script that gate runs under the
+# plan-derived key (creds "ENV"), with the named variables carried over.
+probe_script() {
+  local out=$1
+  shift
+  { echo '#!/usr/bin/env bash'
+    echo "source '$SPIKE_DIR/lib.sh'"
+    declare -p "$@" | sed 's/^declare -[a-zA-Z-]* //'
+    cat; } >"$out"
 }

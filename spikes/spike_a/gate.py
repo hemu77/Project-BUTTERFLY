@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Spike A trusted-runner harness: the only way a spike script gets a plan-derived key.
+
+It wires minter.runner.Runner to live AWS for one saved plan:
+  confirm   the operator's stand-in confirmation (spike only: the real one comes from the
+            ticket author through the co-sign endpoint, WP5)
+  show      `terraform show -json` on the runner's private snapshot
+  estate    Boto3Estate over the caller's read-only calls
+  issue     session path: sts:AssumeRole on butterfly-deploy with the plan-derived session policy
+            role path: butterfly-minter-iam creates butterfly-chg-spike-* with the boundary and
+            the plan-derived inline policy; the role is deleted when the context closes
+  apply     `terraform apply SNAPSHOT` under the key, or --probe SCRIPT (spike only) to test
+            what the same key is denied
+
+Exit 0: applied (or probe ran). Exit 4: apply or probe failed.
+Exit 5: the verdict was not PASS. Exit 6: the policy builder refused the action (Unsupported).
+Exit 3: any other runner refusal, including adapter errors (never counted as an expected refusal).
+Usage (from lib.sh `gate`):
+  gate.py --label L --claim CLAIM.json --saved-plan P.tfplan --tf-dir TF --state-dir S
+          --record OUT.json [--probe SCRIPT]
+"""
+from __future__ import annotations
+
+import argparse
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+from uuid import uuid4
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+
+import boto3  # noqa: E402
+
+from engine.lookups import Boto3Estate  # noqa: E402
+from engine.types import Action, Claim, CredentialPath  # noqa: E402
+from minter.action_map import Unsupported  # noqa: E402
+from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow  # noqa: E402
+
+REGION = "us-east-1"
+TAG = {"Key": "butterfly-spike", "Value": "a"}
+# Credentials the child process must not inherit, so the minted key is the only one it has.
+_CRED_ENV = ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+             "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+             "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_ROLE_ARN",
+             "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_SHARED_CREDENTIALS_FILE",
+             "AWS_CONFIG_FILE")
+
+
+def _record(path: Path, **fields) -> None:
+    data = json.loads(path.read_text()) if path.exists() else []
+    data.append({"at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **fields})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def _claim(raw: dict) -> Claim:
+    return Claim(ticket_hash=raw["ticket_hash"], kind=Action(raw["kind"]), type=raw["type"],
+                 selector=raw["selector"], max_count=raw["max_count"], env=tuple(raw["env"]),
+                 attributes=tuple(raw.get("attributes", ())),
+                 attribute_values=raw.get("attribute_values"),
+                 confirmed_by_author=raw["confirmed_by_author"] is True)
+
+
+def _key_env(creds: dict) -> dict:
+    env = {k: v for k, v in os.environ.items() if k not in _CRED_ENV}
+    env.update(AWS_ACCESS_KEY_ID=creds["AccessKeyId"], AWS_SECRET_ACCESS_KEY=creds["SecretAccessKey"],
+               AWS_SESSION_TOKEN=creds["SessionToken"], AWS_DEFAULT_REGION=REGION, AWS_REGION=REGION,
+               AWS_EC2_METADATA_DISABLED="true", AWS_PAGER="")
+    # An empty shared config keeps the CLI and the provider off ~/.aws.
+    env["AWS_CONFIG_FILE"] = env["AWS_SHARED_CREDENTIALS_FILE"] = os.devnull
+    return env
+
+
+def _delete_role(iam, name: str) -> bool:
+    """Best effort per step: a missing inline policy must not leave the role behind."""
+    for call in (lambda: iam.delete_role_policy(RoleName=name, PolicyName="change"),
+                 lambda: iam.delete_role(RoleName=name)):
+        try:
+            call()
+        except iam.exceptions.NoSuchEntityException:
+            pass
+        except Exception as e:  # noqa: BLE001 - reported, then checked by the caller script
+            print(f"WARNING: could not clean up {name}: {type(e).__name__}", file=sys.stderr)
+            return False
+    return True
+
+
+def _refusal_code(e: RunRefused) -> int:
+    if str(e).startswith("saved plan verdict is "):
+        return 5
+    if isinstance(e.__context__, Unsupported):  # runner re-raises `from None`; context is kept
+        return 6
+    return 3
+
+
+def main() -> int:
+    p = argparse.ArgumentParser()
+    for name in ("--label", "--claim", "--saved-plan", "--tf-dir", "--state-dir", "--record"):
+        p.add_argument(name, required=True)
+    p.add_argument("--probe", help="spike only: run this bash script under the key instead of applying")
+    a = p.parse_args()
+
+    state = Path(a.state_dir).resolve()
+    tf_dir = Path(a.tf_dir).resolve()
+    plan = Path(a.saved_plan).resolve()
+    out = Path(a.record).resolve()
+    terraform = Path(shutil.which("terraform") or "terraform").resolve()
+    staging = state / "runner-staging"
+    staging.mkdir(mode=0o700, exist_ok=True)
+
+    sts = boto3.client("sts", region_name=REGION)
+    caller = sts.get_caller_identity()
+    account, caller_arn = caller["Account"], caller["Arn"]
+    if caller_arn.endswith(":root"):
+        print("REFUSING: root caller", file=sys.stderr)
+        return 2
+    principal = caller_arn
+    if ":assumed-role/" in caller_arn:
+        role_name = caller_arn.split("/")[1]
+        principal = boto3.client("iam").get_role(RoleName=role_name)["Role"]["Arn"]
+
+    plan_hash = sha256(plan.read_bytes()).hexdigest()
+    claim = _claim(json.loads(Path(a.claim).read_text()))
+    confirmation = ConfirmedClaim(f"spike-a-{a.label}-{uuid4()}", caller_arn, claim, plan_hash)
+
+    schema = json.loads(subprocess.run([str(terraform), "providers", "schema", "-json"], cwd=tf_dir,
+                                       check=True, capture_output=True).stdout)
+    estate = Boto3Estate(
+        tagging=boto3.client("resourcegroupstaggingapi", region_name=REGION),
+        lambda_=boto3.client("lambda", region_name=REGION), s3=boto3.client("s3", region_name=REGION),
+        dynamodb=boto3.client("dynamodb", region_name=REGION),
+        cloudwatch=boto3.client("cloudwatch", region_name=REGION),
+        dynamodbstreams=boto3.client("dynamodbstreams", region_name=REGION))
+    bucket = f"bf-spike-a-{account}"
+    target = dict(account_id=account, region=REGION, state_bucket=bucket, state_key="spike-a/no-remote-state",
+                  butterfly_arns=(f"arn:aws:iam::{account}:role/butterfly-*",
+                                  f"arn:aws:iam::{account}:policy/butterfly-*",
+                                  f"arn:aws:lambda:{REGION}:{account}:function:butterfly-*",
+                                  "arn:aws:s3:::butterfly-*"))
+    facts: dict = {"label": a.label, "plan_hash": plan_hash}
+
+    @contextmanager
+    def issue(policy: str, path: CredentialPath, expires_at: datetime):
+        facts.update(credential_path=path.value, policy_chars=len(policy),
+                     authorization_seconds_left=round(expires_at.timestamp() - time.time(), 1))
+        if path is CredentialPath.SESSION_POLICY:
+            # STS floor is 900 s, so the key can outlive the authorization by the seconds already used.
+            r = sts.assume_role(RoleArn=f"arn:aws:iam::{account}:role/butterfly-deploy",
+                                RoleSessionName=f"spike-{a.label}", DurationSeconds=900, Policy=policy)
+            facts["packed_policy_size_percent"] = r.get("PackedPolicySize")
+            try:
+                yield r["Credentials"]
+            finally:
+                facts["key_discarded"] = True
+            return
+        if path is not CredentialPath.PER_CHANGE_ROLE:
+            raise RunRefused("no credential on this path")
+        m = sts.assume_role(RoleArn=f"arn:aws:iam::{account}:role/butterfly-minter-iam",
+                            RoleSessionName="spike-minter", DurationSeconds=900)["Credentials"]
+        iam = boto3.client("iam", aws_access_key_id=m["AccessKeyId"], aws_secret_access_key=m["SecretAccessKey"],
+                           aws_session_token=m["SessionToken"])
+        name = f"butterfly-chg-spike-{int(time.time())}"
+        trust = {"Version": "2012-10-17", "Statement": [
+            {"Effect": "Allow", "Principal": {"AWS": principal}, "Action": "sts:AssumeRole"}]}
+        t0 = time.time()
+        arn = iam.create_role(RoleName=name, AssumeRolePolicyDocument=json.dumps(trust),
+                              PermissionsBoundary=f"arn:aws:iam::{account}:policy/butterfly-chg-boundary",
+                              MaxSessionDuration=3600, Tags=[TAG])["Role"]["Arn"]
+        try:
+            iam.put_role_policy(RoleName=name, PolicyName="change", PolicyDocument=policy)
+            facts.update(role=name, role_created_to_policy_attached_s=round(time.time() - t0, 1))
+            creds = None
+            while time.time() - t0 < 120:
+                try:
+                    creds = sts.assume_role(RoleArn=arn, RoleSessionName=f"spike-{a.label}",
+                                            DurationSeconds=900)["Credentials"]
+                    break
+                except sts.exceptions.ClientError:
+                    time.sleep(1)
+            if creds is None:
+                raise RunRefused("per-change role never became assumable")
+            facts["role_created_to_first_assume_s"] = round(time.time() - t0, 1)
+            yield creds
+        finally:
+            facts["role_deleted"] = _delete_role(iam, name)
+            facts["role_age_at_delete_s"] = round(time.time() - t0, 1)
+
+    def apply(snapshot: Path, creds: dict) -> int:
+        cmd = (["bash", a.probe] if a.probe else
+               [str(terraform), f"-chdir={tf_dir}", "apply", "-input=false", "-auto-approve", str(snapshot)])
+        t0 = time.time()
+        env = _key_env(creds)
+        env["BUTTERFLY_SNAPSHOT"] = str(snapshot)  # a probe may apply the runner's own snapshot
+        rc = subprocess.run(cmd, env=env).returncode
+        facts.update(mode="probe" if a.probe else "apply", exit_code=rc, seconds=round(time.time() - t0, 1))
+        return rc
+
+    runner = Runner(store=AuthorizationStore(state / "authorizations.sqlite"), staging=staging,
+                    confirm=lambda cid: confirmation if cid == confirmation.confirmation_id else None,
+                    show=TerraformShow(terraform, tf_dir), issue=issue, apply=apply, estate=estate,
+                    provider_schema=schema, policy_target=target,
+                    author_daily_used=lambda _author: 0,  # spike: one operator, no ledger yet
+                    findings=lambda _plan, _ticket: ())  # spike: no agent yet (WP6)
+    try:
+        nonce = runner.authorize(plan, plan_hash, confirmation.confirmation_id)
+        rc = runner.apply(nonce, plan)
+    except RunRefused as e:
+        code = _refusal_code(e)
+        cause = type(e.__context__).__name__ if e.__context__ is not None else None
+        _record(out, **facts, status="refused", reason=str(e), cause=cause, exit=code)
+        print(f"RUNNER REFUSED {a.label} (exit {code}): {e} [{cause}]", file=sys.stderr)
+        return code
+    _record(out, **facts, status="success" if rc == 0 else "failed")
+    print(json.dumps(facts))
+    return 0 if rc == 0 else 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())

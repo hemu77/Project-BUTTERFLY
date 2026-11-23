@@ -1,12 +1,16 @@
 # Spike A: a real apply under a plan-derived key
 
-The live experiment in PLAN.md is pending. Scripts `03_apply.sh` through
-`08_boundary_negative.sh` refuse before any AWS or Terraform call until they can use the trusted
-runner. The AWS CloudShell experiment targets us-east-1 in a **sandbox account** and tags resources
-`butterfly-spike=a`. Setup and teardown retain their account and tag checks.
-
-There is no live AWS result. `02_build_policy.sh` runs an offline JSON policy preview with a
-synthetic claim. Its output grants no credential or apply authorization.
+Every plan-derived key in this spike comes from the trusted runner (`minter.runner.Runner`),
+wired to live AWS by `gate.py`: the runner re-shows its private copy of the saved plan,
+recomputes the verdict, builds the policy, records a single-use authorization, then issues the
+key (session policy on `butterfly-deploy`, or a per-change role made by `butterfly-minter-iam`
+and deleted afterwards) and applies. `04` and `05` run their probes under a runner-issued key
+for the update plan. `07` and `08` test the IAM controls with hand-written probe policies; they
+never get a plan-derived key. Spike stand-ins: the operator confirms the claim (the co-sign
+endpoint is WP5), no agent findings (WP6), daily budget 0 (no ledger yet). Run in AWS
+CloudShell in us-east-1 as an IAM Identity Center user, never root. Resources are tagged
+`butterfly-spike=a`. STS issues keys for at least 900 s, so a key can outlive its runner
+authorization by the seconds the runner already used; `gate.json` records them.
 
 ## Offline policy preview
 

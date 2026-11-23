@@ -1,4 +1,5 @@
 """Infra checks: terraform fmt/validate per root, SCP JSON shape and condition keys."""
+import os
 import json
 import re
 import shutil
@@ -552,3 +553,56 @@ def test_spike_scripts_refuse_root_and_tag_guard_deletes():
     for line in td.splitlines():
         if re.search(r"aws \S+ delete-|delete-role |delete-table", line) and "delete-role-policy" not in line:
             assert re.search(r"_is_spike", td), line
+
+
+def test_spike_deploy_keys_come_only_from_the_trusted_runner():
+    """Every plan-derived key in Spike A is issued by minter.runner.Runner (gate.py). The only
+    other deploy-role assume is 08's trust probe: no session policy, guarded by SPIKE_TRUST_PROBE."""
+    deploy = [(p.name, l) for p in SPIKE.glob("*.sh") for l in p.read_text().splitlines()
+              if re.search(r'\bassume\b "\$DEPLOY_ROLE_ARN"', l)]
+    assert deploy == [("08_boundary_negative.sh",
+                       'SPIKE_TRUST_PROBE=1 assume "$DEPLOY_ROLE_ARN" spike-other2 "$STATE/other2.creds"')]
+    lib = (SPIKE / "lib.sh").read_text()
+    assert 'die "deploy-role keys come only from the trusted runner (gate)"' in lib
+    for name in ("03_apply.sh", "04_accessdenied.sh", "05_data_reads.sh", "06_per_change_role.sh"):
+        assert re.search(r"^\s*gate ", (SPIKE / name).read_text(), re.M), name
+    gate = (SPIKE / "gate.py").read_text()
+    assert "Runner(" in gate and "runner.authorize(" in gate and "runner.apply(" in gate
+    assert gate.count("role/butterfly-deploy") == 1  # assumed in exactly one place: the issue callback
+
+
+def test_spike_gate_child_env_carries_only_the_minted_key(monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("spike_gate", SPIKE / "gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    for k in ("AWS_PROFILE", "AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_CONTAINER_AUTHORIZATION_TOKEN",
+              "AWS_ACCESS_KEY_ID", "AWS_SESSION_TOKEN"):
+        monkeypatch.setenv(k, "caller")
+    env = gate._key_env({"AccessKeyId": "K", "SecretAccessKey": "S", "SessionToken": "T"})
+    assert (env["AWS_ACCESS_KEY_ID"], env["AWS_SECRET_ACCESS_KEY"], env["AWS_SESSION_TOKEN"]) == ("K", "S", "T")
+    assert "caller" not in env.values()
+    assert env["AWS_CONFIG_FILE"] == env["AWS_SHARED_CREDENTIALS_FILE"] == os.devnull
+
+
+def test_spike_gate_counts_only_verdict_and_builder_refusals_as_expected():
+    import importlib.util
+    from minter.action_map import Unsupported
+    from minter.runner import RunRefused
+    spec = importlib.util.spec_from_file_location("spike_gate", SPIKE / "gate.py")
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+
+    def refused(cause, msg="trusted runner operation failed"):
+        try:
+            try:
+                raise cause
+            except Exception:
+                raise RunRefused(msg) from None
+        except RunRefused as e:
+            return gate._refusal_code(e)
+
+    assert refused(ValueError(), "saved plan verdict is REFUSE") == 5
+    assert refused(Unsupported("create")) == 6
+    assert refused(PermissionError("AccessDenied")) == 3  # adapter error: never an expected refusal
+    assert refused(OSError("terraform show")) == 3

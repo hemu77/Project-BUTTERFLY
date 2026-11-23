@@ -3,14 +3,13 @@
 # usage: 03_apply.sh delete|update|create|replace
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-require_trusted_runner
 guard_not_root
 load_ids
 K=${1:?usage: $0 delete|update|create|replace}
 OUT="$RESULTS/applies.json"
 P="$STATE/$K"
 
-# Plan with your own credentials (the plan role is exercised in 05; it is predicted to fail to
+# Plan with your own credentials (the planner stand-in) (the plan role is exercised in 05; it is predicted to fail to
 # refresh Lambda functions because lambda:GetFunction is denied - FAILURES.md 2026-11-22).
 # shellcheck disable=SC2046
 terraform -chdir="$TF_DIR" plan -input=false -out="$P.tfplan" $(kind_vars "$K") >/dev/null
@@ -31,30 +30,21 @@ case "$K" in
   replace) [ "$SUMMARY" = "create+delete:1" ] || [ "$SUMMARY" = "delete+create:1" ] || die "expected one replacement, got $SUMMARY" ;;
 esac
 
-# v1 must tier: delete and update only. A create or replace must be REFUSED by the builder.
-if [ "$K" = create ] || [ "$K" = replace ]; then
-  if "$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" session "$K" "$ACCOUNT" 2>"$P.refusal.txt"; then
-    rec "$OUT" kind="$K" plan_summary="$SUMMARY" status=failed detail="builder minted a policy for $K"
-    die "the policy builder did NOT refuse a $K plan"
-  fi
-  rec "$OUT" kind="$K" plan_summary="$SUMMARY" status=refused_as_expected detail="$(scrub <"$P.refusal.txt")"
-  echo "$K refused by the builder, as v1 requires."
-  exit 0
-fi
-"$SPIKE_DIR/02_build_policy.sh" "$P.plan.json" "$P.policy.json" session "$K" "$ACCOUNT"
-CHARS=$(python3 -c 'import json,sys;print(len(json.dumps(json.load(open(sys.argv[1])),separators=(",",":"))))' "$P.policy.json")
-
-assume "$DEPLOY_ROLE_ARN" "spike-$K" "$P.creds" "$P.policy.json"
-echo "assumed deploy role; PackedPolicySize=${PACKED}%"
-
-t0=$(now)
+# Every key comes from the trusted runner: confirm, re-show the private snapshot, recompute the
+# verdict, build the policy, single-use authorization, issue, apply. v1 must tier is delete and
+# update only, so the runner must REFUSE a create or a replacement.
+write_claim "$K" "$P.claim.json"
 set +e
-run_as "$P.creds" terraform -chdir="$TF_DIR" apply -input=false "$P.tfplan"
+gate "$K" "$P.claim.json" "$P.tfplan" "$OUT"
 rc=$?
 set -e
-t1=$(now)
-STATUS=$([ "$rc" -eq 0 ] && echo success || echo failed)
-rec "$OUT" kind="$K" plan_summary="$SUMMARY" policy_chars="$CHARS" packed_policy_size_percent="$PACKED" \
-  apply_seconds="$(python3 -c "print(round($t1-$t0,1))")" status="$STATUS" exit_code="$rc"
+if [ "$K" = create ] || [ "$K" = replace ]; then
+  # 5: verdict not PASS; 6: builder Unsupported. 3 (adapter error) is a failure, not a refusal.
+  { [ "$rc" -eq 5 ] || [ "$rc" -eq 6 ]; } || die "expected the runner to refuse $K by verdict or builder, got exit $rc"
+  rec "$OUT" kind="$K" plan_summary="$SUMMARY" status=refused_as_expected gate_exit="$rc"
+  echo "$K refused by the trusted runner, as v1 requires."
+  exit 0
+fi
+rec "$OUT" kind="$K" plan_summary="$SUMMARY" gate_exit="$rc"
 # A failed update is the PREDICTED lambda:GetFunction break (FAILURES.md 2026-11-22): record, do not widen.
-[ "$rc" -eq 0 ] || die "apply under the key failed for $K (see FAILURES.md)"
+[ "$rc" -eq 0 ] || die "apply under the key failed for $K (exit $rc; see FAILURES.md)"

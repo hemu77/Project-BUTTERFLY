@@ -4,14 +4,17 @@
 # get one mutating probe each (must be denied).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-require_trusted_runner
 guard_not_root
 load_ids
 O="$RESULTS/data_reads.json"
-[ -f "$STATE/update.policy.json" ] || die "run 03_apply.sh update first"
+[ -f "$STATE/update.tfplan" ] || die "run 03_apply.sh update first"
 
-assume "$DEPLOY_ROLE_ARN" "spike-reads" "$STATE/reads_deploy.creds" "$STATE/update.policy.json"
-run_data_read_checks "$O" "deploy-key" "$STATE/reads_deploy.creds"
+# The deploy key is issued by the trusted runner for the UPDATE saved plan.
+probe_script "$STATE/probe_reads.sh" ACCOUNT BUCKET TABLE O <<'PROBE'
+run_data_read_checks "$O" "deploy-key" ENV
+finish
+PROBE
+gate reads "$STATE/update.claim.json" "$STATE/update.tfplan" "$RESULTS/gate.json" "$STATE/probe_reads.sh" || FAILED=1
 for r in plan developer; do
   arn="arn:aws:iam::${ACCOUNT}:role/butterfly-$r"
   assume "$arn" "spike-$r" "$STATE/reads_$r.creds"

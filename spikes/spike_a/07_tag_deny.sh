@@ -4,7 +4,6 @@
 # would otherwise allow tagging. Non-protected keys are the positive control.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-require_trusted_runner
 guard_not_root
 load_ids
 O="$RESULTS/tag_deny.json"

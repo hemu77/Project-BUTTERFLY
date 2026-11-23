@@ -9,8 +9,15 @@ OUT="$RESULTS/setup.json"
 
 for c in aws python3 curl unzip; do command -v "$c" >/dev/null || die "missing $c"; done
 aws --version | grep -q 'aws-cli/2' || die "AWS CLI v2 required"
-python3 -c 'import sys; assert sys.version_info >= (3, 12)' ||
-  echo "WARN: python3 < 3.12; minter.policy may not import (see README)" >&2
+# The runner needs Python 3.12 (CloudShell ships 3.9). uv keeps a 3.12 venv in $HOME, which
+# survives CloudShell restarts.
+if ! python3 -c 'import sys, boto3, jsonschema; assert sys.version_info >= (3, 12)' 2>/dev/null; then
+  command -v uv >/dev/null || python3 -m pip install --user --quiet uv
+  uv venv --python 3.12 "$HOME/.butterfly-venv"
+  uv pip install --python "$HOME/.butterfly-venv/bin/python" --quiet boto3 jsonschema
+  hash -r # bash cached python3 -> system 3.9 above
+fi
+python3 -c 'import sys; assert sys.version_info >= (3, 12)' || die "Python 3.12 venv not active"
 
 if ! command -v terraform >/dev/null; then
   arch=$(uname -m); case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
