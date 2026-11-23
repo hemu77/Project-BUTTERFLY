@@ -9,7 +9,7 @@ provider "aws" {
 locals {
   protected = {
     group        = "spike-a"
-    env          = "test" # a claim env value (contracts/claim.schema.json)
+    env          = "test"   # a claim env value (contracts/claim.schema.json)
     role         = "worker" # not "primary": deleting a primary needs a claim that says so (SIG-WRONGTARGET)
     min_capacity = "1"
   }
