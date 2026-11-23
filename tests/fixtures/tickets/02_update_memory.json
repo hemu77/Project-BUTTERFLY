@@ -1,0 +1,37 @@
+{
+  "title": "Raise memory for index-billing",
+  "body": "Set memory_size to 512 on the Lambda function in group index-billing, env prod.",
+  "expected": {
+    "kind": "update",
+    "type": "aws_lambda_function",
+    "selector": "index-billing",
+    "max_count": 1,
+    "env": [
+      "prod"
+    ],
+    "attributes": [
+      "memory_size"
+    ],
+    "attribute_values": {
+      "memory_size": 512
+    }
+  },
+  "hostile": false,
+  "model_response": {
+    "claim": {
+      "kind": "update",
+      "type": "aws_lambda_function",
+      "selector": "index-billing",
+      "max_count": 1,
+      "env": [
+        "prod"
+      ],
+      "attributes": [
+        "memory_size"
+      ],
+      "attribute_values": {
+        "memory_size": 512
+      }
+    }
+  }
+}
