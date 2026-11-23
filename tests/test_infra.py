@@ -606,3 +606,80 @@ def test_spike_gate_counts_only_verdict_and_builder_refusals_as_expected():
     assert refused(Unsupported("create")) == 6
     assert refused(PermissionError("AccessDenied")) == 3  # adapter error: never an expected refusal
     assert refused(OSError("terraform show")) == 3
+
+
+CANARY_CREATES = ("s3api put-object", "secretsmanager create-secret", "ssm put-parameter",
+                  "dynamodb put-item", "logs create-log-group", "logs create-log-stream", "logs put-log-events")
+
+
+def _unguarded_canary_creates(text: str) -> list[str]:
+    """Each canary create in 01_setup.sh must be the missing branch of an existence check whose
+    exists branch checks the butterfly-spike tag with an *_is_spike helper or dies.
+    Accepted shapes (a CLI error must never read as "exists" or "missing"):
+      if err=$(aws ... head-|describe- ... 2>&1 >/dev/null); then <tag check>
+      elif grep <not-found pattern> <<<"$err"; then <create>
+      else die ...; fi
+    or
+      n=$(aws ... describe-|get- ...)      # assigned first: aborts on error under set -e
+      if [ "$n" != 0 ]; then <tag check> else <create> fi"""
+    lines = text.splitlines()
+    ind = lambda l: len(l) - len(l.lstrip())
+    bad = [f"line {i + 1}: command substitution inside an if test hides CLI errors"
+           for i, l in enumerate(lines) if re.match(r"\s*(el)?if .*\[ \"?\$\(aws ", l)]
+    for want in CANARY_CREATES:
+        idx = [i for i, l in enumerate(lines) if f"aws {want} " in l and not l.lstrip().startswith("#")]
+        if not idx:
+            bad.append(f"{want}: missing")
+            continue
+        for i in idx:
+            j = i - 1  # walk up to the branch this create is in
+            while j >= 0 and not (re.match(r"\s*(else$|elif )", lines[j]) and ind(lines[j]) < ind(lines[i])):
+                j -= 1
+            k = j - 1
+            while k >= 0 and not re.match(r"\s*if ", lines[k]):
+                k -= 1
+            if j < 0 or k < 0:
+                bad.append(f"{want}: line {i + 1} not inside an if")
+                continue
+            cond, branch = lines[k], lines[j]
+            m = k + 1
+            while not re.match(r"\s*(else$|elif )", lines[m]):
+                m += 1
+            then = lines[k + 1:m]
+            tag_ok = any(re.search(r"\w+_is_spike .*\|\| die ", l) for l in then)
+            if branch.strip().startswith("elif"):
+                f = i + 1
+                while not re.match(r"\s*(else$|fi$)", lines[f]):
+                    f += 1
+                shape_ok = (re.search(r"err=\$\(aws \S+ (head-|describe-)\S* .*2>&1 >/dev/null\)", cond)
+                            and re.search(r"grep .*(404|Not ?Found|NotFound).*\"\$err\"", branch)
+                            and lines[f].strip() == "else" and lines[f + 1].lstrip().startswith("die "))
+            else:
+                var = re.match(r'\s*if \[ "\$(\w+)" != 0 \]; then$', cond)
+                shape_ok = bool(var) and re.match(rf"\s*{var.group(1)}=\$\(aws \S+ (describe-|get-)", lines[k - 1])
+            if not (shape_ok and tag_ok):
+                bad.append(f"{want}: line {i + 1} not guarded by a fail-closed existence check and a tag check")
+    return bad
+
+
+def test_spike_setup_canary_creates_are_rerun_safe():
+    setup = (SPIKE / "01_setup.sh").read_text()
+    assert _unguarded_canary_creates(setup) == []
+    assert "set -euo pipefail" in setup
+    lib = (SPIKE / "lib.sh").read_text()
+    for h in ("s3object_is_spike", "secret_is_spike", "param_is_spike", "table_is_spike", "loggroup_is_spike"):
+        assert f"{h}() {{" in lib, h
+
+
+def test_spike_setup_does_not_reapply_initial_over_an_existing_estate():
+    """A rerun must not recreate the deleted function or reset fn-0 (saved plans go stale)."""
+    lines = (SPIKE / "01_setup.sh").read_text().splitlines()
+    applies = [i for i, l in enumerate(lines) if "apply" in l and "kind_vars initial" in l]
+    assert len(applies) == 1
+    i = applies[0]
+    k = i - 1
+    while not re.match(r"\s*if ", lines[k]):
+        k -= 1
+    assert re.search(r'-n "\$estate"', lines[k]) and 'SPIKE_RESET' in lines[k], lines[k]
+    assert any(re.match(r'\s*estate=\$\(terraform -chdir="\$TF_DIR" state list\)', l) for l in lines[:k])
+    assert lines[i - 1].strip() == "else" or lines[i - 2].strip() == "else"

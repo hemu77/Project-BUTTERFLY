@@ -63,7 +63,8 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 # gate LABEL CLAIM_JSON SAVED_PLAN RECORD_JSON [PROBE_SCRIPT]
 # The only way a spike script gets a plan-derived key: minter.runner.Runner via gate.py.
-# Returns 0 applied/probed, 3 refused by the runner, 4 apply or probe failed.
+# Returns 0 applied/probed, 3 other runner refusal or adapter error, 4 apply or probe failed,
+# 5 verdict not PASS, 6 policy builder refused (Unsupported). 2: caller is root.
 gate() {
   local args=(--label "$1" --claim "$2" --saved-plan "$3" --tf-dir "$TF_DIR" --state-dir "$STATE" --record "$4")
   [ -n "${5:-}" ] && args+=(--probe "$5")
@@ -143,6 +144,9 @@ param_is_spike() { # PARAM_NAME
 }
 table_is_spike() { # TABLE_NAME
   [ "$(aws dynamodb list-tags-of-resource --resource-arn "arn:aws:dynamodb:$REGION:$ACCOUNT:table/$1" --region "$REGION" --query "Tags[?Key=='$TAG_KEY'].Value | [0]" --output text 2>/dev/null)" = "$TAG_VAL" ]
+}
+s3object_is_spike() { # BUCKET KEY
+  [ "$(aws s3api get-object-tagging --bucket "$1" --key "$2" --query "TagSet[?Key=='$TAG_KEY'].Value | [0]" --output text 2>/dev/null)" = "$TAG_VAL" ]
 }
 loggroup_is_spike() { # LOG_GROUP_NAME
   [ "$(aws logs list-tags-for-resource --resource-arn "arn:aws:logs:$REGION:$ACCOUNT:log-group:$1" --region "$REGION" --query "tags.\"$TAG_KEY\"" --output text 2>/dev/null)" = "$TAG_VAL" ]
