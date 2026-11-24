@@ -434,3 +434,15 @@ def test_live_refuses_without_a_commit(monkeypatch, tmp_path):
                         lambda *a, **k: pytest.fail("client built without a commit"))
     out = tmp_path / "r.json"
     assert eval_claims.main(["--live", "--out", str(out)]) == 2 and not out.exists()
+
+
+def test_client_build_failure_frees_the_output(monkeypatch, tmp_path):
+    monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
+
+    def boom(*a, **k):
+        raise ImportError("no boto3")
+    monkeypatch.setattr(eval_claims, "make_bedrock_model", boom)
+    out = tmp_path / "r.json"
+    with pytest.raises(ImportError):
+        eval_claims.main(["--live", "--out", str(out)])
+    assert not out.exists()

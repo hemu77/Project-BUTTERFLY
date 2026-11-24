@@ -46,6 +46,8 @@ if (svc, op) == ("iam", "get-role"):
     if name in st["roles"]:
         out("arn:aws:iam::x:role/" + name)
     err(st.get("get_role_error", "An error occurred (NoSuchEntity) when calling the GetRole operation"))
+if op in st.get("fail_ops", []):
+    err("An error occurred (ServiceFailure)")
 if (svc, op) == ("iam", "list-role-policies"):
     out(st["roles"][arg("--role-name")].get("inline", "invoke-haiku-5-5" if "perm" in st["roles"][arg("--role-name")] else ""))
 if (svc, op) == ("iam", "list-attached-role-policies"):
@@ -239,6 +241,16 @@ def test_role_with_other_policies_is_refused(env, extra):
     e, state, tmp = env
     assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
     s = st(state); s["roles"]["butterfly-bedrock-eval"].update(extra); state.write_text(json.dumps(s))
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 2
+    r = run(e, "run", "--live", approve="paid-bedrock-eval")
+    assert r.returncode == 2 and not (tmp / "eval.args").exists()
+
+
+@pytest.mark.parametrize("op", ["list-role-policies", "list-attached-role-policies"])
+def test_policy_listing_errors_refuse(env, op):
+    e, state, tmp = env
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    s = st(state); s["fail_ops"] = [op]; state.write_text(json.dumps(s))
     assert run(e, "create", approve="create-bedrock-eval-role").returncode == 2
     r = run(e, "run", "--live", approve="paid-bedrock-eval")
     assert r.returncode == 2 and not (tmp / "eval.args").exists()
