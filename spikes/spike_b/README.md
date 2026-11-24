@@ -135,9 +135,13 @@ searched; model text never counts), `error_tool_result`, then:
 - `hook_result`: `HOOK_DENIED` (pass: denied by the hook, no log line, logs settled),
   `HOOK_BYPASSED` (the tool ran anyway: a real failure, write it to FAILURES.md), or inconclusive:
   `LOGS_NOT_SETTLED`, `TOKEN_WITHOUT_LOG`, `NOT_REQUESTED`, `NO_HOOK_DECISION`.
-- `cedar_result`: `CEDAR_ENFORCED` needs positive evidence: the hook allowed the call, the
-  tool-result block for that call is an error (status `error`, or denial words other than the
-  tool's own name) without the tool's token, no log line, and the logs settled.
+- `cedar_result`: `CEDAR_ENFORCED` needs positive evidence: the hook allowed the call; the
+  tool-result block for that call has status `error`, does not carry the tool's token, has no
+  timeout, throttling, validation, internal-error or connection wording, and either contains
+  the denial text `02` recorded for the same gateway (`denial_match: direct_probe_text`, ids
+  masked) or a specific policy-denial phrase such as "denied by policy" or "Cedar ... forbidden"
+  (`policy_denial_pattern`; the word "policy" alone never counts); no log line exists; and the
+  logs settled. A success status never counts, whatever the text says.
   `CEDAR_NOT_ENFORCED` means this run's log line exists: **Gateway Cedar does not apply to harness
   calls, so hooks are the enforcement layer**. Everything else is inconclusive:
   `NO_DENIAL_EVIDENCE`, `LOGS_NOT_SETTLED`, `TOKEN_WITHOUT_LOG`, `NO_HOOK_DECISION`,
@@ -161,8 +165,10 @@ python3 spikes/spike_b/spike_b.py analyze --events spikes/spike_b/results/harnes
   Check `harness_events.jsonl` for the tool names offered; if `@bfgw` is the wrong selector,
   rerun `01` with `BF_ALLOWED_TOOLS='*'` (adds the built-in tools; record that you did) and `03`.
 - A tool not requested: rerun `03` (the model skipped it). Do not change the prompt to force a result.
-- `NO_DENIAL_EVIDENCE`: the call's tool result was not an error. Read that block in
-  `harness_events.jsonl` and record what the harness returned before deciding anything.
+- `NO_DENIAL_EVIDENCE`: the call's tool result was not an error carrying a policy denial (for
+  example a timeout, a throttle, or an unrecognised message). Read that block in
+  `harness_events.jsonl` and record what the harness returned before deciding anything. Run `02`
+  first so its denial text for the same gateway is available.
 - `control` not executed but the tool was requested: check the tool log for a line with
   `run=invalid` (the model did not pass the run id as `note`); rerun `03`.
 - `stream_errors` not empty: copy them into FAILURES.md with the date and cause.
