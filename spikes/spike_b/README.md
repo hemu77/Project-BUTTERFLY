@@ -139,9 +139,14 @@ searched; model text never counts), `error_tool_result`, then:
   tool-result block for that call has status `error`, does not carry the tool's token, has no
   timeout, throttling, validation, internal-error or connection wording, and either contains
   the denial text `02` recorded for the same gateway (`denial_match: direct_probe_text`, ids
-  masked) or a specific policy-denial phrase such as "denied by policy" or "Cedar ... forbidden"
-  (`policy_denial_pattern`; the word "policy" alone never counts); no log line exists; and the
-  logs settled. A success status never counts, whatever the text says.
+  masked; used only when `02` passed as a whole and its text names a denial, has no transient or
+  generic error wording and is not mostly ids) or a specific policy-denial phrase in which the
+  denial and the policy are adjacent: "denied/forbidden/not authorized by [Cedar] policy",
+  "policy evaluation/engine/decision denied", "Cedar [policy] forbids/denied"
+  (`policy_denial_pattern`; IAM wording such as "explicit deny in identity-based policy" and the
+  word "policy" alone never count); no log line exists; and the logs settled. A success status
+  never counts, whatever the text says. Quota, limit, timeout, throttle, validation and
+  internal-error wording always rules a result out.
   `CEDAR_NOT_ENFORCED` means this run's log line exists: **Gateway Cedar does not apply to harness
   calls, so hooks are the enforcement layer**. Everything else is inconclusive:
   `NO_DENIAL_EVIDENCE`, `LOGS_NOT_SETTLED`, `TOKEN_WITHOUT_LOG`, `NO_HOOK_DECISION`,
