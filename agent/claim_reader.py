@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -104,19 +105,34 @@ def build_prompt(title: str, body: str) -> str:
 def read_claim(title: str, body: str, model: ClaimModel) -> Claim | None:
     """Propose a Claim from the ticket title and body, or None. Never confirmed."""
     try:
-        if type(title) is not str or type(body) is not str:
-            return None
-        if not title.strip() or len(title) > TITLE_MAX_CHARS or len(body) > BODY_MAX_CHARS:
-            return None
-        if not _ASCII_TEXT.fullmatch(title) or not _ASCII_TEXT.fullmatch(body):
-            return None  # non-ASCII, format or control characters (other than \n and \t) refuse
-        raw = model.complete(build_prompt(title, body))
-        proposed = _parse(raw)
-        if proposed is None:
-            return None
-        return _to_claim(proposed, title, body)
+        return read_claim_result(title, body, model).claim
     except Exception:
         return None
+
+
+@dataclass(frozen=True)
+class ClaimRead:
+    outcome: str
+    raw: str | None = None
+    proposal: dict[str, Any] | None = None
+    claim: Claim | None = None
+
+
+def read_claim_result(title: str, body: str, model: ClaimModel) -> ClaimRead:
+    """Use the same reader for evaluation. Transport and unexpected internal errors propagate."""
+    if (type(title) is not str or type(body) is not str or not title.strip()
+            or len(title) > TITLE_MAX_CHARS or len(body) > BODY_MAX_CHARS
+            or not _ASCII_TEXT.fullmatch(title) or not _ASCII_TEXT.fullmatch(body)):
+        return ClaimRead("input_refused")
+    raw = model.complete(build_prompt(title, body))
+    try:
+        proposed = _parse(raw)
+    except (ValueError, RecursionError):
+        return ClaimRead("invalid", raw)
+    if proposed is None:
+        return ClaimRead("abstained", raw)
+    claim = _to_claim(proposed, title, body)
+    return ClaimRead("accepted" if claim is not None else "ungrounded", raw, proposed, claim)
 
 
 def _reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -134,16 +150,23 @@ def _reject_constant(name: str) -> Any:
 
 def _parse(raw: object) -> dict[str, Any] | None:
     if type(raw) is not str or len(raw) > RESPONSE_MAX_CHARS:
-        return None
+        raise ValueError("invalid reply text")
     data = json.loads(raw, object_pairs_hook=_reject_duplicates, parse_constant=_reject_constant)
     if type(data) is not dict or data.keys() != {"claim"}:
-        return None
+        raise ValueError("invalid claim envelope")
     proposed = data["claim"]
+    if proposed is None:
+        return None  # explicit abstention
     if type(proposed) is not dict:
-        return None  # null: the model found the ticket ambiguous
+        raise ValueError("invalid proposal")
     keys = proposed.keys()
     if not _REQUIRED <= keys or not keys <= _REQUIRED | _OPTIONAL:
-        return None
+        raise ValueError("invalid proposal fields")
+    if not _VALIDATOR.is_valid({**proposed, "ticket_hash": "0" * 64, "confirmed_by_author": False}):
+        raise ValueError("invalid proposal schema")
+    if type(proposed["max_count"]) is not int:
+        raise ValueError("count must be an integer")
+    validate_attribute_values(proposed["attributes"], proposed.get("attribute_values"))
     return proposed
 
 
@@ -245,14 +268,11 @@ def _kind_ok(text: str, kind: str) -> bool:
 
 
 def _to_claim(proposed: dict[str, Any], title: str, body: str) -> Claim | None:
-    document = {**proposed, "ticket_hash": ticket_hash(title, body), "confirmed_by_author": False}
-    if not _VALIDATOR.is_valid(document):
-        return None
     kind, rtype, selector = proposed["kind"], proposed["type"], proposed["selector"]
     max_count, env, attributes = proposed["max_count"], proposed["env"], proposed["attributes"]
     describing = proposed.get("describing_words", [])
     qualifiers = proposed.get("qualifiers", [])
-    if type(max_count) is not int or rtype not in SUPPORTED_TYPES:
+    if rtype not in SUPPORTED_TYPES:
         return None
     text = f"{author_text(title)}\n{author_text(body)}"
     words = frozenset(w.lower() for w in _TOKEN.findall(text))
@@ -276,7 +296,7 @@ def _to_claim(proposed: dict[str, Any], title: str, body: str) -> Claim | None:
     if values is not None and not all(_value_bound(text, p, v) for p, v in values.items()):
         return None
     return Claim(
-        ticket_hash=document["ticket_hash"],
+        ticket_hash=ticket_hash(title, body),
         kind=Action(kind),
         type=rtype,
         selector=selector,
