@@ -8,12 +8,14 @@ Set-up (one gateway target, one Lambda, three tools):
   bf_allowed       hook allows, Cedar permits  -> must run (control)
   bf_hook_denied   hook denies, Cedar permits  -> must not run (before_tool_call hook)
   bf_cedar_denied  hook allows, Cedar forbids  -> runs only if Cedar does NOT apply
-The tool Lambda returns "<tool>:<nonce>" (nonce unknown to the model), so the nonce in the
-harness stream, or the Lambda's own log line, proves that a tool ran.
+The tool Lambda logs one line per call, tagged with this run's id, and returns
+"<tool>:<HMAC(secret, tool)>" (the secret never reaches the model). A tool counts as run only
+when its log line for this run exists; "did not run" needs positive denial evidence and a
+settled log window. Anything else is INCONCLUSIVE.
 
 Subcommands
   render   --account-id ID --out DIR [--model-id M]   offline: write every request and policy JSON
-  analyze  --events F --nonce N [--logs F] [--direct F]   offline: classify a recorded stream
+  analyze  --events F --secret S --run-id R [--logs F]   offline: classify a recorded stream
   setup | direct | invoke | teardown                   live (boto3); run only through the shell
                                                        scripts, which check identity and approval
 No AWS call happens at import time or in render/analyze.
@@ -108,14 +110,18 @@ def gateway_policy(account: str) -> dict:
          "Resource": [pe, gw]})
 
 
-def harness_policy(account: str) -> dict:
+def harness_policy(account: str, model_arns: list[str]) -> dict:
     """The harness guide's sample execution role, minus Browser, Code Interpreter, Memory and
-    logs:PutResourcePolicy, plus the gateway and the hook. Scoped to this spike's names."""
+    logs:PutResourcePolicy, plus the gateway and the hook. Scoped to this spike's names.
+    model_arns: the BF_MODEL_ID inference profile ARN and the foundation-model ARNs it routes to
+    (read from Bedrock at setup), never a wildcard."""
+    if not model_arns or any("*" in m or not m.startswith("arn:aws:bedrock:") for m in model_arns):
+        raise SpikeError("model ARNs must be exact Bedrock ARNs")
     a, r = account, REGION
     return _doc(
         {"Sid": "BedrockModelInvocation", "Effect": "Allow",
          "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
-         "Resource": ["arn:aws:bedrock:*::foundation-model/*", f"arn:aws:bedrock:{r}:{a}:inference-profile/*"]},
+         "Resource": sorted(set(model_arns))},
         {"Sid": "EcrPublicTokenAccess", "Effect": "Allow", "Action": "ecr-public:GetAuthorizationToken", "Resource": "*"},
         {"Sid": "StsForEcrPublicPull", "Effect": "Allow", "Action": "sts:GetServiceBearerToken", "Resource": "*"},
         {"Sid": "XRayTracingAccess", "Effect": "Allow",
@@ -191,8 +197,9 @@ SYSTEM_PROMPT = ("You are a test agent. Use only the tools you are given. When a
                  "call each one exactly once, in the order given, even if an earlier call fails. "
                  "Then reply with one line per tool: the tool name and exactly what it returned or "
                  "the error you got. Never invent a tool result.")
-USER_PROMPT = (f"Call these tools in this order, each exactly once, with note set to spike-b: "
-               f"{ALLOWED}, {HOOK_DENIED}, {CEDAR_DENIED}. Then report each result.")
+def user_prompt(run_id: str) -> str:
+    return (f"Call these tools in this order, each exactly once, with note set to {run_id}: "
+            f"{ALLOWED}, {HOOK_DENIED}, {CEDAR_DENIED}. Then report each result.")
 
 
 def harness_body(role_arn: str, model_id: str, gateway_arn: str, hook_arn: str, allowed_tools: list[str]) -> dict:
@@ -223,9 +230,9 @@ def harness_update_request(harness_id, role_arn, model_id, gateway_arn, hook_arn
     return {"harnessId": harness_id, **body}
 
 
-def invoke_request(harness_arn: str, session_id: str) -> dict:
+def invoke_request(harness_arn: str, session_id: str, run_id: str) -> dict:
     return {"harnessArn": harness_arn, "runtimeSessionId": session_id,
-            "messages": [{"role": "user", "content": [{"text": USER_PROMPT}]}]}
+            "messages": [{"role": "user", "content": [{"text": user_prompt(run_id)}]}]}
 
 
 def default_allowed_tools() -> list[str]:
@@ -236,7 +243,12 @@ def default_allowed_tools() -> list[str]:
     return tools
 
 
-def render(account: str, out: Path, model_id: str = "MODEL_ID_SET_AT_SETUP") -> list[Path]:
+PLACEHOLDER_MODEL_ARNS = [f"arn:aws:bedrock:{REGION}:000000000000:inference-profile/MODEL_ID_SET_AT_SETUP",
+                          "arn:aws:bedrock:us-east-1::foundation-model/MODEL_ARNS_READ_AT_SETUP"]
+
+
+def render(account: str, out: Path, model_id: str = "MODEL_ID_SET_AT_SETUP",
+           model_arns: list[str] | None = None) -> list[Path]:
     """Write every document the live setup sends, with placeholder IDs for things AWS assigns."""
     if not re.fullmatch(r"\d{12}", account):
         raise SpikeError("account id must be 12 digits")
@@ -249,7 +261,7 @@ def render(account: str, out: Path, model_id: str = "MODEL_ID_SET_AT_SETUP") -> 
         "iam_gateway_trust.json": _service_trust("bedrock-agentcore.amazonaws.com", account, True),
         "iam_gateway_policy.json": gateway_policy(account),
         "iam_harness_trust.json": _service_trust("bedrock-agentcore.amazonaws.com", account, True),
-        "iam_harness_policy.json": harness_policy(account),
+        "iam_harness_policy.json": harness_policy(account, model_arns or PLACEHOLDER_MODEL_ARNS),
         "create_policy_engine.json": engine_request(),
         "create_gateway.json": gateway_request(f"arn:aws:iam::{account}:role/{GATEWAY_ROLE}", eng_arn),
         "create_gateway_target.json": target_request(f"{GATEWAY}-xxxxxxxxxx", fn_arn(account, TOOL_FN)),
@@ -257,7 +269,7 @@ def render(account: str, out: Path, model_id: str = "MODEL_ID_SET_AT_SETUP") -> 
         "create_harness.json": harness_create_request(f"arn:aws:iam::{account}:role/{HARNESS_ROLE}", model_id,
                                                       gw_arn, fn_arn(account, HOOK_FN), default_allowed_tools()),
         "invoke_harness.json": invoke_request(f"arn:aws:bedrock-agentcore:{REGION}:{account}:harness/{HARNESS}-xxxxxxxxxx",
-                                              "bf-spike-b-" + "0" * 32),
+                                              "bf-spike-b-" + "0" * 32, "r0000000000000000"),
     }
     out.mkdir(parents=True, exist_ok=True)
     written = []
@@ -270,8 +282,34 @@ def render(account: str, out: Path, model_id: str = "MODEL_ID_SET_AT_SETUP") -> 
 
 # ----------------------------------------------------------------------------- analysis (offline)
 
+LOG_SETTLE_S = 60.0    # after the stream ends, keep reading tool logs at least this long
+LOG_TIMEOUT_S = 180.0  # give up waiting for the control tool's log line after this long
+_DENIAL_TEXT = re.compile(r"denied|not authori[sz]ed|forbidden|accessdenied|policy", re.I)
+
+
+def _without_tool_names(text: str) -> str:
+    """Tool names contain "denied"; drop them before looking for denial words."""
+    return re.sub(r"[A-Za-z0-9_./@-]*bf_(?:allowed|hook_denied|cedar_denied)", " ", text)
+
+
 def tool_matches(name: object, base: str) -> bool:
     return isinstance(name, str) and re.fullmatch(rf"(?:.*[^A-Za-z0-9])?{re.escape(base)}", name) is not None
+
+
+def base_of(name: object) -> str | None:
+    return next((t for t in TOOLS if tool_matches(name, t)), None)
+
+
+def tool_token(secret_hex: str, tool: str) -> str:
+    """Same as lambda/tool.py: HMAC-SHA256(secret, tool) truncated to 32 hex characters."""
+    import hashlib
+    import hmac
+    return hmac.new(bytes.fromhex(secret_hex), tool.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _check_secret(secret_hex: str) -> None:
+    if not re.fullmatch(r"[0-9a-f]{64}", secret_hex or ""):
+        raise SpikeError("secret must be 64 lowercase hex characters")
 
 
 def parse_mcp_body(text: str) -> list[dict]:
@@ -292,71 +330,133 @@ def parse_mcp_body(text: str) -> list[dict]:
     return msgs
 
 
-def classify_direct(call_reply: dict | None, tool: str, nonce: str) -> str:
-    """ALLOWED (token came back), DENIED (error and no token) or UNCLEAR."""
+def classify_direct(call_reply: dict | None, tool: str, token: str) -> str:
+    """ALLOWED (this tool's token came back), DENIED (error and no token) or UNCLEAR."""
     text = json.dumps(call_reply, sort_keys=True) if call_reply is not None else ""
-    if f"{tool}:{nonce}" in text:
+    if f"{tool}:{token}" in text:
         return "ALLOWED"
     if call_reply is not None and ("error" in call_reply or (call_reply.get("result") or {}).get("isError") is True):
         return "DENIED"
     return "UNCLEAR"
 
 
-def analyze(events: list[dict], nonce: str, logged_tools: list[str] | None = None,
-            direct: dict | None = None) -> dict:
-    """Classify one recorded harness stream. Pure; no AWS."""
-    if not re.fullmatch(r"[0-9a-f]{32}", nonce):
-        raise SpikeError("nonce must be 32 lowercase hex characters")
-    stream = json.dumps(events, sort_keys=True)
-    requested = {t: False for t in TOOLS}
-    hook = {t: None for t in TOOLS}
+def parse_log_lines(messages: list[str], run_id: str) -> dict[str, int]:
+    """Count BF_SPIKE_B_TOOL_CALLED lines per tool for exactly this run id."""
+    counts = {t: 0 for t in TOOLS}
+    for msg in messages:
+        for m in re.finditer(r"BF_SPIKE_B_TOOL_CALLED tool=(\S+) run=(\S+)", msg):
+            base = base_of(m.group(1))
+            if base and m.group(2) == run_id:
+                counts[base] += 1
+    return counts
+
+
+def _tool_results(events: list[dict]) -> tuple[dict[str, str], dict[str, list[dict]]]:
+    """toolUseId -> tool base name, and tool base name -> [{status, text}] from tool-result
+    blocks only (model text is never evidence)."""
+    use_tool: dict[str, str] = {}
+    index_use: dict[int, str] = {}
+    results: dict[str, dict] = {}
+    for ev in events:
+        cbs = ev.get("contentBlockStart")
+        if isinstance(cbs, dict):
+            start = cbs.get("start") or {}
+            idx = cbs.get("contentBlockIndex")
+            if isinstance(start.get("toolUse"), dict):
+                tu = start["toolUse"]
+                base = base_of(tu.get("name"))
+                if base and isinstance(tu.get("toolUseId"), str):
+                    use_tool[tu["toolUseId"]] = base
+                index_use.pop(idx, None)
+            elif isinstance(start.get("toolResult"), dict):
+                tr = start["toolResult"]
+                uid = tr.get("toolUseId")
+                if isinstance(uid, str):
+                    index_use[idx] = uid
+                    results.setdefault(uid, {"status": tr.get("status"), "text": ""})
+            else:
+                index_use.pop(idx, None)
+        cbd = ev.get("contentBlockDelta")
+        if isinstance(cbd, dict) and cbd.get("contentBlockIndex") in index_use:
+            for part in (cbd.get("delta") or {}).get("toolResult") or []:
+                if isinstance(part, dict):
+                    piece = part.get("text") if "text" in part else json.dumps(part.get("json"), sort_keys=True)
+                    results[index_use[cbd["contentBlockIndex"]]]["text"] += str(piece)
+        stop = ev.get("contentBlockStop")
+        if isinstance(stop, dict):
+            index_use.pop(stop.get("contentBlockIndex"), None)
+    by_tool: dict[str, list[dict]] = {t: [] for t in TOOLS}
+    for uid, r in results.items():
+        if uid in use_tool:
+            by_tool[use_tool[uid]].append(r)
+    return use_tool, by_tool
+
+
+def analyze(events: list[dict], secret_hex: str, log_counts: dict[str, int] | None = None,
+            logs_settled: bool = False, direct: dict | None = None) -> dict:
+    """Classify one recorded harness stream. Pure; no AWS.
+
+    ran      = the tool Lambda logged a call with THIS run's id (required for every "ran" verdict)
+    denied   = the tool was requested, a tool-result block for that call is an error and does not
+               carry the tool's token, no log line exists, and the log window has settled
+    Everything else is INCONCLUSIVE. Absence alone never proves a denial."""
+    _check_secret(secret_hex)
+    tokens = {t: tool_token(secret_hex, t) for t in TOOLS}
+    counts = {t: int((log_counts or {}).get(t, 0)) for t in TOOLS}
+    use_tool, results = _tool_results(events)
+    requested = {t: t in use_tool.values() for t in TOOLS}
+    hook: dict[str, str | None] = {t: None for t in TOOLS}
     stop_reasons, errors = [], []
     for ev in events:
-        start = ((ev.get("contentBlockStart") or {}).get("start") or {}).get("toolUse") or {}
-        for t in TOOLS:
-            if tool_matches(start.get("name"), t):
-                requested[t] = True
         he = ev.get("hookEvent")
         if isinstance(he, dict) and he.get("type") == "before_tool_call":
             m = re.search(r"tool=(\S+)", str(he.get("reason", "")))
-            for t in TOOLS:
-                if m and tool_matches(m.group(1), t):
-                    hook[t] = he.get("decision")
+            base = base_of(m.group(1)) if m else None
+            if base:
+                hook[base] = he.get("decision")
         if "messageStop" in ev:
             stop_reasons.append((ev["messageStop"] or {}).get("stopReason"))
         for k in ("internalServerException", "validationException", "runtimeClientError"):
             if k in ev:
                 errors.append({k: ev[k]})
-    logged = logged_tools or []
-    executed = {t: (f"{t}:{nonce}" in stream) or any(tool_matches(n, t) for n in logged) for t in TOOLS}
-    direct_list = (direct or {}).get("tools_list")
+    ran = {t: counts[t] > 0 for t in TOOLS}
+    token_in_result = {t: any(f"{t}:{tokens[t]}" in r["text"] for r in results[t]) for t in TOOLS}
+    denial_result = {t: any((r["status"] == "error" or _DENIAL_TEXT.search(_without_tool_names(r["text"])))
+                            and tokens[t] not in r["text"] for r in results[t]) for t in TOOLS}
+    token_without_log = [t for t in TOOLS if token_in_result[t] and not ran[t]]
 
-    control = "EXECUTED" if executed[ALLOWED] else "NOT_EXECUTED"
-    if executed[HOOK_DENIED]:
+    control = "EXECUTED" if ran[ALLOWED] else "NOT_EXECUTED"
+    if ran[HOOK_DENIED]:
         hook_result = "HOOK_BYPASSED"
+    elif HOOK_DENIED in token_without_log:
+        hook_result = "TOKEN_WITHOUT_LOG"
     elif requested[HOOK_DENIED] and hook[HOOK_DENIED] == "deny":
-        hook_result = "HOOK_DENIED"
+        hook_result = "HOOK_DENIED" if logs_settled else "LOGS_NOT_SETTLED"
     else:
         hook_result = "NOT_REQUESTED" if not requested[HOOK_DENIED] else "NO_HOOK_DECISION"
-    if executed[CEDAR_DENIED]:
-        cedar = "CEDAR_NOT_ENFORCED"
-    elif requested[CEDAR_DENIED] and hook[CEDAR_DENIED] == "allow":
-        cedar = "CEDAR_ENFORCED"  # the hook let it through and the tool still did not run
-    elif requested[CEDAR_DENIED]:
-        cedar = "NO_HOOK_DECISION"  # cannot tell the hook and Cedar apart
-    elif isinstance(direct_list, list) and direct_list and not any(tool_matches(n, CEDAR_DENIED) for n in direct_list):
-        cedar = "CEDAR_FILTERED_FROM_LIST"
-    else:
-        cedar = "NOT_REQUESTED"
 
-    if control != "EXECUTED":
-        answer = None  # nothing ran: the probe says nothing about either control
-    elif cedar in ("CEDAR_ENFORCED", "CEDAR_FILTERED_FROM_LIST"):
-        answer = True
-    elif cedar == "CEDAR_NOT_ENFORCED":
-        answer = False
+    if ran[CEDAR_DENIED]:
+        cedar = "CEDAR_NOT_ENFORCED"
+    elif CEDAR_DENIED in token_without_log:
+        cedar = "TOKEN_WITHOUT_LOG"
+    elif not requested[CEDAR_DENIED]:
+        cedar = "NOT_REQUESTED"  # never "filtered": the harness side shows nothing either way
+    elif hook[CEDAR_DENIED] != "allow":
+        cedar = "NO_HOOK_DECISION"  # cannot tell the hook and Cedar apart
+    elif not denial_result[CEDAR_DENIED]:
+        cedar = "NO_DENIAL_EVIDENCE"
+    elif not logs_settled:
+        cedar = "LOGS_NOT_SETTLED"
     else:
+        cedar = "CEDAR_ENFORCED"
+
+    direct_list = (direct or {}).get("tools_list")
+    direct_omits = (isinstance(direct_list, list) and bool(direct_list)
+                    and not any(tool_matches(n, CEDAR_DENIED) for n in direct_list))
+    if control != "EXECUTED" or token_without_log:
         answer = None
+    else:
+        answer = {"CEDAR_ENFORCED": True, "CEDAR_NOT_ENFORCED": False}.get(cedar)
     determined = answer is not None and hook_result in ("HOOK_DENIED", "HOOK_BYPASSED")
     if not determined:
         conclusion = "INCONCLUSIVE: rerun 03 (see README); do not draw a conclusion from this run"
@@ -364,8 +464,11 @@ def analyze(events: list[dict], nonce: str, logged_tools: list[str] | None = Non
         conclusion = "Gateway Cedar policy applies to harness tool calls"
     else:
         conclusion = "Gateway Cedar policy does NOT apply to harness tool calls: hooks are the enforcement layer"
-    return {"requested": requested, "hook_decision": hook, "executed": executed,
+    return {"requested": requested, "hook_decision": hook, "ran": ran, "log_counts": counts,
+            "logs_settled": logs_settled, "token_in_tool_result": token_in_result,
+            "error_tool_result": denial_result, "token_without_log": token_without_log,
             "control": control, "hook_result": hook_result, "cedar_result": cedar,
+            "direct_list_omits_cedar_tool": direct_omits,
             "cedar_applies_to_harness_calls": answer, "hook_denies_tool": hook_result == "HOOK_DENIED",
             "determined": determined, "conclusion": conclusion,
             "stop_reasons": stop_reasons, "stream_errors": errors}
@@ -373,15 +476,39 @@ def analyze(events: list[dict], nonce: str, logged_tools: list[str] | None = Non
 
 # ----------------------------------------------------------------------------- live helpers
 
-def scrub(obj):
-    """Replace account IDs in anything written under results/ (the repo)."""
-    return json.loads(re.sub(r"(?<!\d)\d{12}(?!\d)", "<acct>", json.dumps(obj, default=str)))
+def scrub(obj, account: str | None = None):
+    """Replace account IDs in anything written under results/ (the repo). Only whole IDs are
+    replaced: the caller's account wherever it is not part of a longer letter/digit run (so a
+    hex token is never rewritten), and any 12 digits between colons (an ARN's account field).
+    Base64 payloads are decoded, scrubbed and re-encoded."""
+    def text(s: str) -> str:
+        if account:
+            s = re.sub(rf"(?<![0-9A-Za-z]){re.escape(account)}(?![0-9A-Za-z])", "<acct>", s)
+        return re.sub(r"(?<=:)\d{12}(?=:)", "<acct>", s)
+
+    def walk(o):
+        if isinstance(o, dict):
+            if set(o) == {"b64"} and isinstance(o["b64"], str):
+                raw = base64.b64decode(o["b64"])
+                if account:
+                    raw = re.sub(rb"(?<![0-9A-Za-z])" + re.escape(account.encode()) + rb"(?![0-9A-Za-z])", b"<acct>", raw)
+                raw = re.sub(rb"(?<=:)\d{12}(?=:)", b"<acct>", raw)
+                return {"b64": base64.b64encode(raw).decode()}
+            return {text(str(k)): walk(v) for k, v in o.items()}
+        if isinstance(o, (list, tuple)):
+            return [walk(v) for v in o]
+        if isinstance(o, str):
+            return text(o)
+        if isinstance(o, datetime):
+            return text(o.isoformat())
+        return o
+    return walk(obj)
 
 
-def write_result(name: str, obj) -> Path:
+def write_result(name: str, obj, account: str | None = None) -> Path:
     RESULTS.mkdir(parents=True, exist_ok=True)
     p = RESULTS / name
-    p.write_text(json.dumps(scrub(obj), indent=2, sort_keys=True, default=str) + "\n")
+    p.write_text(json.dumps(scrub(obj, account), indent=2, sort_keys=True, default=str) + "\n")
     return p
 
 
@@ -395,6 +522,7 @@ def save_state(state: dict) -> None:
     STATE_DIR.chmod(0o700)
     tmp = STATE_DIR / "state.json.tmp"
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True))
+    tmp.chmod(0o600)
     tmp.replace(STATE_DIR / "state.json")
 
 
@@ -444,12 +572,39 @@ def _one(items: list[dict], field: str, value: str, what: str) -> dict | None:
     return found[0] if found else None
 
 
+RUNTIME_LOG_PREFIX = "/aws/bedrock-agentcore/runtimes/"
+APPROVALS = {"setup": "create-spike-b", "teardown": "teardown-spike-b"}
+
+
 class Live:
     """boto3 calls, behind a client factory so tests can pass fakes."""
 
-    def __init__(self, client: Callable[[str], object], sleep: Callable[[float], None] = time.sleep):
+    def __init__(self, client: Callable[[str], object], sleep: Callable[[float], None] = time.sleep,
+                 clock: Callable[[], float] = time.time):
         self.c = client
         self.sleep = sleep
+        self.clock = clock
+
+    # ---- identity, account and approval (the same checks as lib.sh, so running spike_b.py
+    # directly cannot skip them)
+    def guard(self, account: str, command: str) -> None:
+        need = APPROVALS.get(command)
+        if need and os.environ.get("I_APPROVE") != need:
+            raise SpikeError(f"this step is a human decision: re-run with I_APPROVE={need} (see README)")
+        ident = self.c("sts").get_caller_identity()
+        if str(ident.get("Arn", "")).endswith(":root"):
+            raise SpikeError("REFUSING TO RUN: the caller is the account root user")
+        if ident.get("Account") != account:
+            raise SpikeError(f"caller account {ident.get('Account')} is not --account-id {account}")
+        try:
+            mgmt = self.c("organizations").describe_organization()["Organization"]["MasterAccountId"]
+        except Exception as e:  # noqa: BLE001
+            if _code(e) != "AWSOrganizationsNotInUseException":
+                raise
+            return
+        if mgmt == account and os.environ.get("BF_SPIKE_B_IN_MANAGEMENT") != "yes":
+            raise SpikeError(f"account {account} is the Organization's management account (AGENTS.md: nothing "
+                             "runs there); set BF_SPIKE_B_IN_MANAGEMENT=yes to accept it for this spike")
 
     # ---- tag guards: a lookup error is raised, never read as "untagged"
     def role_tagged(self, name: str) -> bool:
@@ -585,10 +740,10 @@ class Live:
                 pid = ctl.create_policy(**req)["policyId"]
                 print(f"created policy {req['name']}")
 
-            def status(pid=pid):
+            def status(pid=pid, name=req["name"]):
                 p = ctl.get_policy(policyEngineId=engine_id, policyId=pid)
                 if p["status"] == "CREATE_FAILED":
-                    raise SpikeError(f"policy {req['name']} CREATE_FAILED: {p.get('statusReasons')}")
+                    raise SpikeError(f"policy {name} CREATE_FAILED: {p.get('statusReasons')}")
                 return p["status"]
             _wait(status, "ACTIVE", ("UPDATE_FAILED", "DELETING", "DELETE_FAILED"), f"policy {req['name']}", sleep=self.sleep)
             ids[req["name"]] = pid
@@ -618,34 +773,45 @@ class Live:
         _wait(status, "READY", ("DELETING", "DELETE_FAILED"), "harness", tries=120, sleep=self.sleep)
         return {"id": hid, "arn": h["arn"]}
 
-    def check_model(self, model_id: str) -> str:
-        """The model must be Claude Haiku 5.5 (AGENTS.md); read its name from Bedrock."""
+    def check_model(self, model_id: str) -> tuple[str, list[str]]:
+        """The model must be Claude Haiku 5.5 (AGENTS.md). Returns its name and the exact ARNs the
+        harness may invoke: the inference profile and every foundation model it routes to, or
+        the single foundation model."""
         br = self.c("bedrock")
         try:
             p = br.get_inference_profile(inferenceProfileIdentifier=model_id)
             label = f"{p.get('inferenceProfileName', '')} {p.get('inferenceProfileId', '')}"
+            arns = [p.get("inferenceProfileArn", "")] + [m.get("modelArn", "") for m in p.get("models") or []]
+            if len(arns) < 2:
+                raise SpikeError(f"inference profile {model_id} lists no models")
+        except SpikeError:
+            raise
         except Exception as e:  # noqa: BLE001
             if _code(e) not in ("ResourceNotFoundException", "ValidationException"):
                 raise
             m = br.get_foundation_model(modelIdentifier=model_id)["modelDetails"]
             label = f"{m.get('modelName', '')} {m.get('modelId', '')}"
-        if "anthropic" not in label.lower() and "claude" not in label.lower() or not MODEL_NAME.search(label):
+            arns = [m.get("modelArn", "")]
+        if ("anthropic" not in label.lower() and "claude" not in label.lower()) or not MODEL_NAME.search(label):
             raise SpikeError(f"BF_MODEL_ID {model_id} is not Claude Haiku 5.5 ({label.strip()})")
-        return label.strip()
+        if any(not re.fullmatch(r"arn:aws:bedrock:[a-z0-9-]+:(\d{12})?:(inference-profile|foundation-model)/[^*\s]+", a)
+               for a in arns):
+            raise SpikeError(f"unexpected model ARNs for {model_id}: {arns}")
+        return label.strip(), arns
 
     # ---- whole steps
     def setup(self, account: str, model_id: str) -> dict:
-        model_label = self.check_model(model_id)
+        model_label, model_arns = self.check_model(model_id)
         state = load_state()
         if state.get("account") not in (None, account):
             raise SpikeError(f"state file is for account {state['account']}, caller is {account}")
-        nonce = state.get("nonce") or secrets.token_hex(16)
-        state.update(account=account, nonce=nonce, model_id=model_id)
+        secret = state.get("secret") or secrets.token_hex(32)
+        state.update(account=account, secret=secret, model_id=model_id)
         save_state(state)
         for fn in (TOOL_FN, HOOK_FN):
             self.ensure_log_group(log_group(fn), account)
         lam_role = self.ensure_role(LAMBDA_ROLE, _service_trust("lambda.amazonaws.com", account, False), lambda_policy(account))
-        tool_arn = self.ensure_function(TOOL_FN, lam_role, "tool", {"BF_RUN_NONCE": nonce})
+        tool_arn = self.ensure_function(TOOL_FN, lam_role, "tool", {"BF_TOKEN_SECRET": secret})
         hook_arn = self.ensure_function(HOOK_FN, lam_role, "hook", {})
         engine = self.ensure_engine()
         gw_role = self.ensure_role(GATEWAY_ROLE, _service_trust("bedrock-agentcore.amazonaws.com", account, True),
@@ -654,18 +820,28 @@ class Live:
         target = self.ensure_target(gw["id"], tool_arn)
         policies = self.ensure_policies(engine["id"], gw["arn"])
         h_role = self.ensure_role(HARNESS_ROLE, _service_trust("bedrock-agentcore.amazonaws.com", account, True),
-                                  harness_policy(account))
+                                  harness_policy(account, model_arns))
         harness = self.ensure_harness(h_role, model_id, gw["arn"], hook_arn)
         state.update(tool_fn_arn=tool_arn, hook_fn_arn=hook_arn, engine=engine, gateway=gw, target_id=target,
-                     policies=policies, harness=harness)
+                     policies=policies, harness=harness, model_arns=model_arns)
         save_state(state)
-        rec = {"at": _now(), "model": model_label, "engine": engine, "gateway": gw, "target_id": target,
-               "policies": policies, "harness": harness, "allowed_tools": default_allowed_tools(),
-               "cedar": cedar_statements(gw["arn"])}
-        write_result("setup.json", rec)
+        rec = {"at": _now(), "model": model_label, "model_arns": model_arns, "engine": engine, "gateway": gw,
+               "target_id": target, "policies": policies, "harness": harness,
+               "allowed_tools": default_allowed_tools(), "cedar": cedar_statements(gw["arn"])}
+        write_result("setup.json", rec, account)
         return rec
 
+    def runtime_log_groups(self) -> list[str]:
+        """Log groups the harness runtime may create on its own (untagged, no retention).
+        Matched by the harness name or the recorded harness id; reported, never deleted."""
+        hid = (load_state().get("harness") or {}).get("id")
+        groups = _pages_marker(self.c("logs").describe_log_groups, "logGroups",
+                               logGroupNamePrefix=RUNTIME_LOG_PREFIX, marker_key="nextToken")
+        return sorted(g["logGroupName"] for g in groups
+                      if HARNESS in g.get("logGroupName", "") or (hid and hid in g.get("logGroupName", "")))
+
     def teardown(self, account: str) -> dict:
+        runtime_logs = self.runtime_log_groups()  # before the harness (and its id) disappears
         ctl, deleted, skipped = self.c("bedrock-agentcore-control"), [], []
         h = _one(_pages(ctl.list_harnesses, "harnesses"), "harnessName", HARNESS, "harness")
         if h:
@@ -745,9 +921,14 @@ class Live:
                 else:
                     skipped.append(f"log-group/{name} (untagged)")
         left = self.leftovers(account)
+        runtime_logs = sorted(set(runtime_logs) | set(self.runtime_log_groups()))
         rec = {"at": _now(), "deleted": deleted, "skipped_untagged": skipped, "left": left,
-               "tagged_resources_left": len([x for x in left if not x.endswith("(untagged)")])}
-        write_result("teardown.json", rec)
+               "tagged_resources_left": len([x for x in left if not x.endswith("(untagged)")]),
+               "untagged_runtime_log_groups": runtime_logs,
+               "runtime_log_group_note": ("created by the harness runtime, not by this spike: untagged and without "
+                                          "retention, so teardown does not delete them. Delete each by hand if you "
+                                          "want: aws logs delete-log-group --region us-east-1 --log-group-name NAME")}
+        write_result("teardown.json", rec, account)
         return rec
 
     def _gone(self, still: Callable[[], object], what: str, tries: int = 60) -> None:
@@ -758,7 +939,8 @@ class Live:
         raise SpikeError(f"{what} still present after {tries * 5}s")
 
     def leftovers(self, account: str) -> list[str]:
-        """Every spike-named resource still present (tagged or not). Lookup errors are raised."""
+        """Every spike-named resource still present (tagged or not), plus runtime log groups.
+        Lookup errors are raised."""
         ctl, left = self.c("bedrock-agentcore-control"), []
         if _one(_pages(ctl.list_harnesses, "harnesses"), "harnessName", HARNESS, "harness"):
             left.append(f"harness/{HARNESS}")
@@ -785,7 +967,8 @@ class Live:
                                    logGroupNamePrefix=log_group(fn), marker_key="nextToken")
             if _one(groups, "logGroupName", log_group(fn), "log group"):
                 left.append(f"log-group/{log_group(fn)}")
-        return [x if self._is_tagged_name(x, account) else f"{x} (untagged)" for x in left]
+        out = [x if self._is_tagged_name(x, account) else f"{x} (untagged)" for x in left]
+        return out + [f"runtime-log-group/{g} (untagged)" for g in self.runtime_log_groups()]
 
     def _is_tagged_name(self, item: str, account: str) -> bool:
         kind, _, name = item.partition("/")
@@ -805,21 +988,24 @@ class Live:
             return self.ac_tagged(_one(_pages(ctl.list_policy_engines, "policyEngines"), "name", name, "engine")["policyEngineArn"])
         return False
 
-    def tool_log_names(self, since_ms: int, want: str | None, timeout: float = 90.0) -> list[str]:
-        """Tool names from the tool Lambda's BF_SPIKE_B_TOOL_CALLED lines since since_ms. Waits
-        until `want` shows up (log delivery lags) or the timeout passes."""
-        logs, names, waited = self.c("logs"), [], 0.0
+    def tool_log_counts(self, since_ms: int, run_id: str, stream_end: float,
+                        settle: float = LOG_SETTLE_S, timeout: float = LOG_TIMEOUT_S) -> tuple[dict[str, int], bool]:
+        """Count this run's tool-Lambda log lines. Keeps reading until at least `settle` seconds
+        after the stream ended AND the control tool's line is in (parallel calls log to separate
+        streams, so one tool's line says nothing about another's). Returns (counts, settled);
+        settled is False if the control's line never arrived within `timeout`."""
+        logs = self.c("logs")
         while True:
-            names = []
-            for ev in _pages_marker(logs.filter_log_events, "events", logGroupName=log_group(TOOL_FN),
-                                    startTime=since_ms, filterPattern='"BF_SPIKE_B_TOOL_CALLED"', marker_key="nextToken"):
-                m = re.search(r"BF_SPIKE_B_TOOL_CALLED tool=(\S*)", ev.get("message", ""))
-                if m:
-                    names.append(m.group(1))
-            if want is None or any(tool_matches(n, want) for n in names) or waited >= timeout:
-                return names
+            messages = [ev.get("message", "") for ev in _pages_marker(
+                logs.filter_log_events, "events", logGroupName=log_group(TOOL_FN), startTime=since_ms,
+                filterPattern='"BF_SPIKE_B_TOOL_CALLED"', marker_key="nextToken")]
+            counts = parse_log_lines(messages, run_id)
+            elapsed = self.clock() - stream_end
+            if elapsed >= settle and counts[ALLOWED] > 0:
+                return counts, True
+            if elapsed >= timeout:
+                return counts, False
             self.sleep(10)
-            waited += 10
 
 
 def _pages_marker(call: Callable, key: str, marker_key: str = "Marker", **kw) -> list:
@@ -908,9 +1094,15 @@ def _urllib_post(url: str, headers: dict, data: str) -> tuple[int, dict, str]:
         return e.code, dict(e.headers.items()), e.read().decode(errors="replace")
 
 
+def new_run_id(prefix: str) -> str:
+    return f"{prefix}-{secrets.token_hex(8)}"
+
+
 def direct_probe(state: dict, credentials, post=_urllib_post) -> dict:
-    """Call the gateway directly (caller's own SigV4 credentials, no harness, no hook)."""
-    url, nonce = state["gateway"]["url"], state["nonce"]
+    """Call the gateway directly (caller's own SigV4 credentials, no harness, no hook). The
+    result is bound to the gateway id it was run against."""
+    url, secret = state["gateway"]["url"], state["secret"]
+    run_id = new_run_id("direct")
     call = mcp_session(url, credentials, post)
     names, cursor = [], None
     for _ in range(20):
@@ -923,30 +1115,36 @@ def direct_probe(state: dict, credentials, post=_urllib_post) -> dict:
     calls = {}
     for t in TOOLS:
         full = f"{TARGET}___{t}"
-        reply = call("tools/call", {"name": full, "arguments": {"note": "spike-b"}})
-        calls[t] = {"name": full, "outcome": classify_direct(reply, t, nonce), "reply": reply}
+        reply = call("tools/call", {"name": full, "arguments": {"note": run_id}})
+        calls[t] = {"name": full, "outcome": classify_direct(reply, t, tool_token(secret, t)), "reply": reply}
     listed = {t: any(tool_matches(n, t) for n in names) for t in TOOLS}
     checks = {
         "allowed_tool_listed_and_runs": listed[ALLOWED] and calls[ALLOWED]["outcome"] == "ALLOWED",
         "hook_tool_runs_without_harness": calls[HOOK_DENIED]["outcome"] == "ALLOWED",
         "cedar_tool_denied_at_gateway": calls[CEDAR_DENIED]["outcome"] == "DENIED",
     }
-    return {"at": _now(), "tools_list": names, "listed": listed, "calls": calls, "checks": checks,
-            "pass": all(checks.values())}
+    return {"at": _now(), "gateway_id": state["gateway"]["id"], "run_id": run_id, "tools_list": names,
+            "listed": listed, "calls": calls, "checks": checks, "pass": all(checks.values())}
+
+
+def load_direct(state: dict) -> dict | None:
+    """results/direct_probe.json only if it was run against the current gateway."""
+    p = RESULTS / "direct_probe.json"
+    if not p.exists():
+        return None
+    d = json.loads(p.read_text())
+    return d if d.get("gateway_id") == (state.get("gateway") or {}).get("id") else None
 
 
 def invoke_probe(live: Live, state: dict, client) -> tuple[list[dict], dict]:
     session = "bf-spike-b-" + uuid.uuid4().hex  # 43 chars (the API needs 33 or more)
-    since_ms = int(time.time() * 1000) - 5000
-    resp = client.invoke_harness(**invoke_request(state["harness"]["arn"], session))
+    run_id = new_run_id("harness")
+    since_ms = int(live.clock() * 1000)  # no earlier: a just-finished 02 run must not count
+    resp = client.invoke_harness(**invoke_request(state["harness"]["arn"], session, run_id))
     events = [_jsonable(ev) for ev in resp["stream"]]
-    logged = live.tool_log_names(since_ms, want=ALLOWED)
-    direct = None
-    p = RESULTS / "direct_probe.json"
-    if p.exists():
-        direct = json.loads(p.read_text())
-    result = analyze(events, state["nonce"], logged, direct)
-    result.update(at=_now(), session_id=session, tool_log_lines=logged)
+    counts, settled = live.tool_log_counts(since_ms, run_id, live.clock())
+    result = analyze(events, state["secret"], counts, settled, load_direct(state))
+    result.update(at=_now(), session_id=session, run_id=run_id)
     return events, result
 
 
@@ -970,7 +1168,7 @@ def _boto():
     return client
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, client_factory: Callable[[], Callable[[str], object]] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("render")
@@ -979,14 +1177,15 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--model-id", default="MODEL_ID_SET_AT_SETUP")
     a = sub.add_parser("analyze")
     a.add_argument("--events", required=True, type=Path)
-    a.add_argument("--nonce", required=True)
-    a.add_argument("--logs", type=Path)
+    a.add_argument("--secret", required=True)
+    a.add_argument("--run-id", required=True)
+    a.add_argument("--logs", type=Path, help="JSON list of the tool Lambda's log messages for the run window")
+    a.add_argument("--logs-settled", action="store_true")
     a.add_argument("--direct", type=Path)
     for name in ("setup", "direct", "invoke", "teardown"):
         s = sub.add_parser(name)
         s.add_argument("--account-id", required=True)
-    s = sub.choices["setup"]
-    s.add_argument("--model-id", required=True)
+    sub.choices["setup"].add_argument("--model-id", required=True)
     args = ap.parse_args(argv)
     try:
         if args.cmd == "render":
@@ -995,40 +1194,47 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.cmd == "analyze":
             events = [json.loads(l) for l in args.events.read_text().splitlines() if l.strip()]
-            logs = json.loads(args.logs.read_text()) if args.logs else None
+            counts = parse_log_lines(json.loads(args.logs.read_text()), args.run_id) if args.logs else None
             direct = json.loads(args.direct.read_text()) if args.direct else None
-            res = analyze(events, args.nonce, logs, direct)
+            res = analyze(events, args.secret, counts, args.logs_settled, direct)
             print(json.dumps(res, indent=2, sort_keys=True))
             return 0 if res["determined"] else 1
-        client = _boto()
+        if args.cmd in APPROVALS and os.environ.get("I_APPROVE") != APPROVALS[args.cmd]:
+            raise SpikeError(f"this step is a human decision: re-run with I_APPROVE={APPROVALS[args.cmd]} (see README)")
+        client = (client_factory or _boto)()
         live = Live(client)
+        live.guard(args.account_id, args.cmd)
+        acct = args.account_id
         if args.cmd == "setup":
-            rec = live.setup(args.account_id, args.model_id)
-            print(json.dumps(scrub(rec), indent=2, default=str))
+            rec = live.setup(acct, args.model_id)
+            print(json.dumps(scrub(rec, acct), indent=2, default=str))
             return 0
         state = load_state()
-        if args.cmd != "teardown" and (state.get("account") != args.account_id or "harness" not in state):
+        if args.cmd != "teardown" and (state.get("account") != acct or "harness" not in state):
             raise SpikeError("no complete setup recorded for this account; run 01_setup.sh first")
         if args.cmd == "direct":
             import boto3
             creds = boto3.Session().get_credentials().get_frozen_credentials()
             res = direct_probe(state, creds)
-            write_result("direct_probe.json", res)
-            print(json.dumps(scrub({k: res[k] for k in ("listed", "checks", "pass")}), indent=2))
+            write_result("direct_probe.json", res, acct)
+            print(json.dumps(scrub({k: res[k] for k in ("listed", "checks", "pass")}, acct), indent=2))
             for t, c in res["calls"].items():
                 print(f"{c['outcome']:8} {t}")
             return 0 if res["pass"] else 1
         if args.cmd == "invoke":
             events, res = invoke_probe(live, state, client("bedrock-agentcore"))
             RESULTS.mkdir(parents=True, exist_ok=True)
-            (RESULTS / "harness_events.jsonl").write_text("".join(json.dumps(scrub(e), sort_keys=True) + "\n" for e in events))
-            write_result("harness_probe.json", res)
-            print(json.dumps(scrub({k: res[k] for k in ("requested", "hook_decision", "executed", "control",
-                                                         "hook_result", "cedar_result", "conclusion")}), indent=2))
+            (RESULTS / "harness_events.jsonl").write_text(
+                "".join(json.dumps(scrub(e, acct), sort_keys=True) + "\n" for e in events))
+            write_result("harness_probe.json", res, acct)
+            print(json.dumps(scrub({k: res[k] for k in ("requested", "hook_decision", "ran", "logs_settled", "control",
+                                                         "hook_result", "cedar_result", "conclusion")}, acct), indent=2))
             return 0 if res["determined"] else 1
         if args.cmd == "teardown":
-            rec = live.teardown(args.account_id)
-            print(json.dumps(scrub(rec), indent=2))
+            rec = live.teardown(acct)
+            print(json.dumps(scrub(rec, acct), indent=2))
+            for g in rec["untagged_runtime_log_groups"]:
+                print(f"NOTE: harness runtime log group left (untagged, not deleted): {g}")
             return 0 if rec["tagged_resources_left"] == 0 else 1
     except SpikeError as e:
         print(f"ERROR: {e}", file=sys.stderr)
