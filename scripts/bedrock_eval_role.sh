@@ -47,12 +47,28 @@ role_tagged() {
 
 role_exists() {
   local err
-  if aws iam get-role --role-name "$ROLE" --query Role.Arn --output text >/dev/null 2>"${TMPDIR:-/tmp}/bf-eval-err"; then
+  if err=$(aws iam get-role --role-name "$ROLE" --query Role.Arn --output text 2>&1 >/dev/null); then
     return 0
   fi
-  err=$(cat "${TMPDIR:-/tmp}/bf-eval-err")
   [[ "$err" == *NoSuchEntity* ]] || { echo "$err" >&2; exit 3; }
   return 1
+}
+
+# The role must carry exactly our one inline policy and nothing attached.
+role_policies_ok() {
+  local inline attached
+  inline=$(aws iam list-role-policies --role-name "$ROLE" --query 'PolicyNames' --output text)
+  attached=$(aws iam list-attached-role-policies --role-name "$ROLE" --query 'AttachedPolicies[].PolicyArn' --output text)
+  [[ ( -z "$inline" || "$inline" == "$POLICY" ) && -z "$attached" ]]
+}
+
+# Run a command with a clean environment: only the scoped session, no profiles, no container
+# or web-identity credentials, no instance metadata.
+scoped() {
+  env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" \
+    AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true \
+    AWS_ACCESS_KEY_ID="$key" AWS_SECRET_ACCESS_KEY="$secret" AWS_SESSION_TOKEN="$token" \
+    AWS_DEFAULT_REGION="$REGION" "$@"
 }
 
 cmd_create() {
@@ -86,6 +102,7 @@ print("resources:", *perm["Statement"][0]["Resource"], sep="\n  ")
 PYEOF
   if role_exists; then
     role_tagged || die "$ROLE exists but is not tagged $TAG_KEY=$TAG_VAL"
+    role_policies_ok || die "$ROLE has other policies attached; inspect it by hand"
     aws iam update-assume-role-policy --role-name "$ROLE" --policy-document "file://$work/trust.json"
   else
     aws iam create-role --role-name "$ROLE" --max-session-duration 3600 \
@@ -105,23 +122,17 @@ cmd_run() {
   acct=$(aws sts get-caller-identity --query Account --output text)
   role_exists || die "$ROLE does not exist; run create first"
   role_tagged || die "$ROLE is not tagged $TAG_KEY=$TAG_VAL"
+  role_policies_ok || die "$ROLE has other policies attached; inspect it by hand"
   creds=$(aws sts assume-role --role-arn "arn:aws:iam::$acct:role/$ROLE" \
     --role-session-name bf-eval --duration-seconds 900 \
     --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
   read -r key secret token <<<"$creds"
   [[ "$key" == ASIA* && -n "$secret" && -n "$token" ]] || die "assume-role returned no session"
-  who=$(env -u AWS_PROFILE -u AWS_CONTAINER_CREDENTIALS_FULL_URI -u AWS_CONTAINER_AUTHORIZATION_TOKEN \
-    AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
-    AWS_ACCESS_KEY_ID="$key" AWS_SECRET_ACCESS_KEY="$secret" AWS_SESSION_TOKEN="$token" \
-    aws sts get-caller-identity --query Arn --output text)
+  who=$(scoped aws sts get-caller-identity --query Arn --output text)
   [[ "$who" == "arn:aws:sts::$acct:assumed-role/$ROLE/bf-eval" ]] || die "unexpected identity $who"
   echo "running as $who"
   cd "$ROOT_DIR"
-  env -u AWS_PROFILE -u AWS_CONTAINER_CREDENTIALS_FULL_URI -u AWS_CONTAINER_AUTHORIZATION_TOKEN \
-    AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
-    AWS_ACCESS_KEY_ID="$key" AWS_SECRET_ACCESS_KEY="$secret" AWS_SESSION_TOKEN="$token" \
-    AWS_DEFAULT_REGION="$REGION" I_APPROVE=paid-bedrock-eval \
-    "$PY" scripts/eval_claims.py "$@"
+  scoped I_APPROVE=paid-bedrock-eval "$PY" scripts/eval_claims.py "$@"
 }
 
 cmd_delete() {

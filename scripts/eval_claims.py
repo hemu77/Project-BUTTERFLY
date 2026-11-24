@@ -160,15 +160,28 @@ def main(argv=None) -> int:
         return 2
 
     out = Path(args.out)
-    if out.exists():
-        print(f"refused: {out} exists; give each live run its own --out", file=sys.stderr)
+    commit = git_head()
+    if commit is None:
+        print("refused: cannot read the git commit; run from the repository", file=sys.stderr)
         return 2
     out.parent.mkdir(parents=True, exist_ok=True)
-    commit = git_head()
-    result = evaluate(docs, make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs))))
-    result = {"commit": commit, "selected": [n for n, _ in docs], **result}
-    with out.open("x", encoding="utf-8") as fh:
+    try:  # claim the output file before any send, so a crash never loses the spend record
+        fh = out.open("x", encoding="utf-8")
+    except FileExistsError:
+        print(f"refused: {out} exists; give each live run its own --out", file=sys.stderr)
+        return 2
+    model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs)))
+    result = {"commit": commit, "selected": [n for n, _ in docs], "status": "interrupted",
+              "calls": None}
+    try:
+        result = {"commit": commit, "selected": [n for n, _ in docs], **evaluate(docs, model)}
+    finally:
+        if result.get("status") == "interrupted":
+            b = model.budget
+            result.update(calls=b.calls, usd=b.spent_usd,
+                          uncertain_usd=b.uncertain_units / UNITS_PER_USD)
         fh.write(json.dumps(result, indent=2) + "\n")
+        fh.close()
     if result["error"]:
         print(f"stopped at {result['stopped_at']}: {result['error']}", file=sys.stderr)
     print(f"correct {result['correct']}/{result['ran']}  calls {result['calls']}  "

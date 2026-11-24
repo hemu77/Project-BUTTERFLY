@@ -20,7 +20,7 @@ MODELS = [f"arn:aws:bedrock:{r}::foundation-model/anthropic.claude-haiku-5-5"
 
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys
-state_path = os.environ["FAKE_STATE"]
+state_path = "@STATE@"
 st = json.load(open(state_path))
 args = sys.argv[1:]
 st["calls"].append({"args": args, "key": os.environ.get("AWS_ACCESS_KEY_ID"),
@@ -46,6 +46,10 @@ if (svc, op) == ("iam", "get-role"):
     if name in st["roles"]:
         out("arn:aws:iam::x:role/" + name)
     err(st.get("get_role_error", "An error occurred (NoSuchEntity) when calling the GetRole operation"))
+if (svc, op) == ("iam", "list-role-policies"):
+    out(st["roles"][arg("--role-name")].get("inline", "invoke-haiku-5-5" if "perm" in st["roles"][arg("--role-name")] else ""))
+if (svc, op) == ("iam", "list-attached-role-policies"):
+    out(st["roles"][arg("--role-name")].get("attached", ""))
 if (svc, op) == ("iam", "list-role-tags"):
     out(st["roles"][arg("--role-name")].get("tag", ""))
 if (svc, op) == ("bedrock", "get-inference-profile"):
@@ -74,14 +78,14 @@ err("unexpected call " + " ".join(args), 99)
 def env(tmp_path):
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    (bindir / "aws").write_text(FAKE)
+    state = tmp_path / "state.json"
+    (bindir / "aws").write_text(FAKE.replace("@STATE@", str(state)))
     (bindir / "aws").chmod(0o755)
     # A fake python that records the eval invocation instead of running it.
     (bindir / "evalpy").write_text("#!/usr/bin/env bash\n"
                                    "if [ \"$1\" = - ]; then exec " + sys.executable + " \"$@\"; fi\n"
-                                   "env > \"$FAKE_EVAL_ENV\"; echo \"$@\" > \"$FAKE_EVAL_ARGS\"\n")
+                                   f"env > {tmp_path / 'eval.env'}; echo \"$@\" > {tmp_path / 'eval.args'}\n")
     (bindir / "evalpy").chmod(0o755)
-    state = tmp_path / "state.json"
     state.write_text(json.dumps({
         "calls": [], "acct": ACCT, "roles": {}, "sso_role": SSO_ROLE, "sso_arn": SSO_ARN,
         "caller": f"arn:aws:sts::{ACCT}:assumed-role/{SSO_ROLE}/skilaru",
@@ -190,6 +194,11 @@ def test_run_uses_only_the_scoped_session(env):
     assert child["AWS_ACCESS_KEY_ID"] == "ASIAFAKE" and child["AWS_SESSION_TOKEN"] == "token"
     assert "AWS_CONTAINER_CREDENTIALS_FULL_URI" not in child and "AWS_PROFILE" not in child
     assert child["AWS_CONFIG_FILE"] == "/dev/null" and child["I_APPROVE"] == "paid-bedrock-eval"
+    assert child["AWS_EC2_METADATA_DISABLED"] == "true"
+    assert not {k for k in child if k.startswith("AWS_")} - {
+        "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_DEFAULT_REGION",
+        "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_EC2_METADATA_DISABLED"}
+    assert "FAKE_STATE" not in child
     assert (tmp / "eval.args").read_text().split()[1:] == ["--live", "--only", "01_delete_lambdas.json"]
     assume = next(c for c in st(state)["calls"] if c["args"][:2] == ["sts", "assume-role"])
     assert "900" in assume["args"]
@@ -222,3 +231,14 @@ def test_delete_only_a_tagged_role(env):
     r = run(e, "delete", approve="delete-bedrock-eval-role")
     assert r.returncode == 0 and not st(state)["roles"]
     assert run(e, "delete", approve="delete-bedrock-eval-role").returncode == 0
+
+
+@pytest.mark.parametrize("extra", [{"inline": "invoke-haiku-5-5\tadmin"},
+                                   {"attached": "arn:aws:iam::aws:policy/AdministratorAccess"}])
+def test_role_with_other_policies_is_refused(env, extra):
+    e, state, tmp = env
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    s = st(state); s["roles"]["butterfly-bedrock-eval"].update(extra); state.write_text(json.dumps(s))
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 2
+    r = run(e, "run", "--live", approve="paid-bedrock-eval")
+    assert r.returncode == 2 and not (tmp / "eval.args").exists()

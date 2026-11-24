@@ -402,3 +402,35 @@ def test_only_bounds_the_call_cap(monkeypatch, tmp_path):
     monkeypatch.setattr(eval_claims, "make_bedrock_model", factory)
     eval_claims.main(["--live", "--only", "02_update_memory.json", "--out", str(tmp_path / "x.json")])
     assert seen["max_calls"] == 1
+
+
+def test_interrupted_run_still_records_spend(monkeypatch, tmp_path):
+    monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
+
+    def factory(budget):
+        m = _scripted(budget)
+        orig = m.complete
+        calls = {"n": 0}
+
+        def complete(prompt):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise KeyboardInterrupt
+            return orig(prompt)
+        m.complete = complete
+        return m
+    monkeypatch.setattr(eval_claims, "make_bedrock_model", factory)
+    out = tmp_path / "r.json"
+    with pytest.raises(KeyboardInterrupt):
+        eval_claims.main(["--live", "--out", str(out)])
+    r = json.loads(out.read_text())
+    assert r["status"] == "interrupted" and r["calls"] >= 1 and r["usd"] > 0
+
+
+def test_live_refuses_without_a_commit(monkeypatch, tmp_path):
+    monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
+    monkeypatch.setattr(eval_claims, "git_head", lambda: None)
+    monkeypatch.setattr(eval_claims, "make_bedrock_model",
+                        lambda *a, **k: pytest.fail("client built without a commit"))
+    out = tmp_path / "r.json"
+    assert eval_claims.main(["--live", "--out", str(out)]) == 2 and not out.exists()
