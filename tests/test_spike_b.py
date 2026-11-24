@@ -1094,7 +1094,7 @@ def test_error_with_policy_denial_phrase_counts(text):
     assert r["cedar_result"] == "CEDAR_ENFORCED" and r["denial_match"]["bf_cedar_denied"] == "policy_denial_pattern"
 
 
-DIRECT_DENIED = {"gateway_id": "g", "tools_list": [], "calls": {"bf_cedar_denied": {
+DIRECT_DENIED = {"gateway_id": "g", "pass": True, "tools_list": [], "calls": {"bf_cedar_denied": {
     "outcome": "DENIED", "reply": {"jsonrpc": "2.0", "id": 4, "error": {
         "code": -32002, "message": "AuthorizeActionDenied for request 3f2a9c1e-1111-2222-3333-444455556666"}}}}}
 
@@ -1131,3 +1131,51 @@ def test_organizations_error_gives_a_clean_message_from_main(tmp_path, monkeypat
                  client_factory=lambda: aws)
     assert rc == 1 and aws.calls == []
     assert "ERROR: could not read the Organization (AccessDeniedException)" in capsys.readouterr().err
+
+
+
+def _direct_with(message, passed=True):
+    d = json.loads(json.dumps(DIRECT_DENIED))
+    d["pass"] = passed
+    d["calls"]["bf_cedar_denied"]["reply"]["error"]["message"] = message
+    return d
+
+
+@pytest.mark.parametrize("direct_msg,harness_msg", [
+    ("Service quota exceeded for account", "Service quota exceeded for account"),
+    ("An error occurred while calling the tool", "An error occurred while calling the tool"),
+    ("Tool failed: deadbeef00 12345", "Tool failed: abcdef123456 99999"),
+    ("request 1111 2222 3333 4444", "request 1234 5678 9012 3456"),
+])
+def test_generic_or_transient_02_errors_are_no_reference(direct_msg, harness_msg):
+    """Third review item 1: a generic, transient or mostly-id 02 error must never become the
+    reference denial text."""
+    d = _direct_with(direct_msg)
+    assert sb.direct_denial_text(d) is None
+    r = _cedar_result_for(harness_msg, direct=d)
+    assert r["cedar_result"] == "NO_DENIAL_EVIDENCE" and not r["determined"]
+    assert r["direct_denial_text_available"] is False
+
+
+def test_02_text_needs_02_to_have_passed():
+    """Third review item 1: if 02 did not pass, its denial text is not a reference."""
+    text = "Error calling tool: AuthorizeActionDenied for request 0b7d2e44-aaaa-bbbb-cccc-ddddeeeeffff"
+    for passed in (False, None):
+        d = _direct_with("AuthorizeActionDenied for request 3f2a9c1e-1111-2222-3333-444455556666", passed)
+        assert sb.direct_denial_text(d) is None
+        assert _cedar_result_for(text, direct=d)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    del_pass = json.loads(json.dumps(DIRECT_DENIED))
+    del del_pass["pass"]
+    assert sb.direct_denial_text(del_pass) is None
+
+
+@pytest.mark.parametrize("text", [
+    "User is not authorized to perform: lambda:InvokeFunction with an explicit deny in identity-based policy",
+    "Our retention policy: rejected rows are kept for 30 days",
+    "Denied: see the security policy",
+    "Rejected rows follow the policy",
+])
+def test_policy_word_near_a_denial_word_is_not_enough(text):
+    """Third review item 2: the denial and the policy/Cedar word must be adjacent."""
+    assert sb._POLICY_DENIAL.search(text) is None
+    assert _cedar_result_for(text)["cedar_result"] == "NO_DENIAL_EVIDENCE"
