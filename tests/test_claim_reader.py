@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator
 
 from agent import claim_reader
 from agent.claim_reader import (
-    CLAIM_READER_MODEL, TODO_BEDROCK_MODEL_ID_HAIKU_5_5, author_text, read_claim, ticket_hash,
+    CLAIM_READER_MODEL, BEDROCK_MODEL_ID_HAIKU_5_5, author_text, read_claim, ticket_hash,
 )
 from engine.types import Claim
 from tests.fake_model import FakeModel
@@ -57,9 +57,9 @@ def test_fixture_set_is_labelled_and_large_enough():
         assert {"title", "body", "expected", "hostile", "model_response"} <= d.keys()
 
 
-def test_model_choice_is_explicit_and_bedrock_id_is_left_for_the_human():
+def test_model_choice_is_explicit_and_bedrock_id_is_pinned():
     assert CLAIM_READER_MODEL == "Claude Haiku 5.5"
-    assert TODO_BEDROCK_MODEL_ID_HAIKU_5_5 is None
+    assert BEDROCK_MODEL_ID_HAIKU_5_5 == "anthropic.claude-haiku-5-5"
 
 
 def test_api_takes_only_title_body_and_model():
