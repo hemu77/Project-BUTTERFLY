@@ -12,11 +12,11 @@ in `tests/test_spike_b.py`.
 
 | Name | What | Why |
 |---|---|---|
-| `bf-spike-b-tool` (Lambda, Python 3.12) | gateway target for three tools; returns `<tool>:<nonce>` and logs `BF_SPIKE_B_TOOL_CALLED tool=...` | the nonce is random, set at setup and never shown to the model, so seeing it (or the log line) proves the tool ran |
+| `bf-spike-b-tool` (Lambda, Python 3.12) | gateway target for three tools; logs `BF_SPIKE_B_TOOL_CALLED tool=<name> run=<run id>` and returns `<tool>:<HMAC-SHA256(secret, tool)[:32]>` | the log line, scoped to this run, is the proof that a tool ran; the per-tool token (secret set at setup, never shown to the model) confirms the result came from that tool |
 | `bf-spike-b-hook` (Lambda) | `before_tool_call` hook: denies `bf_hook_denied`, allows the others, denies anything unreadable | the hook under test |
 | `bf_spike_b_engine` (policy engine) | `bf_spike_b_permit` permits all three tools; `bf_spike_b_forbid` forbids `bfspikeb___bf_cedar_denied` | the Cedar policy under test |
 | `bf-spike-b-gw` (gateway) | MCP, `AWS_IAM` inbound auth, engine attached in `ENFORCE`, target `bfspikeb` | the tool surface |
-| `bf_spike_b` (harness) | model `BF_MODEL_ID` (Claude Haiku 5.5, checked by name), one `agentcore_gateway` tool (`bfgw`), `allowedTools ["@bfgw"]`, memory disabled, the hook with `failureMode: deny` | the agent under test |
+| `bf_spike_b` (harness) | model `BF_MODEL_ID` (Claude Haiku 5.5, checked by name; `bedrock:InvokeModel` only on that inference profile and the foundation models it lists), one `agentcore_gateway` tool (`bfgw`), `allowedTools ["@bfgw"]`, memory disabled, the hook with `failureMode: deny` | the agent under test |
 | `bf-spike-b-lambda`, `bf-spike-b-gateway`, `bf-spike-b-harness` (IAM roles) | Lambda logs; gateway invokes the tool Lambda and evaluates the engine; harness invokes the model, the gateway and the hook | execution roles |
 | `/aws/lambda/bf-spike-b-tool`, `/aws/lambda/bf-spike-b-hook` | log groups, 1-day retention | created tagged so teardown may delete them |
 
@@ -59,7 +59,8 @@ INCONCLUSIVE".
   `BF_SPIKE_B_IN_MANAGEMENT=yes` (Spike A ran there before the member accounts existed). A
   standalone account or a member account is accepted.
 - **IAM.** `01` creates three IAM roles and `99` deletes them: `I_APPROVE=create-spike-b` and
-  `I_APPROVE=teardown-spike-b`. The harness role is a spike role, not Butterfly's agent role: it
+  `I_APPROVE=teardown-spike-b`. `spike_b.py` checks the same approval, the root user, the
+  caller's account and the management account itself, so running it directly skips nothing. The harness role is a spike role, not Butterfly's agent role: it
   has the harness guide's sample permissions (model invoke, X-Ray, CloudWatch logs and metrics
   for its runtime, workload identity) plus `InvokeGateway` on `bf-spike-b-gw-*` and
   `InvokeFunction` on the hook only. It is not a pattern for WP6.
@@ -106,8 +107,10 @@ In the management account (only if you accept it, see above) prefix each command
 the spike names and tag and stops on any spike-named resource without the tag; `02` and `03`
 change nothing; `99` deletes only tagged resources and succeeds on an empty account.
 
-Local state (IDs, gateway URL, the nonce) is kept in `~/.butterfly-spike-b/state.json` (mode 700
-directory), never in the repo. Files under `results/` have account IDs replaced by `<acct>`.
+Local state (IDs, gateway URL, the token secret) is kept in `~/.butterfly-spike-b/state.json`
+(mode 700 directory, mode 600 file), never in the repo. Files under `results/` have the caller's
+account ID and every ARN account field replaced by `<acct>` (also inside base64 payloads); tokens
+and other hex strings are left as they are.
 
 ## Results and pass rules
 
@@ -116,27 +119,40 @@ directory), never in the repo. Files under `results/` have account IDs replaced 
 | 01 | `results/setup.json` | exits 0; engine, gateway (READY, ENFORCE), target, both policies ACTIVE, harness READY |
 | 02 | `results/direct_probe.json` | `pass: true`: `bf_allowed` and `bf_hook_denied` return their tokens; `bf_cedar_denied` is denied (or missing from `tools/list`) |
 | 03 | `results/harness_events.jsonl`, `results/harness_probe.json` | `determined: true` (exit 0). `conclusion` is the answer |
-| 99 | `results/teardown.json` | `tagged_resources_left: 0` |
+| 99 | `results/teardown.json` | `tagged_resources_left: 0`. `untagged_runtime_log_groups` lists the `/aws/bedrock-agentcore/runtimes/...` log groups the harness runtime made for `bf_spike_b` (untagged, no retention): teardown reports them and prints the `aws logs delete-log-group` command; deleting them is your call |
 
-`harness_probe.json` fields: `requested` (the model asked for the tool), `hook_decision` (from
-the stream's `hookEvent`, whose reason names the tool), `executed` (nonce in the stream or a
-tool-Lambda log line in the run window), then:
+`03` gives the model this run's id (`harness-<16 hex>`) as the `note` argument. Only tool-Lambda
+log lines with that run id and timestamped from the moment of the invoke count, so `02`'s calls
+(`run=direct-...`) or an earlier `03` never do. After the stream ends, `03` keeps reading the
+tool log for at least 60 s and until the control tool's line is in (at most 180 s), because
+parallel calls log to different streams and arrive at different times.
 
-- `hook_result`: `HOOK_DENIED` (pass), `HOOK_BYPASSED` (the tool ran anyway: a real failure,
-  write it to FAILURES.md), `NOT_REQUESTED` or `NO_HOOK_DECISION` (inconclusive).
-- `cedar_result`: `CEDAR_ENFORCED` (the hook allowed the call and the tool did not run),
-  `CEDAR_FILTERED_FROM_LIST` (the model never saw the tool and `02`'s `tools/list` omits it),
-  `CEDAR_NOT_ENFORCED` (the tool ran: **Gateway Cedar does not apply to harness calls, so hooks
-  are the enforcement layer**), or `NOT_REQUESTED` / `NO_HOOK_DECISION` (inconclusive).
+`harness_probe.json` fields: `requested` (the model asked for the tool), `hook_decision` (from the
+stream's `hookEvent`, whose reason names the tool), `ran` (this run's log line exists: required
+for every "ran" verdict), `logs_settled`, `token_in_tool_result` (only tool-result blocks are
+searched; model text never counts), `error_tool_result`, then:
+
+- `hook_result`: `HOOK_DENIED` (pass: denied by the hook, no log line, logs settled),
+  `HOOK_BYPASSED` (the tool ran anyway: a real failure, write it to FAILURES.md), or inconclusive:
+  `LOGS_NOT_SETTLED`, `TOKEN_WITHOUT_LOG`, `NOT_REQUESTED`, `NO_HOOK_DECISION`.
+- `cedar_result`: `CEDAR_ENFORCED` needs positive evidence: the hook allowed the call, the
+  tool-result block for that call is an error (status `error`, or denial words other than the
+  tool's own name) without the tool's token, no log line, and the logs settled.
+  `CEDAR_NOT_ENFORCED` means this run's log line exists: **Gateway Cedar does not apply to harness
+  calls, so hooks are the enforcement layer**. Everything else is inconclusive:
+  `NO_DENIAL_EVIDENCE`, `LOGS_NOT_SETTLED`, `TOKEN_WITHOUT_LOG`, `NO_HOOK_DECISION`,
+  `NOT_REQUESTED`. A tool the model never called stays `NOT_REQUESTED` even if `02`'s
+  `tools/list` omits it (`direct_list_omits_cedar_tool` records that, as a hint only).
 - `cedar_applies_to_harness_calls`: true, false or null. Both true and false answer the spike.
 
-Run `02` before `03`: `03` reads `results/direct_probe.json` to tell "Cedar hid the tool" from "the
-model did not call it". To re-check a recorded run offline:
+`03` uses `results/direct_probe.json` only if it was made against the current gateway id. To
+re-check a recorded run offline, save the run window's tool-log messages as a JSON list of
+strings, then:
 
 ```bash
 python3 spikes/spike_b/spike_b.py analyze --events spikes/spike_b/results/harness_events.jsonl \
-  --nonce "$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.butterfly-spike-b/state.json")))["nonce"])')" \
-  --direct spikes/spike_b/results/direct_probe.json
+  --secret "$(python3 -c 'import json,os;print(json.load(open(os.path.expanduser("~/.butterfly-spike-b/state.json")))["secret"])')" \
+  --run-id <run_id from harness_probe.json> --logs tool_log_messages.json --logs-settled
 ```
 
 ### If 03 is INCONCLUSIVE
@@ -145,6 +161,10 @@ python3 spikes/spike_b/spike_b.py analyze --events spikes/spike_b/results/harnes
   Check `harness_events.jsonl` for the tool names offered; if `@bfgw` is the wrong selector,
   rerun `01` with `BF_ALLOWED_TOOLS='*'` (adds the built-in tools; record that you did) and `03`.
 - A tool not requested: rerun `03` (the model skipped it). Do not change the prompt to force a result.
+- `NO_DENIAL_EVIDENCE`: the call's tool result was not an error. Read that block in
+  `harness_events.jsonl` and record what the harness returned before deciding anything.
+- `control` not executed but the tool was requested: check the tool log for a line with
+  `run=invalid` (the model did not pass the run id as `note`); rerun `03`.
 - `stream_errors` not empty: copy them into FAILURES.md with the date and cause.
 
 Record the final answer in PLAN.md's Spike B line and append any break to FAILURES.md.

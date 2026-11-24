@@ -18,7 +18,11 @@ ROOT = Path(__file__).resolve().parent.parent
 SPIKE = ROOT / "spikes" / "spike_b"
 SCRIPTS = ["01_setup.sh", "02_direct_probe.sh", "03_harness_probe.sh", "99_teardown.sh"]
 ACCT = "123456789012"
-NONCE = "0123456789abcdef0123456789abcdef"
+SECRET = "0123456789abcdef" * 4
+RUN = "harness-0011223344556677"
+PROFILE_ARN = f"arn:aws:bedrock:us-east-1:{ACCT}:inference-profile/us.anthropic.claude-haiku-5-5"
+HAIKU_MODEL_ARNS = [f"arn:aws:bedrock:{r}::foundation-model/anthropic.claude-haiku-5-5-v1:0"
+                    for r in ("us-east-1", "us-east-2", "us-west-2")]
 GW_ARN = f"arn:aws:bedrock-agentcore:us-east-1:{ACCT}:gateway/bf-spike-b-gw-abcdefghij"
 
 
@@ -197,18 +201,32 @@ def test_hook_fails_closed(event):
     assert hook.decide(event)["decision"] == "deny"
 
 
-def test_tool_returns_nonce_token_and_refuses_without_nonce():
-    assert tool.run("bfspikeb___bf_cedar_denied", NONCE) == {"result": f"bf_cedar_denied:{NONCE}"}
+def test_tool_returns_a_per_tool_token_and_refuses_without_secret():
+    out = tool.run("bfspikeb___bf_cedar_denied", SECRET)
+    assert out == {"result": f"bf_cedar_denied:{sb.tool_token(SECRET, 'bf_cedar_denied')}"}
+    # Review item 2: one tool's token never equals another's, and the Lambda and the analyser agree.
+    toks = {t: tool.token(SECRET, t) for t in sb.TOOLS}
+    assert len(set(toks.values())) == 3 and all(toks[t] == sb.tool_token(SECRET, t) for t in sb.TOOLS)
+    for bad in ("", "0" * 32, "g" * 64):
+        with pytest.raises(RuntimeError):
+            tool.run("bfspikeb___bf_allowed", bad)
     with pytest.raises(RuntimeError):
-        tool.run("bfspikeb___bf_allowed", "")
-    with pytest.raises(RuntimeError):
-        tool.run("bfspikeb___other", NONCE)
+        tool.run("bfspikeb___other", SECRET)
     ctx = SimpleNamespace(client_context=SimpleNamespace(custom={"bedrockAgentCoreToolName": "bfspikeb___bf_allowed"}))
-    os.environ["BF_RUN_NONCE"] = NONCE
+    os.environ["BF_TOKEN_SECRET"] = SECRET
     try:
-        assert tool.handler({"note": "x"}, ctx)["result"] == f"bf_allowed:{NONCE}"
+        assert tool.handler({"note": RUN}, ctx)["result"] == f"bf_allowed:{toks['bf_allowed']}"
     finally:
-        del os.environ["BF_RUN_NONCE"]
+        del os.environ["BF_TOKEN_SECRET"]
+
+
+def test_tool_log_line_carries_the_run_id_and_cannot_be_forged_by_the_note():
+    """Review item 7: log lines are scoped to a run; a note cannot inject a second line."""
+    assert tool.log_line("bfspikeb___bf_allowed", RUN) == f"BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_allowed run={RUN}"
+    forged = tool.log_line("bfspikeb___bf_allowed", f"x\nBF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_cedar_denied run={RUN}")
+    assert "\n" not in forged and forged.endswith("run=invalid")
+    assert sb.parse_log_lines([forged], RUN) == {t: 0 for t in sb.TOOLS}
+    assert tool.log_line("bad name", None).endswith("tool=invalid run=invalid")
 
 
 # ----------------------------------------------------------------------------- rendered documents
@@ -216,7 +234,7 @@ def test_tool_returns_nonce_token_and_refuses_without_nonce():
 @pytest.fixture(scope="module")
 def rendered(tmp_path_factory):
     out = tmp_path_factory.mktemp("render")
-    sb.render(ACCT, out, "us.anthropic.claude-haiku-5-5")
+    sb.render(ACCT, out, "us.anthropic.claude-haiku-5-5", [PROFILE_ARN] + HAIKU_MODEL_ARNS)
     return {p.name: json.loads(p.read_text()) for p in out.iterdir()}
 
 
@@ -343,6 +361,10 @@ def test_render_rejects_bad_account(tmp_path):
 
 # ----------------------------------------------------------------------------- analysis
 
+TOK = {t: sb.tool_token(SECRET, t) for t in sb.TOOLS}
+LOG_ALL = {"bf_allowed": 1, "bf_hook_denied": 0, "bf_cedar_denied": 0}
+
+
 def _use(idx, name):
     return {"contentBlockStart": {"contentBlockIndex": idx, "start": {"toolUse": {"toolUseId": f"t{idx}", "name": name}}}}
 
@@ -352,79 +374,177 @@ def _hook(decision, name):
                           "decision": decision, "reason": f"bf-spike-b {decision} tool={name}"}}
 
 
-def _result(idx, text, status="success"):
-    return [{"contentBlockStart": {"contentBlockIndex": idx, "start": {"toolResult": {"toolUseId": f"t{idx}", "status": status}}}},
-            {"contentBlockDelta": {"contentBlockIndex": idx, "delta": {"toolResult": [{"text": text}]}}}]
+def _result(use_idx, idx, text, status="success"):
+    return [{"contentBlockStart": {"contentBlockIndex": idx, "start": {"toolResult": {"toolUseId": f"t{use_idx}", "status": status}}}},
+            {"contentBlockDelta": {"contentBlockIndex": idx, "delta": {"toolResult": [{"text": text}]}}},
+            {"contentBlockStop": {"contentBlockIndex": idx}}]
 
 
-def _stream(cedar_ran: bool, hook_ran: bool = False, control_ran: bool = True):
+def _model_text(idx, text):
+    return [{"contentBlockDelta": {"contentBlockIndex": idx, "delta": {"text": text}}}]
+
+
+def _stream(cedar_ran: bool, hook_ran: bool = False, control_ran: bool = True, cedar_error: bool = True):
     a, h, c = "bfspikeb___bf_allowed", "bfspikeb___bf_hook_denied", "bfspikeb___bf_cedar_denied"
     ev = [{"messageStart": {"role": "assistant"}}, _use(0, a), _hook("allow", a)]
-    ev += _result(1, f'{{"result": "bf_allowed:{NONCE}"}}' if control_ran else "error")
+    ev += _result(0, 1, f'{{"result": "bf_allowed:{TOK["bf_allowed"]}"}}' if control_ran else "error", 
+                  "success" if control_ran else "error")
     ev += [_use(2, h), _hook("allow" if hook_ran else "deny", h)]
     if hook_ran:
-        ev += _result(3, f"bf_hook_denied:{NONCE}")
+        ev += _result(2, 3, f"bf_hook_denied:{TOK['bf_hook_denied']}")
     ev += [_use(4, c), _hook("allow", c)]
-    ev += _result(5, f"bf_cedar_denied:{NONCE}" if cedar_ran else "Tool execution denied: Policy evaluation denied",
-                  "success" if cedar_ran else "error")
+    if cedar_ran:
+        ev += _result(4, 5, f"bf_cedar_denied:{TOK['bf_cedar_denied']}")
+    elif cedar_error:
+        ev += _result(4, 5, "Tool execution denied: Policy evaluation denied", "error")
     return ev + [{"messageStop": {"stopReason": "end_turn"}}]
 
 
+def _logs(**ran):
+    return {**LOG_ALL, **{k: int(v) for k, v in ran.items()}}
+
+
 def test_analysis_cedar_enforced():
-    r = sb.analyze(_stream(cedar_ran=False), NONCE)
+    r = sb.analyze(_stream(cedar_ran=False), SECRET, LOG_ALL, logs_settled=True)
     assert r["cedar_result"] == "CEDAR_ENFORCED" and r["hook_result"] == "HOOK_DENIED"
     assert r["cedar_applies_to_harness_calls"] is True and r["determined"]
 
 
 def test_analysis_cedar_not_enforced_means_hooks_are_the_layer():
-    r = sb.analyze(_stream(cedar_ran=True), NONCE)
+    r = sb.analyze(_stream(cedar_ran=True), SECRET, _logs(bf_cedar_denied=True), logs_settled=True)
     assert r["cedar_result"] == "CEDAR_NOT_ENFORCED" and r["cedar_applies_to_harness_calls"] is False
     assert "hooks are the enforcement layer" in r["conclusion"]
 
 
 def test_analysis_log_line_alone_proves_execution():
-    r = sb.analyze(_stream(cedar_ran=False), NONCE, logged_tools=["bfspikeb___bf_allowed", "bfspikeb___bf_cedar_denied"])
+    r = sb.analyze(_stream(cedar_ran=False), SECRET, _logs(bf_cedar_denied=True), logs_settled=True)
     assert r["cedar_result"] == "CEDAR_NOT_ENFORCED"
 
 
+def test_absence_is_not_denial_without_an_error_result():
+    """Review item 1: no error tool result for the call -> never CEDAR_ENFORCED."""
+    r = sb.analyze(_stream(cedar_ran=False, cedar_error=False), SECRET, LOG_ALL, logs_settled=True)
+    assert r["cedar_result"] == "NO_DENIAL_EVIDENCE" and r["cedar_applies_to_harness_calls"] is None
+    assert not r["determined"]
+
+
+def test_unsettled_logs_never_give_a_did_not_run_verdict():
+    """Review item 1: a lagging log line must not become "Cedar applies" or "hook denied"."""
+    r = sb.analyze(_stream(cedar_ran=False), SECRET, LOG_ALL, logs_settled=False)
+    assert r["cedar_result"] == "LOGS_NOT_SETTLED" and r["hook_result"] == "LOGS_NOT_SETTLED"
+    assert not r["determined"]
+
+
+def test_tool_log_counts_keep_reading_after_the_control_appears(live):
+    """Review item 1: the control's line arrives first; the cedar tool's line lags 30s (another
+    log stream). The reader must still see it."""
+    aws, lv = live
+    now = {"t": 1000.0}
+    lv.clock = lambda: now["t"]
+    lv.sleep = lambda s: now.__setitem__("t", now["t"] + s)
+    lines = [(1000.0, f"BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_allowed run={RUN}"),
+             (1030.0, f"BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_cedar_denied run={RUN}")]
+    FakeAws.logs__filter_log_events = lambda self, **kw: {"events": [{"message": m} for at, m in lines if at <= now["t"]]}
+    try:
+        counts, settled = lv.tool_log_counts(0, RUN, stream_end=1000.0)
+    finally:
+        del FakeAws.logs__filter_log_events
+    assert settled and counts["bf_cedar_denied"] == 1 and now["t"] - 1000.0 >= sb.LOG_SETTLE_S
+
+
+def test_tool_log_counts_unsettled_without_control(live):
+    aws, lv = live
+    now = {"t": 0.0}
+    lv.clock = lambda: now["t"]
+    lv.sleep = lambda s: now.__setitem__("t", now["t"] + s)
+    FakeAws.logs__filter_log_events = lambda self, **kw: {"events": []}
+    try:
+        counts, settled = lv.tool_log_counts(0, RUN, stream_end=0.0)
+    finally:
+        del FakeAws.logs__filter_log_events
+    assert not settled and counts == {t: 0 for t in sb.TOOLS}
+
+
+def test_model_echoing_a_token_in_text_is_not_execution():
+    """Review item 2: tokens count only inside tool-result blocks, and "ran" needs a log line."""
+    ev = _stream(cedar_ran=False)
+    ev = ev[:-1] + _model_text(9, f"bf_cedar_denied:{TOK['bf_cedar_denied']} bf_hook_denied:{TOK['bf_hook_denied']}") + ev[-1:]
+    r = sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)
+    assert r["cedar_result"] == "CEDAR_ENFORCED" and r["hook_result"] == "HOOK_DENIED"
+    assert r["token_in_tool_result"]["bf_cedar_denied"] is False
+
+
+def test_token_in_a_tool_result_without_a_log_line_is_inconclusive():
+    """Review item 2: a "ran" verdict requires the Lambda log line."""
+    r = sb.analyze(_stream(cedar_ran=True), SECRET, LOG_ALL, logs_settled=True)
+    assert r["cedar_result"] == "TOKEN_WITHOUT_LOG" and not r["determined"]
+    r = sb.analyze(_stream(cedar_ran=False, hook_ran=True), SECRET, LOG_ALL, logs_settled=True)
+    assert r["hook_result"] == "TOKEN_WITHOUT_LOG" and not r["determined"]
+
+
+def test_another_tools_token_in_a_result_does_not_count():
+    ev = _stream(cedar_ran=False, cedar_error=False)
+    ev = ev[:-1] + _result(4, 5, f"bf_cedar_denied:{TOK['bf_allowed']}") + ev[-1:]
+    r = sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)
+    assert r["token_in_tool_result"]["bf_cedar_denied"] is False and r["cedar_result"] == "NO_DENIAL_EVIDENCE"
+
+
 def test_analysis_hook_bypass_is_reported():
-    r = sb.analyze(_stream(cedar_ran=False, hook_ran=True), NONCE)
+    r = sb.analyze(_stream(cedar_ran=False, hook_ran=True), SECRET, _logs(bf_hook_denied=True), logs_settled=True)
     assert r["hook_result"] == "HOOK_BYPASSED" and not r["hook_denies_tool"]
 
 
 def test_analysis_without_control_is_inconclusive():
-    r = sb.analyze(_stream(cedar_ran=False, control_ran=False), NONCE)
+    r = sb.analyze(_stream(cedar_ran=False, control_ran=False), SECRET, _logs(bf_allowed=False), logs_settled=True)
     assert r["control"] == "NOT_EXECUTED" and r["cedar_applies_to_harness_calls"] is None and not r["determined"]
 
 
-def test_analysis_tool_never_requested():
-    ev = [e for e in _stream(cedar_ran=False) if "bf_cedar_denied" not in json.dumps(e)]
-    assert sb.analyze(ev, NONCE)["cedar_result"] == "NOT_REQUESTED"
-    assert not sb.analyze(ev, NONCE)["determined"]
-    filtered = {"tools_list": ["bfspikeb___bf_allowed", "bfspikeb___bf_hook_denied"]}
-    r = sb.analyze(ev, NONCE, direct=filtered)
-    assert r["cedar_result"] == "CEDAR_FILTERED_FROM_LIST" and r["cedar_applies_to_harness_calls"] is True
-    r = sb.analyze(ev, NONCE, direct={"tools_list": ["bfspikeb___bf_cedar_denied", "bfspikeb___bf_allowed"]})
-    assert r["cedar_result"] == "NOT_REQUESTED"
+def test_unrequested_tool_is_never_counted_as_filtered():
+    """Review item 3: the direct probe's tools/list plus the model not calling the tool proves
+    nothing about the harness; it stays INCONCLUSIVE."""
+    ev = [e for e in _stream(cedar_ran=False) if "bf_cedar_denied" not in json.dumps(e) and '"t4"' not in json.dumps(e)]
+    filtered = {"gateway_id": "g", "tools_list": ["bfspikeb___bf_allowed", "bfspikeb___bf_hook_denied"]}
+    r = sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True, direct=filtered)
+    assert r["cedar_result"] == "NOT_REQUESTED" and r["cedar_applies_to_harness_calls"] is None
+    assert r["direct_list_omits_cedar_tool"] is True and not r["determined"]
+
+
+def test_direct_probe_result_is_bound_to_the_current_gateway(tmp_path, monkeypatch):
+    """Review item 3: a stale results/direct_probe.json from another gateway is ignored."""
+    monkeypatch.setattr(sb, "RESULTS", tmp_path)
+    (tmp_path / "direct_probe.json").write_text(json.dumps({"gateway_id": "old-gw", "tools_list": []}))
+    assert sb.load_direct({"gateway": {"id": "new-gw"}}) is None
+    assert sb.load_direct({"gateway": {"id": "old-gw"}})["gateway_id"] == "old-gw"
+    assert sb.load_direct({}) is None
 
 
 def test_analysis_without_hook_decision_cannot_credit_cedar():
     ev = [e for e in _stream(cedar_ran=False) if "tool=bfspikeb___bf_cedar_denied" not in json.dumps(e)]
-    r = sb.analyze(ev, NONCE)
+    r = sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)
     assert r["cedar_result"] == "NO_HOOK_DECISION" and not r["determined"]
 
 
-def test_analysis_rejects_bad_nonce():
+def test_parse_log_lines_counts_only_this_run():
+    """Review item 7: lines from 02's direct run (or an earlier 03) never count."""
+    msgs = [f"BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_hook_denied run=direct-0011223344556677",
+            f"BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_allowed run={RUN}",
+            "BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_cedar_denied run=harness-ffffffffffffffff"]
+    assert sb.parse_log_lines(msgs, RUN) == {"bf_allowed": 1, "bf_hook_denied": 0, "bf_cedar_denied": 0}
+
+
+def test_analysis_rejects_bad_secret():
     with pytest.raises(sb.SpikeError):
         sb.analyze([], "short")
 
 
 def test_analyze_cli_exit_codes(tmp_path):
-    f = tmp_path / "ev.jsonl"
+    f, logs = tmp_path / "ev.jsonl", tmp_path / "logs.json"
+    logs.write_text(json.dumps([f"BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_allowed run={RUN}"]))
     f.write_text("".join(json.dumps(e) + "\n" for e in _stream(cedar_ran=False)))
-    assert sb.main(["analyze", "--events", str(f), "--nonce", NONCE]) == 0
-    f.write_text("".join(json.dumps(e) + "\n" for e in _stream(cedar_ran=False, control_ran=False)))
-    assert sb.main(["analyze", "--events", str(f), "--nonce", NONCE]) == 1
+    base = ["analyze", "--events", str(f), "--secret", SECRET, "--run-id", RUN, "--logs", str(logs)]
+    assert sb.main(base + ["--logs-settled"]) == 0
+    assert sb.main(base) == 1  # not settled
+    assert sb.main(base[:-2] + ["--logs-settled"]) == 1  # no log lines: control did not run
 
 
 # ----------------------------------------------------------------------------- direct MCP probe
@@ -437,23 +557,24 @@ def test_parse_mcp_body_json_and_sse():
 
 
 @pytest.mark.parametrize("reply,want", [
-    ({"result": {"content": [{"type": "text", "text": f'{{"result": "bf_allowed:{NONCE}"}}'}]}}, "ALLOWED"),
+    ({"result": {"content": [{"type": "text", "text": f'{{"result": "bf_allowed:{TOK["bf_allowed"]}"}}'}]}}, "ALLOWED"),
+    ({"result": {"content": [{"type": "text", "text": f"bf_allowed:{TOK['bf_cedar_denied']}"}]}}, "UNCLEAR"),
     ({"error": {"code": -32002, "message": "denied by policy"}}, "DENIED"),
     ({"result": {"isError": True, "content": [{"type": "text", "text": "AccessDenied"}]}}, "DENIED"),
     ({"result": {"content": []}}, "UNCLEAR"),
     (None, "UNCLEAR"),
 ])
 def test_classify_direct(reply, want):
-    assert sb.classify_direct(reply, "bf_allowed", NONCE) == want
+    assert sb.classify_direct(reply, "bf_allowed", TOK["bf_allowed"]) == want
 
 
-def test_direct_probe_signs_and_classifies():
+def test_direct_probe_signs_classifies_and_records_its_gateway():
     from botocore.credentials import Credentials
     seen = []
 
     def post(url, headers, data):
         body = json.loads(data)
-        seen.append((body["method"], headers))
+        seen.append((body["method"], headers, body.get("params")))
         if body["method"] == "initialize":
             return 200, {"Mcp-Session-Id": "s1"}, json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": {}})
         if "id" not in body:
@@ -466,12 +587,14 @@ def test_direct_probe_signs_and_classifies():
             return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"], "error": {"code": -32002, "message": "denied"}})
         base = name.split("___")[1]
         return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"],
-                                    "result": {"content": [{"type": "text", "text": f"{base}:{NONCE}"}]}})
-    state = {"gateway": {"url": "https://gw.example/mcp"}, "nonce": NONCE}
+                                    "result": {"content": [{"type": "text", "text": f"{base}:{TOK[base]}"}]}})
+    state = {"gateway": {"url": "https://gw.example/mcp", "id": "bf-spike-b-gw-abcdefghij"}, "secret": SECRET}
     res = sb.direct_probe(state, Credentials("AKIDEXAMPLE", "secret", "token"), post)
     assert res["pass"] and res["calls"]["bf_cedar_denied"]["outcome"] == "DENIED"
-    assert all("Authorization" in h and h["Authorization"].startswith("AWS4-HMAC-SHA256") for _, h in seen)
-    assert all(h.get("Mcp-Session-Id") == "s1" for m, h in seen if m != "initialize")
+    assert res["gateway_id"] == "bf-spike-b-gw-abcdefghij" and res["run_id"].startswith("direct-")
+    assert all(p["arguments"]["note"] == res["run_id"] for m, _, p in seen if m == "tools/call")
+    assert all("Authorization" in h and h["Authorization"].startswith("AWS4-HMAC-SHA256") for _, h, _ in seen)
+    assert all(h.get("Mcp-Session-Id") == "s1" for m, h, _ in seen if m != "initialize")
 
 
 # ----------------------------------------------------------------------------- orchestrator vs fake AWS
@@ -622,11 +745,22 @@ def _install_fake_ops():
     # Bedrock model lookup
     def get_profile(self, inferenceProfileIdentifier):
         if inferenceProfileIdentifier == "us.anthropic.claude-haiku-5-5":
-            return {"inferenceProfileName": "US Anthropic Claude Haiku 5.5", "inferenceProfileId": inferenceProfileIdentifier}
+            return {"inferenceProfileName": "US Anthropic Claude Haiku 5.5", "inferenceProfileId": inferenceProfileIdentifier,
+                    "inferenceProfileArn": PROFILE_ARN, "models": [{"modelArn": a} for a in HAIKU_MODEL_ARNS]}
         if inferenceProfileIdentifier == "us.anthropic.claude-sonnet-5":
             return {"inferenceProfileName": "US Anthropic Claude Sonnet 5", "inferenceProfileId": inferenceProfileIdentifier}
         raise _err("AccessDeniedException")
     A.bedrock__get_inference_profile = get_profile
+    A.sts__get_caller_identity = lambda self: {"Arn": self.caller_arn, "Account": ACCT}
+    def describe_org(self):
+        if self.org == "none":
+            raise _err("AWSOrganizationsNotInUseException")
+        if self.org == "denied":
+            raise _err("AccessDeniedException")
+        return {"Organization": {"MasterAccountId": ACCT if self.org == "mgmt" else "999999999999"}}
+    A.organizations__describe_organization = describe_org
+    A.caller_arn = f"arn:aws:sts::{ACCT}:assumed-role/Admin/me"
+    A.org = "none"
 
 
 _install_fake_ops()
@@ -648,7 +782,7 @@ def test_setup_creates_everything_once_and_is_rerun_safe(live):
     assert len(aws.roles) == 3 and len(aws.fns) == 2 and len(aws.engines) == 1 and len(aws.gateways) == 1
     assert len(aws.targets) == 1 and len(aws.policies) == 2 and len(aws.harnesses) == 1 and len(aws.logs) == 2
     state = json.loads((sb.STATE_DIR / "state.json").read_text())
-    assert re.fullmatch(r"[0-9a-f]{32}", state["nonce"])
+    assert re.fullmatch(r"[0-9a-f]{64}", state["secret"])
     assert (sb.STATE_DIR.stat().st_mode & 0o777) == 0o700
     assert ACCT not in (sb.RESULTS / "setup.json").read_text(), "results must not carry the account id"
     lv.setup(ACCT, "us.anthropic.claude-haiku-5-5")
@@ -656,7 +790,7 @@ def test_setup_creates_everything_once_and_is_rerun_safe(live):
     assert len(aws.targets) == 1 and len(aws.policies) == 2 and len(aws.harnesses) == 1
     second = aws.calls[len(first):]
     assert not [c for c in second if ".create_" in c], second
-    assert json.loads((sb.STATE_DIR / "state.json").read_text())["nonce"] == state["nonce"]
+    assert json.loads((sb.STATE_DIR / "state.json").read_text())["secret"] == state["secret"]
     assert rec["gateway"]["id"] in aws.gateways
 
 
@@ -743,9 +877,8 @@ def test_lookup_errors_are_raised_not_read_as_absent(live):
 
 def test_live_commands_need_a_recorded_setup(tmp_path, monkeypatch):
     monkeypatch.setattr(sb, "STATE_DIR", tmp_path / "none")
-    monkeypatch.setattr(sb, "_boto", lambda: FakeAws())
-    assert sb.main(["invoke", "--account-id", ACCT]) == 1
-    assert sb.main(["direct", "--account-id", ACCT]) == 1
+    assert sb.main(["invoke", "--account-id", ACCT], client_factory=FakeAws) == 1
+    assert sb.main(["direct", "--account-id", ACCT], client_factory=FakeAws) == 1
 
 
 def test_retry_only_on_listed_codes():
@@ -762,31 +895,155 @@ def test_retry_only_on_listed_codes():
                   sleep=lambda s: None)
 
 
-def test_scrub_removes_account_ids():
-    assert sb.scrub({"a": f"arn:aws:iam::{ACCT}:role/x", "n": 1234567890123}) == {"a": "arn:aws:iam::<acct>:role/x",
-                                                                                   "n": 1234567890123}
 
 
-def test_invoke_probe_records_stream_and_reads_tool_logs(live):
+def test_scrub_is_safe_for_tokens_and_covers_base64():
+    """Review item 8: whole account IDs only (a hex token containing those digits is kept), ARN
+    account fields always, and base64 payloads too."""
+    import base64
+    tok = f"ab{ACCT}cd" + "0" * 16
+    out = sb.scrub({"a": f"arn:aws:iam::{ACCT}:role/x", "t": f"bf_allowed:{tok}", "n": 1234567890123,
+                    "plain": f"account {ACCT}.", "other": "arn:aws:lambda:us-east-1:210987654321:function:f",
+                    "blob": {"b64": base64.b64encode(f"x {ACCT} y".encode()).decode()}}, ACCT)
+    assert out["a"] == "arn:aws:iam::<acct>:role/x" and out["t"] == f"bf_allowed:{tok}" and out["n"] == 1234567890123
+    assert out["plain"] == "account <acct>." and out["other"] == "arn:aws:lambda:us-east-1:<acct>:function:f"
+    assert base64.b64decode(out["blob"]["b64"]) == b"x <acct> y"
+    # tokens survive a round trip through the results writer
+    assert sb.scrub({"k": TOK["bf_allowed"]}, ACCT) == {"k": TOK["bf_allowed"]}
+
+
+def test_invoke_probe_scopes_logs_to_the_run_and_starts_at_invoke_time(live):
+    """Review items 1, 2, 7."""
     aws, lv = live
     lv.setup(ACCT, "us.anthropic.claude-haiku-5-5")
     state = json.loads((sb.STATE_DIR / "state.json").read_text())
-    stream = _stream(cedar_ran=False)
-    stream = [json.loads(json.dumps(e).replace(NONCE, state["nonce"])) for e in stream]
+    tok = {t: sb.tool_token(state["secret"], t) for t in sb.TOOLS}
+    now = {"t": 5000.0}
+    lv.clock = lambda: now["t"]
+    lv.sleep = lambda s: now.__setitem__("t", now["t"] + s)
     seen = {}
-    FakeAws.logs__filter_log_events = lambda self, **kw: (seen.update(kw) or {"events": [
-        {"message": "BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_allowed\n"}]})
+
+    def filter_logs(self, **kw):
+        seen.setdefault("startTime", kw["startTime"])
+        rid = seen["invoke"]["messages"][0]["content"][0]["text"].split("note set to ")[1].split(":")[0]
+        return {"events": [{"message": "BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_hook_denied run=direct-aaaaaaaaaaaaaaaa"},
+                           {"message": f"BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_allowed run={rid}"}]}
+    FakeAws.logs__filter_log_events = filter_logs
 
     class DataPlane:
         def invoke_harness(self, **kw):
             seen["invoke"] = kw
-            return {"stream": iter(stream)}
+            ev = _stream(cedar_ran=False)
+            return {"stream": iter(json.loads(json.dumps(ev).replace(TOK["bf_allowed"], tok["bf_allowed"])))}
     try:
         events, res = sb.invoke_probe(lv, state, DataPlane())
     finally:
         del FakeAws.logs__filter_log_events
-    assert seen["invoke"]["harnessArn"] == state["harness"]["arn"]
-    assert len(seen["invoke"]["runtimeSessionId"]) >= 33
-    assert seen["logGroupName"] == "/aws/lambda/bf-spike-b-tool"
-    assert res["tool_log_lines"] == ["bfspikeb___bf_allowed"]
-    assert res["cedar_result"] == "CEDAR_ENFORCED" and res["determined"] and events == stream
+    assert seen["startTime"] == 5000 * 1000, "the log window must start at invoke time, not before"
+    assert len(seen["invoke"]["runtimeSessionId"]) >= 33 and res["run_id"].startswith("harness-")
+    assert res["run_id"] in seen["invoke"]["messages"][0]["content"][0]["text"]
+    assert res["log_counts"] == {"bf_allowed": 1, "bf_hook_denied": 0, "bf_cedar_denied": 0}
+    assert res["logs_settled"] and res["hook_result"] == "HOOK_DENIED" and res["cedar_result"] == "CEDAR_ENFORCED"
+
+
+def test_invoke_model_permission_is_the_chosen_model_only(live, rendered):
+    """Review item 4: InvokeModel only on BF_MODEL_ID's profile and its foundation models."""
+    st = next(s for s in rendered["iam_harness_policy.json"]["Statement"] if s["Sid"] == "BedrockModelInvocation")
+    assert st["Resource"] == sorted([PROFILE_ARN] + HAIKU_MODEL_ARNS)
+    assert not any("*" in r for r in st["Resource"])
+    for bad in ([], ["arn:aws:bedrock:*::foundation-model/*"], [f"arn:aws:bedrock:us-east-1:{ACCT}:inference-profile/*"]):
+        with pytest.raises(sb.SpikeError):
+            sb.harness_policy(ACCT, bad)
+    aws, lv = live
+    seen = {}
+    orig = FakeAws.iam__put_role_policy
+    FakeAws.iam__put_role_policy = lambda self, RoleName, PolicyName, PolicyDocument: (
+        seen.__setitem__(RoleName, json.loads(PolicyDocument)) or orig(self, RoleName=RoleName, PolicyName=PolicyName))
+    try:
+        lv.setup(ACCT, "us.anthropic.claude-haiku-5-5")
+    finally:
+        FakeAws.iam__put_role_policy = orig
+    live_st = next(s for s in seen[sb.HARNESS_ROLE]["Statement"] if s["Sid"] == "BedrockModelInvocation")
+    assert live_st["Resource"] == sorted([PROFILE_ARN] + HAIKU_MODEL_ARNS)
+
+
+def test_teardown_reports_untagged_runtime_log_groups(live):
+    """Review item 5: harness-created runtime log groups are reported (never silently left)."""
+    aws, lv = live
+    lv.setup(ACCT, "us.anthropic.claude-haiku-5-5")
+    hid = next(iter(aws.harnesses))
+    g1 = f"/aws/bedrock-agentcore/runtimes/{hid}-DEFAULT"
+    g2 = "/aws/bedrock-agentcore/runtimes/harness_bf_spike_b-xyz-DEFAULT"
+    other = "/aws/bedrock-agentcore/runtimes/someone_else-DEFAULT"
+    for g in (g1, g2, other):
+        aws.logs[g] = {}
+    rec = lv.teardown(ACCT)
+    assert rec["untagged_runtime_log_groups"] == sorted([g1, g2])
+    assert g1 in aws.logs and g2 in aws.logs and other in aws.logs, "untagged groups are never deleted"
+    assert f"runtime-log-group/{g1} (untagged)" in rec["left"] and rec["tagged_resources_left"] == 0
+    assert "delete-log-group" in rec["runtime_log_group_note"]
+
+
+@pytest.mark.parametrize("cmd,approval", [("setup", "create-spike-b"), ("teardown", "teardown-spike-b")])
+def test_python_entry_point_needs_approval_before_any_aws_call(tmp_path, monkeypatch, cmd, approval):
+    """Review item 6: running spike_b.py directly cannot skip I_APPROVE."""
+    monkeypatch.setattr(sb, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(sb, "RESULTS", tmp_path / "results")
+    made = []
+    argv = [cmd, "--account-id", ACCT] + (["--model-id", "us.anthropic.claude-haiku-5-5"] if cmd == "setup" else [])
+    monkeypatch.delenv("I_APPROVE", raising=False)
+    assert sb.main(argv, client_factory=lambda: made.append(1) or FakeAws()) == 1 and not made
+    monkeypatch.setenv("I_APPROVE", "something-else")
+    assert sb.main(argv, client_factory=lambda: made.append(1) or FakeAws()) == 1 and not made
+    monkeypatch.setenv("I_APPROVE", approval)
+    assert sb.main(argv, client_factory=FakeAws) == 0
+
+
+@pytest.mark.parametrize("caller,org,env,ok", [
+    (f"arn:aws:sts::{ACCT}:assumed-role/Admin/me", "none", {}, True),
+    (f"arn:aws:sts::{ACCT}:assumed-role/Admin/me", "member", {}, True),
+    (f"arn:aws:iam::{ACCT}:root", "none", {}, False),
+    (f"arn:aws:sts::{ACCT}:assumed-role/Admin/me", "mgmt", {}, False),
+    (f"arn:aws:sts::{ACCT}:assumed-role/Admin/me", "mgmt", {"BF_SPIKE_B_IN_MANAGEMENT": "yes"}, True),
+])
+def test_python_guard_root_and_management(monkeypatch, caller, org, env, ok):
+    """Review item 6: root and the management account are refused in Python too."""
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("I_APPROVE", raising=False)
+    aws = FakeAws()
+    aws.caller_arn, aws.org = caller, org
+    lv = sb.Live(aws)
+    if ok:
+        lv.guard(ACCT, "direct")
+    else:
+        with pytest.raises(sb.SpikeError):
+            lv.guard(ACCT, "direct")
+
+
+def test_python_guard_errors_and_account_mismatch():
+    aws = FakeAws()
+    aws.org = "denied"
+    with pytest.raises(ClientError):
+        sb.Live(aws).guard(ACCT, "direct")
+    with pytest.raises(sb.SpikeError, match="not --account-id"):
+        sb.Live(FakeAws()).guard("210987654321", "direct")
+
+
+def test_teardown_entry_point_refuses_root(tmp_path, monkeypatch):
+    monkeypatch.setattr(sb, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setenv("I_APPROVE", "teardown-spike-b")
+    aws = FakeAws()
+    aws.caller_arn = f"arn:aws:iam::{ACCT}:root"
+    assert sb.main(["teardown", "--account-id", ACCT], client_factory=lambda: aws) == 1
+    assert aws.calls == []
+
+
+def test_tool_name_alone_is_not_denial_evidence():
+    """A success result that only names bf_cedar_denied (which contains "denied") is no denial."""
+    ev = _stream(cedar_ran=False, cedar_error=False)
+    ev = ev[:-1] + _result(4, 5, "bfspikeb___bf_cedar_denied returned nothing") + ev[-1:]
+    assert sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    ev = _stream(cedar_ran=False, cedar_error=False)
+    ev = ev[:-1] + _result(4, 5, "Tool call not authorized by policy") + ev[-1:]
+    assert sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)["cedar_result"] == "CEDAR_ENFORCED"
