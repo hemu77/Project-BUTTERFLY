@@ -355,3 +355,50 @@ def test_exact_usage_releases_only_unused_reservation():
     model = BedrockModel(StubClient([reply("a", i=0, o=1), reply("b", i=0, o=1)]), budget)
     assert model.complete("x") == "a" and model.complete("x") == "b"
     assert budget.calls == 2 and budget.confirmed_units == 10 and budget.uncertain_units == 0
+
+
+# --- smoke selector and output safety ---
+
+def test_only_selects_exact_fixtures(monkeypatch, tmp_path):
+    monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
+    monkeypatch.setattr(eval_claims, "make_bedrock_model", _scripted)
+    out = tmp_path / "smoke.json"
+    assert eval_claims.main(["--live", "--only", "01_delete_lambdas.json", "--out", str(out)]) == 0
+    r = json.loads(out.read_text())
+    assert r["selected"] == ["01_delete_lambdas.json"] and r["tickets"] == 1 and r["calls"] == 1
+    assert r["correct"] == 1 and "commit" in r
+
+
+@pytest.mark.parametrize("only", [["nope.json"], ["01_delete_lambdas.json", "01_delete_lambdas.json"],
+                                  ["01_delete_lambdas"]])
+def test_only_rejects_unknown_or_duplicate(monkeypatch, only):
+    monkeypatch.setattr(eval_claims, "make_bedrock_model",
+                        lambda *a, **k: pytest.fail("client built for a bad selection"))
+    args = []
+    for o in only:
+        args += ["--only", o]
+    assert eval_claims.main(args) == 2
+    monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
+    assert eval_claims.main(["--live", *args]) == 2
+
+
+def test_live_refuses_to_overwrite_output(monkeypatch, tmp_path):
+    monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
+    monkeypatch.setattr(eval_claims, "make_bedrock_model",
+                        lambda *a, **k: pytest.fail("client built although output exists"))
+    out = tmp_path / "r.json"
+    out.write_text("{}")
+    assert eval_claims.main(["--live", "--out", str(out)]) == 2
+    assert out.read_text() == "{}"
+
+
+def test_only_bounds_the_call_cap(monkeypatch, tmp_path):
+    seen = {}
+
+    def factory(budget):
+        seen["max_calls"] = budget.max_calls
+        return _scripted(budget)
+    monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
+    monkeypatch.setattr(eval_claims, "make_bedrock_model", factory)
+    eval_claims.main(["--live", "--only", "02_update_memory.json", "--out", str(tmp_path / "x.json")])
+    assert seen["max_calls"] == 1

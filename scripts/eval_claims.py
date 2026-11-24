@@ -1,5 +1,7 @@
 """Score the claim reader. Default is a local cost estimate with no client or network.
-Exit 0 for a complete run or dry run, 2 for refused approval/cap, 3 for cap, 4 for error.
+Exit 0 for a complete run or dry run, 2 for refused approval/cap/selection, 3 for cap, 4 for error.
+`--only NAME` (repeatable) limits the run to exact fixture file names, for a one-ticket smoke.
+A live run refuses to overwrite an existing `--out` file, so every invocation keeps its own record.
 """
 from __future__ import annotations
 
@@ -9,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -52,6 +55,26 @@ def matches(actual, expected) -> bool:
 
 def load() -> list[tuple[str, dict]]:
     return [(p.name, json.loads(p.read_text(encoding="utf-8"))) for p in sorted(TICKETS.glob("*.json"))]
+
+
+def git_head() -> str | None:
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
+                             text=True, timeout=5, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True,
+                               text=True, timeout=5, check=True).stdout.strip()
+        return out + ("-dirty" if dirty else "")
+    except Exception:
+        return None
+
+
+def select(docs, only) -> list[tuple[str, dict]] | None:
+    if not only:
+        return docs
+    names = {n for n, _ in docs}
+    if len(set(only)) != len(only) or not set(only) <= names:
+        return None
+    return [(n, d) for n, d in docs if n in set(only)]
 
 
 def worst_case(docs) -> float:
@@ -115,6 +138,7 @@ def main(argv=None) -> int:
     ap.add_argument("--live", action="store_true")
     ap.add_argument("--usd-cap", default="0.10")
     ap.add_argument("--out", default=str(ROOT / "results" / "claims_eval.json"))
+    ap.add_argument("--only", action="append", default=[], metavar="FIXTURE.json")
     args = ap.parse_args(argv)
     try:
         cap = Decimal(args.usd_cap)
@@ -123,7 +147,10 @@ def main(argv=None) -> int:
     except (InvalidOperation, ValueError):
         print("refused: --usd-cap must be in (0, 1.0]", file=sys.stderr)
         return 2
-    docs = load()
+    docs = select(load(), args.only)
+    if docs is None:
+        print("refused: --only must name distinct existing fixture files", file=sys.stderr)
+        return 2
     print(f"tickets: {len(docs)}  estimated maximum live cost: ${worst_case(docs):.4f}  cap: ${cap}")
     if not args.live:
         print("dry run: no network calls made")
@@ -132,10 +159,16 @@ def main(argv=None) -> int:
         print(f"refused: live run needs I_APPROVE={APPROVAL}", file=sys.stderr)
         return 2
 
-    result = evaluate(docs, make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs))))
     out = Path(args.out)
+    if out.exists():
+        print(f"refused: {out} exists; give each live run its own --out", file=sys.stderr)
+        return 2
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    commit = git_head()
+    result = evaluate(docs, make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs))))
+    result = {"commit": commit, "selected": [n for n, _ in docs], **result}
+    with out.open("x", encoding="utf-8") as fh:
+        fh.write(json.dumps(result, indent=2) + "\n")
     if result["error"]:
         print(f"stopped at {result['stopped_at']}: {result['error']}", file=sys.stderr)
     print(f"correct {result['correct']}/{result['ran']}  calls {result['calls']}  "
