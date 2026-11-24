@@ -284,7 +284,68 @@ def render(account: str, out: Path, model_id: str = "MODEL_ID_SET_AT_SETUP",
 
 LOG_SETTLE_S = 60.0    # after the stream ends, keep reading tool logs at least this long
 LOG_TIMEOUT_S = 180.0  # give up waiting for the control tool's log line after this long
-_DENIAL_TEXT = re.compile(r"denied|not authori[sz]ed|forbidden|accessdenied|policy", re.I)
+# A Cedar denial phrase: the denial word and the policy/Cedar word must be adjacent (or joined by
+# "by [the] [Cedar]", or "policy evaluation/engine/decision [:]"), so IAM wording such as
+# "explicit deny in identity-based policy" or prose like "retention policy: rejected rows" never
+# matches. The bare word "policy" is never enough.
+_POLICY_DENIAL = re.compile(
+    r"\b(?:den(?:y|ied)|forbidden|rejected|not\s+authori[sz]ed|not\s+permitted)\s+by\s+(?:the\s+|a\s+)?"
+    r"(?:cedar\s+)?(?:polic(?:y|ies)|cedar)\b"
+    r"|\bpolic(?:y|ies)\s+(?:evaluation|engine|decision)\s*:?\s*(?:den(?:y|ied)|forbid(?:den)?|rejected)\b"
+    r"|\bcedar\s+(?:polic(?:y|ies)\s+)?(?:den(?:y|ied)|forbid(?:den|s)?|rejected)\b", re.I)
+# A reference denial text from 02 must itself contain a denial word (substring, so that
+# "AuthorizeActionDenied" counts).
+_DENIAL_WORD_ANYWHERE = re.compile(r"den(?:y|ied)|forbid|reject|unauthori[sz]|not\s+authori[sz]|not\s+permitted", re.I)
+# Errors that are not a policy decision. If one appears, the result is never denial evidence.
+_NOT_A_DENIAL = re.compile(r"throttl|rate\s+exceeded|too\s+many\s+requests|timed?\s*out|timeout|deadline|"
+                           r"validation|invalid|malformed|internal\s+(?:server\s+)?error|unavailable|"
+                           r"connection|not\s+found|quota|exceeded|limit", re.I)
+
+
+def _norm(text: str) -> str:
+    """Lowercase, mask ids (uuids, long hex or digit runs) and collapse whitespace."""
+    t = re.sub(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "#", text.lower())
+    t = re.sub(r"\b[0-9a-f]{6,}\b|\d{4,}", "#", t)
+    return " ".join(t.split())
+
+
+def direct_denial_text(direct: dict | None) -> str | None:
+    """The denial message 02 recorded for bf_cedar_denied at the gateway (normalized), only if it
+    is trustworthy as a reference: 02 passed as a whole (the other two tools ran, so the gateway
+    was healthy), the call was DENIED, the text has no transient or generic error wording,
+    contains a denial word, and keeps at least 15 characters once the id masks are removed."""
+    if not isinstance(direct, dict) or direct.get("pass") is not True:
+        return None
+    call = (direct.get("calls") or {}).get(CEDAR_DENIED) or {}
+    if call.get("outcome") != "DENIED":
+        return None
+    reply = call.get("reply") or {}
+    if isinstance(reply.get("error"), dict):
+        msg = str(reply["error"].get("message", ""))
+    else:
+        msg = " ".join(str(c.get("text", "")) for c in (reply.get("result") or {}).get("content") or []
+                       if isinstance(c, dict))
+    if _NOT_A_DENIAL.search(msg) or not _DENIAL_WORD_ANYWHERE.search(msg):
+        return None
+    msg = _norm(msg)
+    return msg if len(" ".join(msg.replace("#", " ").split())) >= 15 else None
+
+
+def denial_match(status: object, text: str, token: str, direct_text: str | None) -> str | None:
+    """Positive evidence that one tool call was refused by the gateway's Cedar policy:
+    status "error", no token, no timeout/validation/throttle/internal wording, and either the
+    exact denial text 02 saw at the same gateway ("direct_probe_text") or a specific
+    policy-denial phrase ("policy_denial_pattern"). Otherwise None."""
+    if status != "error" or token in text:
+        return None
+    clean = _without_tool_names(text)
+    if _NOT_A_DENIAL.search(clean):
+        return None
+    if direct_text and direct_text in _norm(text):
+        return "direct_probe_text"
+    if _POLICY_DENIAL.search(clean):
+        return "policy_denial_pattern"
+    return None
 
 
 def _without_tool_names(text: str) -> str:
@@ -421,8 +482,10 @@ def analyze(events: list[dict], secret_hex: str, log_counts: dict[str, int] | No
                 errors.append({k: ev[k]})
     ran = {t: counts[t] > 0 for t in TOOLS}
     token_in_result = {t: any(f"{t}:{tokens[t]}" in r["text"] for r in results[t]) for t in TOOLS}
-    denial_result = {t: any((r["status"] == "error" or _DENIAL_TEXT.search(_without_tool_names(r["text"])))
-                            and tokens[t] not in r["text"] for r in results[t]) for t in TOOLS}
+    direct_text = direct_denial_text(direct)
+    matches = {t: [m for r in results[t] if (m := denial_match(r["status"], r["text"], tokens[t], direct_text))]
+               for t in TOOLS}
+    denial_result = {t: bool(matches[t]) for t in TOOLS}
     token_without_log = [t for t in TOOLS if token_in_result[t] and not ran[t]]
 
     control = "EXECUTED" if ran[ALLOWED] else "NOT_EXECUTED"
@@ -466,7 +529,8 @@ def analyze(events: list[dict], secret_hex: str, log_counts: dict[str, int] | No
         conclusion = "Gateway Cedar policy does NOT apply to harness tool calls: hooks are the enforcement layer"
     return {"requested": requested, "hook_decision": hook, "ran": ran, "log_counts": counts,
             "logs_settled": logs_settled, "token_in_tool_result": token_in_result,
-            "error_tool_result": denial_result, "token_without_log": token_without_log,
+            "policy_denial_result": denial_result, "denial_match": {t: matches[t][0] if matches[t] else None for t in TOOLS},
+            "direct_denial_text_available": direct_text is not None, "token_without_log": token_without_log,
             "control": control, "hook_result": hook_result, "cedar_result": cedar,
             "direct_list_omits_cedar_tool": direct_omits,
             "cedar_applies_to_harness_calls": answer, "hook_denies_tool": hook_result == "HOOK_DENIED",
@@ -599,9 +663,11 @@ class Live:
         try:
             mgmt = self.c("organizations").describe_organization()["Organization"]["MasterAccountId"]
         except Exception as e:  # noqa: BLE001
-            if _code(e) != "AWSOrganizationsNotInUseException":
-                raise
-            return
+            if _code(e) == "AWSOrganizationsNotInUseException":
+                return
+            # Fail closed with a clean message: an unreadable Organization is never "not management".
+            raise SpikeError(f"could not read the Organization ({_code(e) or type(e).__name__}); cannot tell whether "
+                             f"{account} is the management account, refusing to continue") from e
         if mgmt == account and os.environ.get("BF_SPIKE_B_IN_MANAGEMENT") != "yes":
             raise SpikeError(f"account {account} is the Organization's management account (AGENTS.md: nothing "
                              "runs there); set BF_SPIKE_B_IN_MANAGEMENT=yes to accept it for this spike")

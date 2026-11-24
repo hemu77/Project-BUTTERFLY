@@ -1022,10 +1022,12 @@ def test_python_guard_root_and_management(monkeypatch, caller, org, env, ok):
 
 
 def test_python_guard_errors_and_account_mismatch():
+    """Re-review item 2: an unreadable Organization fails closed with a clean SpikeError."""
     aws = FakeAws()
     aws.org = "denied"
-    with pytest.raises(ClientError):
+    with pytest.raises(sb.SpikeError, match="could not read the Organization \\(AccessDeniedException\\)") as ei:
         sb.Live(aws).guard(ACCT, "direct")
+    assert isinstance(ei.value.__cause__, ClientError)
     with pytest.raises(sb.SpikeError, match="not --account-id"):
         sb.Live(FakeAws()).guard("210987654321", "direct")
 
@@ -1044,6 +1046,136 @@ def test_tool_name_alone_is_not_denial_evidence():
     ev = _stream(cedar_ran=False, cedar_error=False)
     ev = ev[:-1] + _result(4, 5, "bfspikeb___bf_cedar_denied returned nothing") + ev[-1:]
     assert sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    # Re-review item 1: denial wording with a SUCCESS status is not a denial.
     ev = _stream(cedar_ran=False, cedar_error=False)
     ev = ev[:-1] + _result(4, 5, "Tool call not authorized by policy") + ev[-1:]
-    assert sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)["cedar_result"] == "CEDAR_ENFORCED"
+    r = sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True)
+    assert r["cedar_result"] == "NO_DENIAL_EVIDENCE" and not r["determined"]
+
+
+
+def _cedar_result_for(text, status="error", direct=None):
+    ev = _stream(cedar_ran=False, cedar_error=False)
+    ev = ev[:-1] + _result(4, 5, text, status) + ev[-1:]
+    return sb.analyze(ev, SECRET, LOG_ALL, logs_settled=True, direct=direct)
+
+
+@pytest.mark.parametrize("text,status", [
+    ("Tool call timed out after 30 seconds", "error"),
+    ("Request timeout while calling target", "error"),
+    ("ValidationException: 1 validation error detected: Value at 'note' failed", "error"),
+    ("ThrottlingException: Rate exceeded", "error"),
+    ("Too many requests, please slow down", "error"),
+    ("InternalServerException: internal error", "error"),
+    ("Something went wrong", "error"),                          # error, but nothing about a policy
+    ("Access denied", "error"),                                 # denial word without policy/Cedar
+    ("Policy evaluation timed out", "error"),                   # mentions policy, but a timeout
+    ("See our privacy policy for details", "success"),
+    ("See our privacy policy for details", "error"),            # "policy" alone is not a denial
+    ("Denied by policy", "success"),
+    ("Tool execution denied: Policy evaluation denied", "success"),
+])
+def test_only_an_error_with_a_policy_denial_counts(text, status):
+    """Re-review item 1: timeouts, validation errors, throttles and any success reply are
+    NO_DENIAL_EVIDENCE and never determined."""
+    r = _cedar_result_for(text, status)
+    assert r["cedar_result"] == "NO_DENIAL_EVIDENCE", text
+    assert r["cedar_applies_to_harness_calls"] is None and not r["determined"]
+
+
+@pytest.mark.parametrize("text", [
+    "Tool execution denied: Policy evaluation denied",
+    "Forbidden by Cedar policy bf_spike_b_forbid",
+    "The policy engine denied this action",
+    "Request not authorized by policy",
+])
+def test_error_with_policy_denial_phrase_counts(text):
+    r = _cedar_result_for(text)
+    assert r["cedar_result"] == "CEDAR_ENFORCED" and r["denial_match"]["bf_cedar_denied"] == "policy_denial_pattern"
+
+
+DIRECT_DENIED = {"gateway_id": "g", "pass": True, "tools_list": [], "calls": {"bf_cedar_denied": {
+    "outcome": "DENIED", "reply": {"jsonrpc": "2.0", "id": 4, "error": {
+        "code": -32002, "message": "AuthorizeActionDenied for request 3f2a9c1e-1111-2222-3333-444455556666"}}}}}
+
+
+def test_denial_text_recorded_by_02_is_matched():
+    """Re-review item 1: the gateway's own denial text from 02 (same gateway) is the preferred
+    evidence; ids in it are masked so a different request id still matches."""
+    text = "Error calling tool: AuthorizeActionDenied for request 0b7d2e44-aaaa-bbbb-cccc-ddddeeeeffff"
+    r = _cedar_result_for(text, direct=DIRECT_DENIED)
+    assert r["cedar_result"] == "CEDAR_ENFORCED" and r["denial_match"]["bf_cedar_denied"] == "direct_probe_text"
+    assert r["direct_denial_text_available"] is True
+    # Without 02's text this wording is not a recognised policy denial.
+    assert _cedar_result_for(text)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    # Same text with a success status, or with a timeout, is still no evidence.
+    assert _cedar_result_for(text, "success", DIRECT_DENIED)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    assert _cedar_result_for(text + " (timed out)", direct=DIRECT_DENIED)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+
+
+def test_direct_denial_text_needs_a_denied_outcome():
+    allowed = json.loads(json.dumps(DIRECT_DENIED))
+    allowed["calls"]["bf_cedar_denied"]["outcome"] = "ALLOWED"
+    assert sb.direct_denial_text(allowed) is None and sb.direct_denial_text(None) is None
+    assert sb.direct_denial_text(DIRECT_DENIED) == "authorizeactiondenied for request #"
+
+
+def test_organizations_error_gives_a_clean_message_from_main(tmp_path, monkeypatch, capsys):
+    """Re-review item 2: AccessDenied on describe-organization -> exit 1 and an ERROR line,
+    not a traceback; nothing is created."""
+    monkeypatch.setattr(sb, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setenv("I_APPROVE", "create-spike-b")
+    aws = FakeAws()
+    aws.org = "denied"
+    rc = sb.main(["setup", "--account-id", ACCT, "--model-id", "us.anthropic.claude-haiku-5-5"],
+                 client_factory=lambda: aws)
+    assert rc == 1 and aws.calls == []
+    assert "ERROR: could not read the Organization (AccessDeniedException)" in capsys.readouterr().err
+
+
+
+def _direct_with(message, passed=True):
+    d = json.loads(json.dumps(DIRECT_DENIED))
+    d["pass"] = passed
+    d["calls"]["bf_cedar_denied"]["reply"]["error"]["message"] = message
+    return d
+
+
+@pytest.mark.parametrize("direct_msg,harness_msg", [
+    ("Service quota exceeded for account", "Service quota exceeded for account"),
+    ("An error occurred while calling the tool", "An error occurred while calling the tool"),
+    ("Tool failed: deadbeef00 12345", "Tool failed: abcdef123456 99999"),
+    ("request 1111 2222 3333 4444", "request 1234 5678 9012 3456"),
+])
+def test_generic_or_transient_02_errors_are_no_reference(direct_msg, harness_msg):
+    """Third review item 1: a generic, transient or mostly-id 02 error must never become the
+    reference denial text."""
+    d = _direct_with(direct_msg)
+    assert sb.direct_denial_text(d) is None
+    r = _cedar_result_for(harness_msg, direct=d)
+    assert r["cedar_result"] == "NO_DENIAL_EVIDENCE" and not r["determined"]
+    assert r["direct_denial_text_available"] is False
+
+
+def test_02_text_needs_02_to_have_passed():
+    """Third review item 1: if 02 did not pass, its denial text is not a reference."""
+    text = "Error calling tool: AuthorizeActionDenied for request 0b7d2e44-aaaa-bbbb-cccc-ddddeeeeffff"
+    for passed in (False, None):
+        d = _direct_with("AuthorizeActionDenied for request 3f2a9c1e-1111-2222-3333-444455556666", passed)
+        assert sb.direct_denial_text(d) is None
+        assert _cedar_result_for(text, direct=d)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    del_pass = json.loads(json.dumps(DIRECT_DENIED))
+    del del_pass["pass"]
+    assert sb.direct_denial_text(del_pass) is None
+
+
+@pytest.mark.parametrize("text", [
+    "User is not authorized to perform: lambda:InvokeFunction with an explicit deny in identity-based policy",
+    "Our retention policy: rejected rows are kept for 30 days",
+    "Denied: see the security policy",
+    "Rejected rows follow the policy",
+])
+def test_policy_word_near_a_denial_word_is_not_enough(text):
+    """Third review item 2: the denial and the policy/Cedar word must be adjacent."""
+    assert sb._POLICY_DENIAL.search(text) is None
+    assert _cedar_result_for(text)["cedar_result"] == "NO_DENIAL_EVIDENCE"
