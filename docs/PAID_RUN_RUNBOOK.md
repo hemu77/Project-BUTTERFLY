@@ -32,7 +32,9 @@ correctly. Stop if anything is off.
 ```
 I_APPROVE=paid-bedrock-eval scripts/bedrock_eval_role.sh run --live --out results/claims_eval_r1.json
 ```
-Each run refuses to overwrite an existing output and records the commit it ran. Repeats use
+Leave `--usd-cap` at its default ($0.10). Commit `results/claims_smoke.json` before this step so
+the run records a clean commit (a `-dirty` suffix means uncommitted files were present). Each run
+refuses to overwrite an existing output and records the commit it ran. Repeats use
 `_r2` … `_r5`, only after the human approves them.
 
 ## 4. Clean up
