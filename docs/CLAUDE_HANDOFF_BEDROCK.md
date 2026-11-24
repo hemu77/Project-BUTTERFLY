@@ -1,0 +1,20 @@
+# Claude handoff for the paid claim-reader evaluation
+
+The original review at `84d8239` found that an empty claim object earned credit on 11 model-called refusal tickets, one SDK request could retry, and a timeout could be reported as zero spend. This PR fixes those issues on top of `spike-a/trusted-runner`. Please review the exact PR head, apply any minor fixes to this branch, rerun the offline checks, and merge into the spike branch when green. Review any new changes against the same approval criteria. Merging the code and starting a paid run are separate decisions.
+
+## What changed
+
+- The grader distinguishes a ticket refused before inference, explicit model abstention, malformed output, a schema-valid proposal rejected by grounding, and an accepted proposal. It reports model accuracy over attempted calls separately from the end-to-end gate score and retains the complete reply within the reader's size limit. An invalid completion or missing terminal status earns no credit.
+- The production factory pins one total SDK attempt, a 600-token output limit and the model profile. The ledger counts the send and reserves its exposure before calling the transport. Valid usage replaces the reservation. A timeout or unusable usage stops evaluation and keeps that reservation under `uncertain_usd`. Reported token cost and outstanding reservations sum to `usd`.
+- Reservations use integer units of $0.0000001, one input token per UTF-8 byte plus a 1,024-token framing allowance, and the full output allowance. This is a local guard at the recorded rates. AWS pricing, framing, and the final invoice require independent confirmation. Unexpected usage above the assumed envelope stops further sends and is reported at its actual token count.
+
+## Re-review offline
+
+Run `python -m pytest -q tests/test_bedrock_model.py tests/test_claim_reader.py`, `python scripts/eval_claims.py`, and the repository suite with networking disabled. The dry run on this corpus prints 30 tickets, $0.0158 estimated maximum and a $0.10 cap. One ticket is rejected before inference. The regressions cover malformed refusals, missing stop reasons, SDK retries, exact-cap rounding, ambiguous billing after timeouts and model proposals with an extra qualifier. The PR conversation identifies the immutable SHA and both Astra verdicts.
+
+## Before anyone spends money
+
+1. The review brief requires Fable and the second reviewer to approve the same code revision. Record those decisions and the human's consent for the exact scope and aggregate budget. A change after approval needs review on the new SHA. The approval environment variable alone does not attest to those decisions.
+2. The original brief reported an outstanding Anthropic agreement. The account operator should confirm agreement, access to the US inference profile, and the current input/output prices for that profile in the intended account and region. Use short-lived credentials scoped to the inference operation and required model resources. Keep the root session out of the run. Account access, pricing and billing alerts were not checked during this offline work.
+3. The current CLI runs the entire corpus. A real one-ticket smoke requires a separately reviewed selector or harness. Start with one approved smoke and reconcile its usage and billing before approving the full batch. Each invocation starts a new local budget. Five $0.10 runs can commit $0.50 in total, plus a separate smoke. A timeout leaves uncertain spend; reconcile before rerunning. Preserve distinct output files for each invocation.
+4. For judge evidence, retain the commit, profile, fixture labels, per-ticket results and positive controls. Replay the same saved reply with and without grounding, include an independently labelled scope-widening case, and demonstrate that a legitimate confirmed control can proceed. Five repeats measure stability on 30 distinct tickets. The claim reader proposes only; the paid inference evaluation does not exercise credential issuance or apply.

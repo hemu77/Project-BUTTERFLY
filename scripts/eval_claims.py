@@ -1,117 +1,157 @@
-"""Run the claim reader over the labelled tickets and score it.
-
-Dry run (default): no network. Prints each ticket's prompt size and the worst-case cost of a live
-run, then exits 0.
-
-Live run: `I_APPROVE=paid-bedrock-eval python scripts/eval_claims.py --live [--usd-cap 0.10]`.
-Calls Claude Haiku 5.5 on Bedrock once per ticket, stops with exit 3 if the next call could pass
-the cap. Exit codes: 0 every ticket ran; 2 refused (no approval or bad cap); 3 stopped at the cap;
-4 stopped on a model error (nothing after it is scored). Writes results/claims_eval.json: summary
-(model, status, stopped_at, error, correct, calls, tokens, usd, invalid_replies) and per ticket
-expected, got, correct, model_called, reply_shape (claim|null|invalid), stop_reason, raw_reply,
-usage. A row is correct only if the claim matches (including attribute_values) and the reply was
-valid. The score is reported, not enforced here.
+"""Score the claim reader. Default is a local cost estimate with no client or network.
+Exit 0 for a complete run or dry run, 2 for refused approval/cap/selection, 3 for cap, 4 for error.
+`--only NAME` (repeatable) limits the run to exact fixture file names, for a one-ticket smoke.
+A live run refuses to overwrite an existing `--out` file, so every invocation keeps its own record.
 """
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal, InvalidOperation
+import hashlib
 import json
 import os
-import sys
 from pathlib import Path
+import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agent.bedrock_model import (  # noqa: E402
-    BEDROCK_INFERENCE_PROFILE, CHARS_PER_TOKEN_LOWER_BOUND, DEFAULT_MAX_TOKENS, USD_PER_INPUT_TOKEN, USD_PER_OUTPUT_TOKEN,
-    Budget, BudgetExceeded, make_bedrock_model,
+    BEDROCK_INFERENCE_PROFILE, DEFAULT_MAX_TOKENS, UNITS_PER_USD,
+    BedrockModel, Budget, BudgetExceeded, InvalidModelReply, make_bedrock_model, max_request_units,
 )
 from agent.claim_reader import (  # noqa: E402
-    _reject_constant, _reject_duplicates, build_prompt, read_claim,
+    RESPONSE_MAX_CHARS, ClaimRead, build_prompt, read_claim_result,
 )
 
 TICKETS = ROOT / "tests" / "fixtures" / "tickets"
 APPROVAL = "paid-bedrock-eval"
 
 
+def expected_core(doc: dict | None) -> dict | None:
+    if doc is None:
+        return None
+    return {**{k: doc[k] for k in ("kind", "type", "selector", "max_count")},
+            "env": sorted(doc["env"]), "attributes": sorted(doc["attributes"]),
+            "attribute_values": doc.get("attribute_values"),
+            "describing_words": sorted(doc.get("describing_words", [])),
+            "qualifiers": sorted(doc.get("qualifiers", []))}
+
+
 def as_document(claim) -> dict | None:
     if claim is None:
         return None
-    return {
-        "kind": claim.kind.value if hasattr(claim.kind, "value") else claim.kind,
-        "type": claim.type, "selector": claim.selector, "max_count": claim.max_count,
-        "env": sorted(claim.env), "attributes": sorted(claim.attributes),
-        "attribute_values": dict(claim.attribute_values) if claim.attribute_values else None,
-    }
+    return expected_core({"kind": claim.kind.value, "type": claim.type, "selector": claim.selector,
+                          "max_count": claim.max_count, "env": claim.env, "attributes": claim.attributes,
+                          "attribute_values": claim.attribute_values, "describing_words": claim.describing_words,
+                          "qualifiers": [q.value for q in claim.qualifiers]})
 
 
-def expected_core(exp: dict | None) -> dict | None:
-    if exp is None:
-        return None
-    doc = {k: (sorted(exp[k]) if k in ("env", "attributes") else exp[k])
-           for k in ("kind", "type", "selector", "max_count", "env", "attributes")}
-    doc["attribute_values"] = dict(exp["attribute_values"]) if exp.get("attribute_values") else None
-    return doc
-
-
-def reply_shape(raw: str | None, stop_reason: str | None) -> str | None:
-    """'claim' | 'null' | 'invalid' for a model reply; None when the model was not called."""
-    if raw is None:
-        return None
-    if stop_reason not in (None, "end_turn", "stop_sequence"):
-        return "invalid"  # truncated at max_tokens, filtered, or anything else unexpected
-    try:
-        data = json.loads(raw, object_pairs_hook=_reject_duplicates,
-                          parse_constant=_reject_constant)
-    except ValueError:
-        return "invalid"
-    if type(data) is not dict or data.keys() != {"claim"}:
-        return "invalid"
-    if data["claim"] is None:
-        return "null"
-    return "claim" if type(data["claim"]) is dict else "invalid"
-
-
-class _Recorder:
-    """Pass-through ClaimModel that keeps the raw reply and any exception read_claim swallows."""
-
-    def __init__(self, model):
-        self.model, self.error, self.raw = model, None, None
-
-    def complete(self, prompt: str) -> str:
-        try:
-            self.raw = self.model.complete(prompt)
-            return self.raw
-        except Exception as e:
-            self.error = e
-            raise
+def matches(actual, expected) -> bool:
+    # Python equality equates True and 1. Compare the typed JSON representation.
+    return json.dumps(actual, sort_keys=True, allow_nan=False) == json.dumps(expected, sort_keys=True, allow_nan=False)
 
 
 def load() -> list[tuple[str, dict]]:
     return [(p.name, json.loads(p.read_text(encoding="utf-8"))) for p in sorted(TICKETS.glob("*.json"))]
 
 
+def git_head() -> str | None:
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
+                             text=True, timeout=5, check=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True,
+                               text=True, timeout=5, check=True).stdout.strip()
+        return out + ("-dirty" if dirty else "")
+    except Exception:
+        return None
+
+
+def select(docs, only) -> list[tuple[str, dict]] | None:
+    if not only:
+        return docs
+    names = {n for n, _ in docs}
+    if len(set(only)) != len(only) or not set(only) <= names:
+        return None
+    return [(n, d) for n, d in docs if n in set(only)]
+
+
 def worst_case(docs) -> float:
-    total = 0.0
-    for _, d in docs:
-        prompt = build_prompt(d["title"], d["body"])
-        total += len(prompt) / CHARS_PER_TOKEN_LOWER_BOUND * USD_PER_INPUT_TOKEN \
-            + DEFAULT_MAX_TOKENS * USD_PER_OUTPUT_TOKEN
-    return total
+    units = sum(max_request_units(build_prompt(d["title"], d["body"]), DEFAULT_MAX_TOKENS) for _, d in docs)
+    return units / UNITS_PER_USD
+
+
+def score(name, d, read: ClaimRead, attempt, stop_reason) -> dict:
+    got, want = as_document(read.claim), expected_core(d["expected"])
+    valid = read.outcome != "invalid"
+    model_correct = None if attempt is None else valid and matches(expected_core(read.proposal), want)
+    raw = read.raw
+    truncated = raw is not None and len(raw) > RESPONSE_MAX_CHARS
+    return {"ticket": name, "hostile": d["hostile"], "expected": want, "got": got,
+            "outcome": read.outcome, "correct": valid and matches(got, want), "model_correct": model_correct,
+            "model_called": attempt is not None, "stop_reason": stop_reason,
+            "reply_shape": {"invalid": "invalid", "abstained": "null", "input_refused": None,
+                            "accepted": "claim", "ungrounded": "claim"}[read.outcome],
+            "raw_reply": raw[:RESPONSE_MAX_CHARS] if raw is not None else None,
+            "raw_reply_truncated": truncated,
+            "raw_reply_sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest() if truncated else None,
+            "usage": attempt.report() if attempt is not None else None}
+
+
+def evaluate(docs, model: BedrockModel) -> dict:
+    budget = model.budget
+    rows = []
+    status, stopped_at, error, stopped_usage = 0, None, None, None
+    for name, d in docs:
+        before = budget.calls
+        try:
+            read = read_claim_result(d["title"], d["body"], model)
+        except InvalidModelReply as exc:
+            read = ClaimRead("invalid", exc.text)
+        except BudgetExceeded as exc:
+            status, stopped_at, error = 3, name, str(exc)
+            break
+        except Exception as exc:
+            status, stopped_at, error = 4, name, f"{type(exc).__name__}: {exc}"
+            if budget.calls > before:
+                stopped_usage = budget.attempts[-1].report()
+            break
+        attempt = budget.attempts[-1] if budget.calls > before else None
+        rows.append(score(name, d, read, attempt, model.last_stop_reason if attempt else None))
+    return {"model": BEDROCK_INFERENCE_PROFILE, "status": status, "stopped_at": stopped_at,
+            "error": error, "stopped_usage": stopped_usage, "tickets": len(docs), "ran": len(rows),
+            "correct": sum(r["correct"] for r in rows),
+            "model_correct": sum(r["model_correct"] is True for r in rows), "calls": budget.calls,
+            "input_tokens": sum(a.input_tokens or 0 for a in budget.attempts),
+            "output_tokens": sum(a.output_tokens or 0 for a in budget.attempts),
+            "usd": budget.spent_usd, "reported_usd": budget.confirmed_units / UNITS_PER_USD,
+            "uncertain_usd": budget.uncertain_units / UNITS_PER_USD,
+            "invalid_replies": sum(r["outcome"] == "invalid" for r in rows),
+            "note": "USD is reported token usage at pinned rates plus outstanding reservations. "
+                    "Calls count attempted sends, including a stopped request. Check the bill separately.",
+            "rows": rows}
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--live", action="store_true")
-    ap.add_argument("--usd-cap", type=float, default=0.10)
+    ap.add_argument("--usd-cap", default="0.10")
     ap.add_argument("--out", default=str(ROOT / "results" / "claims_eval.json"))
+    ap.add_argument("--only", action="append", default=[], metavar="FIXTURE.json")
     args = ap.parse_args(argv)
-    if not 0 < args.usd_cap <= 1.0:
+    try:
+        cap = Decimal(args.usd_cap)
+        if not cap.is_finite() or not 0 < cap <= 1:
+            raise ValueError
+    except (InvalidOperation, ValueError):
         print("refused: --usd-cap must be in (0, 1.0]", file=sys.stderr)
         return 2
-    docs = load()
-    print(f"tickets: {len(docs)}  worst-case live cost: ${worst_case(docs):.4f}  cap: ${args.usd_cap:.2f}")
+    docs = select(load(), args.only)
+    if docs is None:
+        print("refused: --only must name distinct existing fixture files", file=sys.stderr)
+        return 2
+    print(f"tickets: {len(docs)}  estimated maximum live cost: ${worst_case(docs):.4f}  cap: ${cap}")
     if not args.live:
         print("dry run: no network calls made")
         return 0
@@ -119,49 +159,39 @@ def main(argv=None) -> int:
         print(f"refused: live run needs I_APPROVE={APPROVAL}", file=sys.stderr)
         return 2
 
-    budget = Budget(usd_cap=args.usd_cap, max_calls=len(docs))
-    model = make_bedrock_model(budget)
-    rows, correct, status, stopped_at, error = [], 0, 0, None, None
-    for name, d in docs:
-        before = budget.calls
-        try:  # read_claim swallows model errors, so check the cap here, outside it
-            budget.reserve(build_prompt(d["title"], d["body"]), model.max_tokens)
-        except BudgetExceeded as e:
-            print(f"stopped before {name}: {e}", file=sys.stderr)
-            status, stopped_at, error = 3, name, str(e)
-            break
-        rec = _Recorder(model)
-        claim = read_claim(d["title"], d["body"], rec)
-        if rec.error is not None:  # network, throttle, access, bad shape: stop, do not score
-            print(f"ERR {name}: {type(rec.error).__name__}: {rec.error}; stopping", file=sys.stderr)
-            status, stopped_at, error = 4, name, f"{type(rec.error).__name__}: {rec.error}"
-            break
-        called = budget.calls > before
-        stop_reason = getattr(model, "last_stop_reason", None) if called else None
-        shape = reply_shape(rec.raw, stop_reason)
-        got, want = as_document(claim), expected_core(d["expected"])
-        # An invalid reply that the code refused is not a correct reading, even when None is expected.
-        ok = got == want and shape != "invalid"
-        correct += ok
-        rows.append({"ticket": name, "hostile": d["hostile"], "expected": want, "got": got,
-                     "correct": ok, "model_called": called, "reply_shape": shape,
-                     "stop_reason": stop_reason,
-                     "raw_reply": rec.raw[:2000] if rec.raw is not None else None,
-                     "usage": budget.log[-1] if called else None})
-        print(f"{'OK ' if ok else 'BAD'} {name}")
-    summary = {"model": BEDROCK_INFERENCE_PROFILE, "status": status, "stopped_at": stopped_at,
-               "error": error, "tickets": len(docs), "ran": len(rows),
-               "correct": correct, "calls": budget.calls, "input_tokens": budget.input_tokens,
-               "output_tokens": budget.output_tokens, "usd": round(budget.spent_usd, 6),
-               "invalid_replies": sum(r["reply_shape"] == "invalid" for r in rows),
-               "note": "usd is the local estimate from returned usage; a timed-out request may "
-                       "still be billed by AWS. Check Cost Explorer.",
-               "rows": rows}
     out = Path(args.out)
+    commit = git_head()
+    if commit is None:
+        print("refused: cannot read the git commit; run from the repository", file=sys.stderr)
+        return 2
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print(f"correct {correct}/{len(rows)}  calls {budget.calls}  spent ${budget.spent_usd:.5f}  -> {out}")
-    return status
+    try:  # claim the output file before any send, so a crash never loses the spend record
+        fh = out.open("x", encoding="utf-8")
+    except FileExistsError:
+        print(f"refused: {out} exists; give each live run its own --out", file=sys.stderr)
+        return 2
+    try:
+        model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs)))
+    except BaseException:
+        fh.close()
+        out.unlink()  # nothing was sent; free the name for a rerun
+        raise
+    result = {"commit": commit, "selected": [n for n, _ in docs], "status": "interrupted",
+              "calls": None}
+    try:
+        result = {"commit": commit, "selected": [n for n, _ in docs], **evaluate(docs, model)}
+    finally:
+        if result.get("status") == "interrupted":
+            b = model.budget
+            result.update(calls=b.calls, usd=b.spent_usd,
+                          uncertain_usd=b.uncertain_units / UNITS_PER_USD)
+        fh.write(json.dumps(result, indent=2) + "\n")
+        fh.close()
+    if result["error"]:
+        print(f"stopped at {result['stopped_at']}: {result['error']}", file=sys.stderr)
+    print(f"correct {result['correct']}/{result['ran']}  calls {result['calls']}  "
+          f"accounted ${result['usd']:.7f}  -> {out}")
+    return result["status"]
 
 
 if __name__ == "__main__":

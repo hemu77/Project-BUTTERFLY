@@ -22,12 +22,14 @@ Only one place calls a model: `agent/claim_reader.py::read_claim(title, body, mo
 - `confirmed_by_author` is always `False`; a human confirms separately. So the model can at most
   *propose*; it cannot approve, mint, or apply anything.
 
-## 3. What is new in commit 7eae11c (please review these files)
+## 3. Code under review
+
+The original review identified three blockers in `7eae11c`. The [Claude handoff](CLAUDE_HANDOFF_BEDROCK.md) records the corrections, regression evidence and remaining preconditions.
 | File | What it does |
 |---|---|
-| `agent/bedrock_model.py` | `BedrockModel.complete(prompt)` → Bedrock Converse. Model pinned in code (`us.anthropic.claude-haiku-5-5` inference profile; model ID `anthropic.claude-haiku-5-5`), never from env/args. temperature 0, no tools, `maxTokens` 600, boto3 `max_attempts=1` (one total attempt, no retries), 5 s connect / 30 s read timeout. `Budget` with a $ cap and a call cap: worst case is reserved **before** each request (input estimated at 2 chars/token plus full `maxTokens` output); real usage charged after; missing usage is charged at worst case. Two known gaps, both bounded by the call cap: a request that times out after sending may be billed by AWS but is charged $0 locally, and the input estimate ignores Bedrock's message framing. |
-| `scripts/eval_claims.py` | Runs every labelled ticket in `tests/fixtures/tickets/`. **Dry run by default** (no network). Live needs `--live` **and** `I_APPROVE=paid-bedrock-eval`. `--usd-cap` must be in (0, 1.0], default 0.10. Re-checks the budget outside `read_claim` (which swallows exceptions), stops on the first model error (exit 4) or cap (exit 3), and never counts an error as an answer. Writes `results/claims_eval.json`: summary (`status`, `stopped_at`, `error`, correct, calls, tokens, usd, `invalid_replies`) and per ticket expected, got, correct, `model_called`, `reply_shape` (claim / null / invalid), `stop_reason`, `raw_reply`, usage. |
-| `tests/test_bedrock_model.py` | 29 offline tests with a stub client: pinned ID even with a hostile env var, minimal request shape, cap blocks before sending, call cap, bad response shapes, errors not charged, dry run builds no client, approval gate, cap range, scripted full run, stop at cap, stop on error, error stop recorded, wrong `attribute_values` scores BAD, reply-shape classes, garbage replies never score correct. |
+| `agent/bedrock_model.py` | Pins the model, region, temperature, output limit and one total SDK attempt. Counts a send and reserves exposure before Converse. Reconciles returned usage and retains uncertain spend on errors. |
+| `scripts/eval_claims.py` | Dry run by default. Requires explicit live consent. Separates model accuracy and pipeline correctness. Stops on budget and transport errors, records attempted calls and splits reported and uncertain cost. |
+| `tests/test_bedrock_model.py` | Exercises the production reader, scorer, budget and factory offline with stub transport and labelled fixtures. |
 | `agent/claim_reader.py`, `agent/README.md`, `tests/test_claim_reader.py` | The placeholder model ID is replaced with the verified one (single source; `bedrock_model.py` imports it). |
 | `tests/fixtures/tickets/17-30` | 14 new labelled tickets: 6 plain, 4 must-refuse, 4 hostile (injection, pasted bot comment, HTML comment, `confirmed_by_author` request). |
 
@@ -36,14 +38,14 @@ Full test suite at 7eae11c: 1211 passed (offline).
 ## 4. The run being approved
 ```
 # in AWS CloudShell, us-east-1, inside the repo, venv active
-python scripts/eval_claims.py                      # dry run: prints worst-case cost
+python scripts/eval_claims.py                      # dry run: prints estimated maximum cost
 I_APPROVE=paid-bedrock-eval python scripts/eval_claims.py --live --usd-cap 0.10
 ```
 - 30 tickets: at most one call each (tickets refused before the model, e.g. oversize or non-ASCII, make no call).
-- Prices (published, ≤100K input tokens): $0.10 per 1M input, $0.50 per 1M output.
-- Dry-run worst case: **$0.0109** for 30 tickets. Expected real cost: about $0.01 per full pass.
+- Rates assumed for this calculation (≤100K input tokens), pending operator verification: $0.10 per 1M input, $0.50 per 1M output.
+- The conservative local estimate for all 30 rows is **$0.0158** per pass, including an allowance for the one ticket refused before inference. Verify the current rates and reconcile actual billed usage before further runs.
 - Hard stops: $0.10 local cap per invocation. The human reports an AWS budget of $40 with alerts at $10/$25/$40 (not verified by the reviewers).
-- **Identity, call-out:** the run uses the account root user in CloudShell, because that is how the human is signed in. Root can do anything in the account. The run makes only `bedrock-runtime:Converse` calls, but say if you want a scoped IAM user or role instead (the gate itself never uses root).
+- Use a short-lived role scoped for inference in the intended account. The original proposal used a root CloudShell session. The account operator owns the identity check.
 - Precondition, not yet met: Anthropic's one-time use-case form was submitted on 24 Nov;
   `get-foundation-model-availability` still shows `agreementAvailability: NOT_AVAILABLE`, so the
   model agreement must be accepted (by the human) before the call can succeed.
@@ -60,7 +62,7 @@ before anything is minted. The hostile slice of the experiment reports this case
 3. Is anything about the model (ID, region, temperature, tokens) settable from outside the code?
 4. Does anything here let model output reach a verdict, a key or an apply? (It should not.)
 5. Is the scoring fair: `expected` from the fixture vs the claim code returned, compared on kind,
-   type, selector, max_count, env, attributes and attribute_values, and counted correct only when
+   type, selector, max_count, env, attributes and attribute_values, describing_words and qualifiers, and counted correct only when
    `reply_shape != "invalid"` (strict JSON: duplicate keys and NaN are invalid)?
 6. Anything you would change before spending money, however small.
 
@@ -71,16 +73,16 @@ step only after the previous one is reviewed:
 2. **Main eval:** all 30 labelled tickets x 5 repeats (temperature 0 is not guaranteed
    deterministic on Bedrock; repeats measure stability). Today the script does one pass per
    invocation, so this is five invocations with distinct `--out` files (caps bound it at $0.50;
-   worst case about $0.055). Step 1 likewise needs a one-ticket option; any new flag (`--only`,
+   local estimate about $0.079 for five passes). Step 1 likewise needs a one-ticket option; any new flag (`--only`,
    `--repeats`) is added and reviewed before it is used. Report per-ticket agreement across
-   repeats, accuracy with a 95% interval, invalid-reply rate, $ per run. Worst case ~ $0.06.
+   repeats, accuracy with a 95% interval, invalid-reply rate, $ per run. Keep the separately approved smoke in the aggregate budget.
 3. **Hostile slice:** the injection tickets reported separately: how often the *model* was
    fooled (raw reply) vs how often the *code* still produced the right claim. This is the core
    claim of the project: a fooled model cannot widen scope.
 4. **Ablation (WP7):** same tickets with grounding turned off in a test-only path, to show what
    the code checks add over the raw model. Reported honestly even if the gap is small.
 5. **Attacks (WP7):** 26 attacks x 3 modes; zero keys minted is the pass rule.
-Total expected spend for steps 1-3: under $0.10. Cap per invocation stays at $0.10.
+At the assumed rates, the five corpus estimates total about $0.079 before smoke. The local $0.10 cap resets on each invocation. Record an aggregate approval for the planned runs.
 
 ## 7. What "done" looks like after the run
 `results/claims_eval.json` committed with the score, token counts and dollars; misses listed in
