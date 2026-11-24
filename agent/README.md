@@ -37,8 +37,14 @@ ticket's verbs (a small fixed table, used only as a fail-closed guard) must name
 proposed kind. The reader computes the ticket hash over the raw title and body and always sets
 `confirmed_by_author` to False. An attribute and value that the author's own text names, even
 inside an injected instruction, can still be proposed, so author confirmation remains required.
-The model is Claude Haiku 5.5 on Bedrock (`CLAIM_READER_MODEL`); the Bedrock
-model ID is the unset `TODO_BEDROCK_MODEL_ID_HAIKU_5_5` until the human checkpoint.
+The model is Claude Haiku 5.5 on Bedrock (`CLAIM_READER_MODEL`), model ID
+`anthropic.claude-haiku-5-5`, called through the `us.anthropic.claude-haiku-5-5` inference profile.
+
+`agent.bedrock_model.BedrockModel` is the only networked model client. It sends one user message
+(temperature 0, no tools, no retries) and charges a `Budget` with a dollar cap and a call cap:
+before each call the worst case must fit under the cap or nothing is sent. `scripts/eval_claims.py`
+runs the labelled tickets: dry run by default (no network, prints the worst-case cost); a live run
+needs `I_APPROVE=paid-bedrock-eval` and stops at `--usd-cap` (default $0.10).
 
 `agent.report.render_report(effect, verdict)` prints facts computed from the EffectSet and
 Verdict only. Agent findings are the only model text, printed as quoted strings under a fixed label.

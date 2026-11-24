@@ -40,10 +40,10 @@ from engine.types import Action, Claim, Qualifier
 # Model choice is fixed by AGENTS.md and set explicitly, never taken from the environment.
 CLAIM_READER_MODEL = "Claude Haiku 5.5"
 CLAIM_READER_MODEL_PROVIDER = "Amazon Bedrock"
-# TODO(human checkpoint): set the exact Bedrock model ID for Claude Haiku 5.5 from the Bedrock
-# console or `aws bedrock list-foundation-models --region us-east-1`. Do not guess it. While this
-# is None no Bedrock client may be built; tests run only with a fake model client.
-TODO_BEDROCK_MODEL_ID_HAIKU_5_5: str | None = None
+# Bedrock model ID for Claude Haiku 5.5, checked live on 2026-11-24 with
+# `aws bedrock list-foundation-models --region us-east-1`. The networked client lives in
+# agent/bedrock_model.py; tests use only the fake model client.
+BEDROCK_MODEL_ID_HAIKU_5_5 = "anthropic.claude-haiku-5-5"
 
 TITLE_MAX_CHARS = 256
 BODY_MAX_CHARS = 8000
