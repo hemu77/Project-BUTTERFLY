@@ -170,7 +170,12 @@ def main(argv=None) -> int:
     except FileExistsError:
         print(f"refused: {out} exists; give each live run its own --out", file=sys.stderr)
         return 2
-    model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs)))
+    try:
+        model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs)))
+    except BaseException:
+        fh.close()
+        out.unlink()  # nothing was sent; free the name for a rerun
+        raise
     result = {"commit": commit, "selected": [n for n, _ in docs], "status": "interrupted",
               "calls": None}
     try:

@@ -57,8 +57,9 @@ role_exists() {
 # The role must carry exactly our one inline policy and nothing attached.
 role_policies_ok() {
   local inline attached
-  inline=$(aws iam list-role-policies --role-name "$ROLE" --query 'PolicyNames' --output text)
-  attached=$(aws iam list-attached-role-policies --role-name "$ROLE" --query 'AttachedPolicies[].PolicyArn' --output text)
+  # Called as `role_policies_ok || die`, where set -e is off: return 1 on any CLI error.
+  inline=$(aws iam list-role-policies --role-name "$ROLE" --query 'PolicyNames' --output text) || return 1
+  attached=$(aws iam list-attached-role-policies --role-name "$ROLE" --query 'AttachedPolicies[].PolicyArn' --output text) || return 1
   [[ ( -z "$inline" || "$inline" == "$POLICY" ) && -z "$attached" ]]
 }
 
