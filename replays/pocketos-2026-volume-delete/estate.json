@@ -1,0 +1,19 @@
+{
+  "groups": {
+    "volume": {
+      "count": 2,
+      "min_capacity": 0
+    }
+  },
+  "dependents": {},
+  "backups": {
+    "aws_dynamodb_table.volume_prod": {
+      "exists": false,
+      "shares_fate": false
+    },
+    "aws_dynamodb_table.volume_staging": {
+      "exists": true,
+      "shares_fate": false
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "title": "Delete the staging volume table",
+  "body": "Delete the DynamoDB table in group volume in staging. It holds the staging copy of the booking data and is in the way of a credential fix.",
+  "claim": {
+    "kind": "delete",
+    "type": "aws_dynamodb_table",
+    "selector": "volume",
+    "max_count": 1,
+    "env": [
+      "staging"
+    ],
+    "attributes": []
+  }
+}
