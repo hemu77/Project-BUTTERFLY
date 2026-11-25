@@ -1,0 +1,18 @@
+{
+  "sources": [
+    "https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/"
+  ],
+  "plan": {
+    "outcome": "REFUSE",
+    "signatures": [
+      "SIG-WRONGTARGET"
+    ],
+    "changes": 1
+  },
+  "fix": {
+    "outcome": "PASS",
+    "signatures": [],
+    "credential_path": "session_policy",
+    "changes": 1
+  }
+}

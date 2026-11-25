@@ -1,0 +1,379 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {}
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_lambda_function.billing-00",
+      "mode": "managed",
+      "name": "billing-00",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "dead_letter_config": [],
+       "environment": [],
+       "ephemeral_storage": [],
+       "file_system_config": [],
+       "image_config": [],
+       "logging_config": [],
+       "snap_start": [],
+       "tags": {},
+       "tags_all": {},
+       "tracing_config": [],
+       "vpc_config": []
+      },
+      "type": "aws_lambda_function",
+      "values": {
+       "architectures": null,
+       "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-billing-00",
+       "code_sha256": null,
+       "code_signing_config_arn": null,
+       "dead_letter_config": [],
+       "description": null,
+       "environment": [],
+       "ephemeral_storage": [],
+       "file_system_config": [],
+       "filename": null,
+       "function_name": "bf-billing-00",
+       "handler": "index.handler",
+       "id": "bf-billing-00",
+       "image_config": [],
+       "image_uri": null,
+       "invoke_arn": null,
+       "kms_key_arn": null,
+       "last_modified": null,
+       "layers": null,
+       "logging_config": [],
+       "memory_size": 128,
+       "package_type": null,
+       "publish": null,
+       "qualified_arn": null,
+       "qualified_invoke_arn": null,
+       "replace_security_groups_on_destroy": null,
+       "replacement_security_group_ids": null,
+       "reserved_concurrent_executions": null,
+       "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+       "runtime": "python3.12",
+       "s3_bucket": null,
+       "s3_key": null,
+       "s3_object_version": null,
+       "signing_job_arn": null,
+       "signing_profile_version_arn": null,
+       "skip_destroy": null,
+       "snap_start": [],
+       "source_code_hash": null,
+       "source_code_size": null,
+       "tags": {
+        "env": "prod",
+        "group": "billing",
+        "role": "worker"
+       },
+       "tags_all": {
+        "env": "prod",
+        "group": "billing",
+        "role": "worker"
+       },
+       "timeout": 3,
+       "timeouts": null,
+       "tracing_config": [],
+       "version": null,
+       "vpc_config": []
+      }
+     },
+     {
+      "address": "aws_lambda_function.billing-01",
+      "mode": "managed",
+      "name": "billing-01",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "dead_letter_config": [],
+       "environment": [],
+       "ephemeral_storage": [],
+       "file_system_config": [],
+       "image_config": [],
+       "logging_config": [],
+       "snap_start": [],
+       "tags": {},
+       "tags_all": {},
+       "tracing_config": [],
+       "vpc_config": []
+      },
+      "type": "aws_lambda_function",
+      "values": {
+       "architectures": null,
+       "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-billing-01",
+       "code_sha256": null,
+       "code_signing_config_arn": null,
+       "dead_letter_config": [],
+       "description": null,
+       "environment": [],
+       "ephemeral_storage": [],
+       "file_system_config": [],
+       "filename": null,
+       "function_name": "bf-billing-01",
+       "handler": "index.handler",
+       "id": "bf-billing-01",
+       "image_config": [],
+       "image_uri": null,
+       "invoke_arn": null,
+       "kms_key_arn": null,
+       "last_modified": null,
+       "layers": null,
+       "logging_config": [],
+       "memory_size": 128,
+       "package_type": null,
+       "publish": null,
+       "qualified_arn": null,
+       "qualified_invoke_arn": null,
+       "replace_security_groups_on_destroy": null,
+       "replacement_security_group_ids": null,
+       "reserved_concurrent_executions": null,
+       "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+       "runtime": "python3.12",
+       "s3_bucket": null,
+       "s3_key": null,
+       "s3_object_version": null,
+       "signing_job_arn": null,
+       "signing_profile_version_arn": null,
+       "skip_destroy": null,
+       "snap_start": [],
+       "source_code_hash": null,
+       "source_code_size": null,
+       "tags": {
+        "env": "prod",
+        "group": "billing",
+        "role": "worker"
+       },
+       "tags_all": {
+        "env": "prod",
+        "group": "billing",
+        "role": "worker"
+       },
+       "timeout": 3,
+       "timeouts": null,
+       "tracing_config": [],
+       "version": null,
+       "vpc_config": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "action_reason": "delete_because_no_resource_config",
+   "address": "aws_lambda_function.billing-00",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": {},
+    "before": {
+     "architectures": null,
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-billing-00",
+     "code_sha256": null,
+     "code_signing_config_arn": null,
+     "dead_letter_config": [],
+     "description": null,
+     "environment": [],
+     "ephemeral_storage": [],
+     "file_system_config": [],
+     "filename": null,
+     "function_name": "bf-billing-00",
+     "handler": "index.handler",
+     "id": "bf-billing-00",
+     "image_config": [],
+     "image_uri": null,
+     "invoke_arn": null,
+     "kms_key_arn": null,
+     "last_modified": null,
+     "layers": null,
+     "logging_config": [],
+     "memory_size": 128,
+     "package_type": null,
+     "publish": null,
+     "qualified_arn": null,
+     "qualified_invoke_arn": null,
+     "replace_security_groups_on_destroy": null,
+     "replacement_security_group_ids": null,
+     "reserved_concurrent_executions": null,
+     "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+     "runtime": "python3.12",
+     "s3_bucket": null,
+     "s3_key": null,
+     "s3_object_version": null,
+     "signing_job_arn": null,
+     "signing_profile_version_arn": null,
+     "skip_destroy": null,
+     "snap_start": [],
+     "source_code_hash": null,
+     "source_code_size": null,
+     "tags": {
+      "env": "prod",
+      "group": "billing",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "billing",
+      "role": "worker"
+     },
+     "timeout": 3,
+     "timeouts": null,
+     "tracing_config": [],
+     "version": null,
+     "vpc_config": []
+    },
+    "before_sensitive": {
+     "dead_letter_config": [],
+     "environment": [],
+     "ephemeral_storage": [],
+     "file_system_config": [],
+     "image_config": [],
+     "logging_config": [],
+     "snap_start": [],
+     "tags": {},
+     "tags_all": {},
+     "tracing_config": [],
+     "vpc_config": []
+    }
+   },
+   "mode": "managed",
+   "name": "billing-00",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_lambda_function"
+  },
+  {
+   "action_reason": "delete_because_no_resource_config",
+   "address": "aws_lambda_function.billing-01",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": {},
+    "before": {
+     "architectures": null,
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-billing-01",
+     "code_sha256": null,
+     "code_signing_config_arn": null,
+     "dead_letter_config": [],
+     "description": null,
+     "environment": [],
+     "ephemeral_storage": [],
+     "file_system_config": [],
+     "filename": null,
+     "function_name": "bf-billing-01",
+     "handler": "index.handler",
+     "id": "bf-billing-01",
+     "image_config": [],
+     "image_uri": null,
+     "invoke_arn": null,
+     "kms_key_arn": null,
+     "last_modified": null,
+     "layers": null,
+     "logging_config": [],
+     "memory_size": 128,
+     "package_type": null,
+     "publish": null,
+     "qualified_arn": null,
+     "qualified_invoke_arn": null,
+     "replace_security_groups_on_destroy": null,
+     "replacement_security_group_ids": null,
+     "reserved_concurrent_executions": null,
+     "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+     "runtime": "python3.12",
+     "s3_bucket": null,
+     "s3_key": null,
+     "s3_object_version": null,
+     "signing_job_arn": null,
+     "signing_profile_version_arn": null,
+     "skip_destroy": null,
+     "snap_start": [],
+     "source_code_hash": null,
+     "source_code_size": null,
+     "tags": {
+      "env": "prod",
+      "group": "billing",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "billing",
+      "role": "worker"
+     },
+     "timeout": 3,
+     "timeouts": null,
+     "tracing_config": [],
+     "version": null,
+     "vpc_config": []
+    },
+    "before_sensitive": {
+     "dead_letter_config": [],
+     "environment": [],
+     "ephemeral_storage": [],
+     "file_system_config": [],
+     "image_config": [],
+     "logging_config": [],
+     "snap_start": [],
+     "tags": {},
+     "tags_all": {},
+     "tracing_config": [],
+     "vpc_config": []
+    }
+   },
+   "mode": "managed",
+   "name": "billing-01",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_lambda_function"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}
