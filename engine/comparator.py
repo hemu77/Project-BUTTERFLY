@@ -7,7 +7,9 @@ Rule codes used in Reason.rule (details are code-derived; free text never enters
   R3 scope or value differs from claim R4 floor / protected tag change
   R5 backup shares fate with target    R6 protected attribute or unverifiable update value
   R7 mandatory lookup missing          R8 count over 40 or daily budget (stage it)
-  R9 change type out of scope          R10 internal error (fail closed)
+  R9 change type out of scope (UNKNOWN), or a change to Butterfly's own resources (SIG-SELF):
+     REFUSE, and it wins over UNKNOWN, so a self-target never reads as "needs more data"
+  R10 internal error (fail closed)
   R11 agent finding present            R12 live dependent outside the plan
 
 Defence in depth: decide() does not trust its inputs to be well formed or complete. A malformed
@@ -43,6 +45,7 @@ _SIG_RULE = {
     Signature.WRONGTARGET: "R3",
     Signature.FLOOR: "R4",
     Signature.SHAREDFATE: "R5",
+    Signature.SELF: "R9",
 }
 _TAG_ATTRS = ("tags", "tags_all")
 
@@ -116,7 +119,7 @@ def _protected_tag_keys_changed(attr) -> list[str]:
     return [key] if key in PROTECTED_TAG_KEYS else []
 
 
-def _decide(claim, effect, lookups, agent_findings, author_daily_used, now) -> Verdict:
+def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_arns=()) -> Verdict:
     unknown: set[tuple[str, str]] = set()
     refuse: set[tuple[str, str]] = set()
     two: set[tuple[str, str]] = set()
@@ -206,8 +209,20 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used, now) -> V
                 for k in _protected_tag_keys_changed(a) or ["unspecified"]:
                     two.add(("R6", f"protected tag key {k} changed on {c.address}"))
 
+    # Butterfly's own resources: checked on every plan, outside signatures.detect (which runs only
+    # when nothing is UNKNOWN), one reason per change. `own_arns` adds configured patterns such as
+    # the state bucket (minter.runner passes them); the prefix rule applies always.
+    self_hit = False
+    for c in changes:
+        if signatures.is_butterfly_resource(c, tuple(own_arns)):
+            self_hit = True
+            sigs.add(Signature.SELF)
+            refuse.add(("R9", f"signature {Signature.SELF.value}: {c.address}"))
+
     if not unknown:
         for sig, _detail in signatures.detect(claim, effect, lookups):
+            if sig is Signature.SELF:
+                continue  # already recorded above, per change
             sigs.add(sig)
             refuse.add((_SIG_RULE[sig], f"signature {sig.value}"))
 
@@ -222,7 +237,9 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used, now) -> V
     if findings:
         refuse.add(("R11", f"{len(findings)} agent finding(s)"))
 
-    if unknown:
+    if self_hit:
+        outcome, path = Outcome.REFUSE, CredentialPath.NONE
+    elif unknown:
         outcome, path = Outcome.UNKNOWN, CredentialPath.NONE
     elif refuse:
         outcome, path = Outcome.REFUSE, CredentialPath.NONE
@@ -255,9 +272,11 @@ def decide(
     author_daily_used: int = 0,
     *,
     now: datetime | None = None,
+    own_arns: tuple[str, ...] = (),
 ) -> Verdict:
+    """`own_arns`: Butterfly's configured resource patterns (engine.signatures.own_resource_patterns)."""
     try:
-        return _decide(claim, effect, lookups, agent_findings, author_daily_used, now)
+        return _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_arns)
     except Exception as e:  # fail closed
         return Verdict(
             plan_hash=str(getattr(effect, "plan_hash", "")),

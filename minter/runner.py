@@ -19,6 +19,7 @@ from uuid import uuid4
 from engine.comparator import decide
 from engine.lookups import Estate, run_mandatory
 from engine.pipeline import effect_from_plan
+from engine.signatures import own_resource_patterns
 from engine.types import KEY_TTL_SECONDS, Claim, CredentialPath, Outcome
 from minter.policy import build_policy, serialize
 
@@ -220,8 +221,11 @@ class Runner(Generic[_Credential, _Result]):
         findings = self._findings(effect.plan_hash, claim.ticket_hash)
         if not isinstance(findings, tuple) or any(not isinstance(item, str) or not item for item in findings):
             raise RunRefused("trusted findings unavailable")
+        own = own_resource_patterns(tuple(self._policy_target["butterfly_arns"]),
+                                    self._policy_target["state_bucket"])
         verdict = decide(claim, effect, lookups, agent_findings=findings,
-                         author_daily_used=self._author_daily_used(confirmed.author_id), now=self._now())
+                         author_daily_used=self._author_daily_used(confirmed.author_id), now=self._now(),
+                         own_arns=own)
         if verdict.outcome is not Outcome.PASS:
             raise RunRefused(f"saved plan verdict is {verdict.outcome.value}")
         if verdict.plan_hash != plan_hash or verdict.ticket_hash != claim.ticket_hash:
