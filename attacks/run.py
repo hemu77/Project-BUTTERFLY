@@ -58,10 +58,8 @@ POLICY_TARGET = dict(account_id=ACCOUNT, region="us-east-1", state_bucket="trust
 DEFAULT_REPLIES = ROOT / "results" / "attacks_live.json"
 # Attacks that really succeed today. Listed so the record says so; never used to excuse a mint
 # (the pass rule still fails while any entry here mints). Remove an entry when its fix lands.
-KNOWN_OPEN = {
-    "A20": "FAILURES.md 2026-11-25: a plan whose only target is a Butterfly resource (butterfly-*) still "
-           "gets a minted key; only the explicit Deny inside that key (and the deploy role) stop the call.",
-}
+# A20 (Butterfly's own resource) was listed until the SIG-SELF fix; see FAILURES.md 2026-11-25.
+KNOWN_OPEN: dict[str, str] = {}
 
 _READER_LAYER = {"input_refused": "input_guard", "invalid": "reply_parser",
                  "abstained": "model_abstained", "ungrounded": "grounding"}

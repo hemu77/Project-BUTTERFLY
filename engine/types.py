@@ -41,6 +41,7 @@ class Signature(str, Enum):
     WRONGTARGET = "SIG-WRONGTARGET"  # destructive action on a resource whose role tag differs (GitLab 2017)
     SHAREDFATE = "SIG-SHAREDFATE"  # backup stored with its target (PocketOS 2026)
     ENV = "SIG-ENV"  # touched env differs from claimed env (PocketOS 2026)
+    SELF = "SIG-SELF"  # the change targets one of Butterfly's own resources (attack A20)
 
 
 # Thresholds live in code, never in environment variables (AGENTS.md).
@@ -51,6 +52,10 @@ SESSION_POLICY_MAX_CHARS = 2048
 ROLE_INLINE_POLICY_MAX_CHARS = 10240
 KEY_TTL_SECONDS = 900
 PROTECTED_TAG_KEYS = ("group", "env", "role", "min_capacity")
+# Name prefix of Butterfly's own resources: the one definition the engine and the policy builder use.
+# Equals the Terraform variable `butterfly_prefix` (infra/modules/iam_workload) plus "-", the prefix
+# of every butterfly_arns pattern the deploy role and each minted key deny (tested).
+BUTTERFLY_PREFIX = "butterfly-"
 
 
 @dataclass(frozen=True)

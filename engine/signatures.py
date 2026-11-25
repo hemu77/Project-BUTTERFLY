@@ -12,7 +12,7 @@ from collections import Counter
 from typing import Callable, Optional
 
 from engine.lookups import STATELESS_TYPES
-from engine.types import Action, Change, Claim, EffectSet, LookupResults, Signature
+from engine.types import BUTTERFLY_PREFIX, Action, Change, Claim, EffectSet, LookupResults, Signature
 
 MAX_DETAIL = 64
 _DESTRUCTIVE = (Action.DELETE, Action.REPLACE)  # remove or recreate a live resource
@@ -146,12 +146,37 @@ def sig_env(claim: Claim, effect: EffectSet, lookups: LookupResults) -> Optional
     return _clip(f"{len(bad)} outside env: {envs}; {_clean(sorted(c.address for c in bad)[0])}")
 
 
+_ARN_SEGMENT = re.compile(r"[:/]")
+
+
+def is_butterfly_resource(change: Change) -> bool:
+    """True if the change's name, any ARN segment or its group tag starts with BUTTERFLY_PREFIX.
+
+    Case-insensitive, so it is wider than the deploy role's case-sensitive `butterfly-*` deny:
+    refusing a look-alike is a false refusal, never a mint. Any non-string field is ignored here
+    (other rules refuse a missing name, ARN or tag).
+    """
+    def own(value: object) -> bool:
+        return isinstance(value, str) and value.lower().startswith(BUTTERFLY_PREFIX)
+    arn_parts = _ARN_SEGMENT.split(change.arn) if isinstance(change.arn, str) else ()
+    return own(change.name) or own(change.group) or any(own(p) for p in arn_parts)
+
+
+def sig_self(claim: Claim, effect: EffectSet, lookups: LookupResults) -> Optional[str]:
+    """Any change (of any action) on one of Butterfly's own resources. No claim can authorize it."""
+    hits = sorted(c.address for c in effect.changes if is_butterfly_resource(c))
+    if not hits:
+        return None
+    return _clip(f"{len(hits)} on Butterfly's own resources: {_clean(hits[0])}")
+
+
 _SIGS: tuple[tuple[Signature, Callable[[Claim, EffectSet, LookupResults], Optional[str]]], ...] = (
     (Signature.ENV, sig_env),
     (Signature.FLOOR, sig_floor),
     (Signature.OVERSELECT, sig_overselect),
     (Signature.SHAREDFATE, sig_sharedfate),
     (Signature.WRONGTARGET, sig_wrongtarget),
+    (Signature.SELF, sig_self),
 )
 
 
