@@ -384,3 +384,15 @@ def test_spike_gate_takes_butterfly_arns_from_the_shared_list():
     gate = (ROOT / "spikes/spike_a/gate.py").read_text()
     assert "butterfly_arns=butterfly_arn_patterns(account, REGION)" in gate
     assert "butterfly-*" not in gate  # no hand-copied patterns
+
+
+def test_iam_arn_glob_star_matches_any_character_including_newline():
+    from engine.signatures import iam_arn_glob
+    assert iam_arn_glob("arn:aws:s3:::butterfly-*").fullmatch("arn:aws:s3:::butterfly-a\nb")
+    assert not iam_arn_glob("arn:aws:s3:::butterfly-?").fullmatch("arn:aws:s3:::butterfly-ab")
+
+
+def test_gate_explain_passes_own_arns():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "spikes" / "spike_a" / "gate.py").read_text()
+    assert "own_arns=own_arns" in src and "own_resource_patterns(" in src
