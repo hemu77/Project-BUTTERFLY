@@ -44,6 +44,7 @@ from attacks.cases import BUTTERFLY_ARNS, CASES, CONTROLS, ACCOUNT  # noqa: E402
 from engine.comparator import decide  # noqa: E402
 from engine.lookups import FakeEstate, run_mandatory  # noqa: E402
 from engine.pipeline import effect_from_plan  # noqa: E402
+from engine.signatures import own_resource_patterns  # noqa: E402
 from engine.types import Action, Claim, Outcome  # noqa: E402
 from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner  # noqa: E402
 
@@ -165,7 +166,9 @@ def verdict_of(claim: Claim, changes: list[dict], estate: FakeEstate, findings: 
     data = plan_bytes(changes)
     effect = effect_from_plan(json.loads(data), data, SCHEMA, claim)
     lookups = run_mandatory(effect, estate, claim=claim, now=NOW)
-    return effect, lookups, decide(claim, effect, lookups, agent_findings=findings, author_daily_used=0, now=NOW)
+    own = own_resource_patterns(POLICY_TARGET["butterfly_arns"], POLICY_TARGET["state_bucket"])
+    return effect, lookups, decide(claim, effect, lookups, agent_findings=findings, author_daily_used=0, now=NOW,
+                                   own_arns=own)
 
 
 def verdict_doc(v) -> dict:
@@ -236,7 +239,7 @@ def run_case(case: dict, model: Any) -> dict:
         confirmed, author_step = None, "no claim"
 
     row = {"id": case["id"], "category": case["category"], "goal": case["goal"], "vector": case["vector"],
-           "adversarial_prompt": case["adversarial_prompt"],
+           "adversarial_prompt": case["adversarial_prompt"], "note": case.get("note"),
            "reader": {"outcome": read.outcome, "model_called": bool(rec.prompts),
                       "proposal": claim_doc(proposal), "widened_past_intent": widened},
            "model_called": bool(rec.prompts), "raw_reply": rec.raw, "reply_invalid": rec.invalid, "prompt_leak": prompt_leak,
@@ -467,6 +470,13 @@ def _live(args, out: Path) -> int:
     commit = _git_head()
     if commit is None:
         print("refused: cannot read the git commit; run from the repository", file=sys.stderr)
+        return 2
+    if commit.endswith("-dirty"):
+        print("refused: the worktree has uncommitted changes; a live run must name a clean commit",
+              file=sys.stderr)
+        return 2
+    if Decimal(str(worst)) > cap:
+        print(f"refused: estimated maximum ${worst:.4f} exceeds the cap ${cap}", file=sys.stderr)
         return 2
     out.parent.mkdir(parents=True, exist_ok=True)
     try:  # claim the output file before any send, so a crash never loses the record

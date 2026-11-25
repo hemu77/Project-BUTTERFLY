@@ -505,9 +505,11 @@ def test_butterfly_own_resource_is_refused_with_sig_self(kw):
     assert v.credential_path == CredentialPath.NONE
 
 
-def test_sig_self_is_recorded_even_when_the_verdict_is_unknown():
+def test_sig_self_beats_unknown():
+    # a self-target must never look like "needs more data": REFUSE even when UNKNOWN causes exist
     v = decide(claim(confirmed_by_author=False), eff(chg(0, name="butterfly-minter")), LookupResults())
-    assert v.outcome == Outcome.UNKNOWN and Signature.SELF in v.signatures
+    assert v.outcome == Outcome.REFUSE and Signature.SELF in v.signatures
+    assert "R1" in rules(v)  # the UNKNOWN cause is still reported
 
 
 def test_sig_self_near_miss():
