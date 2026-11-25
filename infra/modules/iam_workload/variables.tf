@@ -50,9 +50,14 @@ variable "create_minter_iam_role" {
 }
 
 variable "butterfly_prefix" {
-  description = "Name prefix of Butterfly's own resources."
+  description = "Name prefix of Butterfly's own resources. Fixed: engine.types.BUTTERFLY_PREFIX (the verdict's SIG-SELF rule) is this value plus \"-\"."
   type        = string
   default     = "butterfly"
+
+  validation {
+    condition     = var.butterfly_prefix == "butterfly"
+    error_message = "butterfly_prefix is fixed to \"butterfly\": the engine's SIG-SELF rule uses the same prefix."
+  }
 }
 
 variable "change_role_prefix" {

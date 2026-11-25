@@ -42,6 +42,7 @@ import boto3  # noqa: E402
 from engine.comparator import decide  # noqa: E402
 from engine.lookups import Boto3Estate, run_mandatory  # noqa: E402
 from engine.pipeline import effect_from_plan  # noqa: E402
+from engine.signatures import butterfly_arn_patterns  # noqa: E402
 from engine.types import Action, Claim, CredentialPath  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
 from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow  # noqa: E402
@@ -159,10 +160,7 @@ def main() -> int:
         dynamodbstreams=boto3.client("dynamodbstreams", region_name=REGION))
     bucket = f"bf-spike-a-{account}"
     target = dict(account_id=account, region=REGION, state_bucket=bucket, state_key="spike-a/no-remote-state",
-                  butterfly_arns=(f"arn:aws:iam::{account}:role/butterfly-*",
-                                  f"arn:aws:iam::{account}:policy/butterfly-*",
-                                  f"arn:aws:lambda:{REGION}:{account}:function:butterfly-*",
-                                  "arn:aws:s3:::butterfly-*"))
+                  butterfly_arns=butterfly_arn_patterns(account, REGION))
     facts: dict = {"label": a.label, "plan_hash": plan_hash}
 
     @contextmanager

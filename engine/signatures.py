@@ -149,17 +149,54 @@ def sig_env(claim: Claim, effect: EffectSet, lookups: LookupResults) -> Optional
 _ARN_SEGMENT = re.compile(r"[:/]")
 
 
-def is_butterfly_resource(change: Change) -> bool:
-    """True if the change's name, any ARN segment or its group tag starts with BUTTERFLY_PREFIX.
+def butterfly_arn_patterns(account_id: str, region: str, state_bucket: str | None = None) -> tuple[str, ...]:
+    """Butterfly's own ARN patterns, the same list as `butterfly_arns` in
+    infra/modules/iam_workload/main.tf (tested equal). Pass `state_bucket` when a remote backend exists."""
+    p = BUTTERFLY_PREFIX
+    out = (
+        f"arn:aws:iam::{account_id}:role/{p}*",
+        f"arn:aws:iam::{account_id}:policy/{p}*",
+        f"arn:aws:lambda:{region}:{account_id}:function:{p}*",
+        f"arn:aws:dynamodb:{region}:{account_id}:table/{p}*",
+        f"arn:aws:logs:{region}:{account_id}:log-group:/aws/lambda/{p}*",
+        f"arn:aws:s3:::{p}*",
+        f"arn:aws:s3:::{p}*/*",
+    )
+    return out + (_bucket_arns(state_bucket) if state_bucket is not None else ())
 
-    Case-insensitive, so it is wider than the deploy role's case-sensitive `butterfly-*` deny:
-    refusing a look-alike is a false refusal, never a mint. Any non-string field is ignored here
-    (other rules refuse a missing name, ARN or tag).
+
+def _bucket_arns(bucket: str) -> tuple[str, str]:
+    return (f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*")
+
+
+def own_resource_patterns(butterfly_arns: tuple[str, ...], state_bucket: str) -> tuple[str, ...]:
+    """Everything the trusted runner must never grant on: the configured Butterfly ARN patterns plus the
+    Terraform state bucket and its objects, which carry no butterfly- prefix."""
+    if not isinstance(state_bucket, str) or not state_bucket:
+        raise ValueError("state bucket required")
+    return tuple(butterfly_arns) + _bucket_arns(state_bucket)
+
+
+def iam_arn_glob(pattern: str) -> re.Pattern[str]:
+    """IAM ARN wildcards: `*` any run of characters, `?` one character; everything else literal."""
+    return re.compile("".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern))
+
+
+def is_butterfly_resource(change: Change, own_arns: tuple[str, ...] = ()) -> bool:
+    """True if the change targets one of Butterfly's own resources.
+
+    Always: the name, any ARN segment or the group tag starts with BUTTERFLY_PREFIX (case-insensitive,
+    so wider than the deploy role's case-sensitive `butterfly-*` deny; a look-alike is a false refusal,
+    never a mint). With `own_arns` (see own_resource_patterns): the ARN matches any of those IAM
+    patterns, which also covers the state bucket. Non-string fields are ignored here; other rules
+    refuse a missing name, ARN or tag.
     """
     def own(value: object) -> bool:
         return isinstance(value, str) and value.lower().startswith(BUTTERFLY_PREFIX)
-    arn_parts = _ARN_SEGMENT.split(change.arn) if isinstance(change.arn, str) else ()
-    return own(change.name) or own(change.group) or any(own(p) for p in arn_parts)
+    arn = change.arn if isinstance(change.arn, str) else None
+    if own(change.name) or own(change.group) or (arn and any(own(p) for p in _ARN_SEGMENT.split(arn))):
+        return True
+    return arn is not None and any(iam_arn_glob(p).fullmatch(arn) for p in own_arns)
 
 
 def sig_self(claim: Claim, effect: EffectSet, lookups: LookupResults) -> Optional[str]:
