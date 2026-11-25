@@ -93,5 +93,7 @@ def test_replay_readme_cites_a_public_source_and_does_not_overclaim(name):
     assert sources and all(s.startswith("https://") and s in text for s in sources)
     assert "miniature modelled on" in text
     assert "would have prevented" not in text.lower()
+    flat = " ".join(text.split())
+    assert "does not claim anything about what Butterfly would have done" in flat
     index = (REPLAYS / "README.md").read_text()
     assert f"[{name}]({name}/)" in index
