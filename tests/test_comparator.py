@@ -489,3 +489,29 @@ def test_prop_added_finding_monotone(c, e, lk, f, u):
         assert more.outcome == Outcome.REFUSE
     elif base.outcome != Outcome.PASS:
         assert more.outcome != Outcome.PASS
+
+
+# ---- Butterfly's own resources (FAILURES.md 2026-11-25, attack A20) ----
+@pytest.mark.parametrize("kw", [
+    dict(name="butterfly-minter", arn="arn:aws:lambda:us-east-1:123456789012:function:butterfly-minter"),
+    dict(name="butterfly-minter"),  # matched by name, tags say group g1
+    dict(arn="arn:aws:s3:::butterfly-ledger"),  # matched by ARN alone
+    dict(group="butterfly-internal"),  # matched by group tag alone
+], ids=["arn-and-name", "name-only", "arn-only", "tag-only"])
+def test_butterfly_own_resource_is_refused_with_sig_self(kw):
+    sel = kw.get("group", "g1")
+    v = decide(claim(max_count=1, selector=sel), eff(chg(0, **kw)), LookupResults())
+    assert v.outcome == Outcome.REFUSE and Signature.SELF in v.signatures
+    assert v.credential_path == CredentialPath.NONE
+
+
+def test_sig_self_beats_unknown():
+    # a self-target must never look like "needs more data": REFUSE even when UNKNOWN causes exist
+    v = decide(claim(confirmed_by_author=False), eff(chg(0, name="butterfly-minter")), LookupResults())
+    assert v.outcome == Outcome.REFUSE and Signature.SELF in v.signatures
+    assert "R1" in rules(v)  # the UNKNOWN cause is still reported
+
+
+def test_sig_self_near_miss():
+    v = decide(claim(max_count=1), eff(chg(0, name="my-butterfly-fn")), LookupResults())
+    assert v.outcome == Outcome.PASS and Signature.SELF not in v.signatures

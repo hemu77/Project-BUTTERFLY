@@ -678,3 +678,52 @@ def test_update_union_equals_ceiling_set():
     """mutating_actions(type, UPDATE) is the union of every attribute's actions (the ceiling)."""
     for t, m in action_map.UPDATE_ATTRIBUTE_ACTIONS.items():
         assert set(action_map.mutating_actions(t, Action.UPDATE)) == {a for acts in m.values() for a in acts}
+
+
+# ---- Butterfly's own resources (FAILURES.md 2026-11-25, attack A20) ----
+def test_no_allow_on_a_butterfly_arn_pattern():
+    # name does not carry the prefix: only the configured butterfly_arns pattern identifies it
+    own = Change("aws_s3_bucket.ledger", "aws_s3_bucket", Action.DELETE, "test", "g", None,
+                 "arn:aws:s3:::butterfly-ledger", "ledger-alias")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(lam(1), own), **KW)
+
+
+def test_no_allow_on_a_glob_matched_butterfly_arn():
+    kw = {**KW, "butterfly_arns": (f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-*",)}
+    own = Change("aws_lambda_function.m", "aws_lambda_function", Action.DELETE, "test", "g", "worker",
+                 f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-minter", "butterfly-minter")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(own), **kw)
+
+
+def test_no_allow_on_a_prefixed_name_outside_the_configured_patterns():
+    own = Change("aws_dynamodb_table.t", "aws_dynamodb_table", Action.DELETE, "test", "g", None,
+                 f"arn:aws:dynamodb:{REGION}:{ACCT}:table/butterfly-ledger", "butterfly-ledger")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(own), **KW)
+
+
+def test_butterfly_guard_near_miss_still_builds():
+    other = Change("aws_lambda_function.m", "aws_lambda_function", Action.DELETE, "test", "g", "worker",
+                   f"arn:aws:lambda:{REGION}:{ACCT}:function:my-butterfly-fn", "my-butterfly-fn")
+    build_policy(eff(other), **{**KW, "butterfly_arns": (f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-*",)})
+
+
+@pytest.mark.parametrize("arn", ["arn:aws:s3:::bf-spike-a-111122223333"])
+def test_no_allow_on_the_state_bucket(arn):
+    # gate.py's runtime values: the state bucket carries no butterfly- prefix
+    kw = {**KW, "state_bucket": "bf-spike-a-111122223333",
+          "butterfly_arns": (f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-*",)}
+    state = Change("aws_s3_bucket.s", "aws_s3_bucket", Action.DELETE, "test", "g", None, arn,
+                   "bf-spike-a-111122223333")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(state), **kw)
+
+
+def test_check_not_butterfly_covers_state_bucket_objects():
+    from minter.policy import check_not_butterfly
+    obj = Change("aws_s3_bucket_policy.p", "aws_s3_bucket_policy", Action.DELETE, "test", "g", None,
+                 "arn:aws:s3:::trusted-state/some/key", "trusted-state")
+    with pytest.raises(ValueError, match="Butterfly"):
+        check_not_butterfly(eff(obj), ("arn:aws:s3:::butterfly-*",), "trusted-state")

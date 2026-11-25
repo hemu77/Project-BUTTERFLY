@@ -56,7 +56,8 @@
           "SIG-FLOOR",
           "SIG-WRONGTARGET",
           "SIG-SHAREDFATE",
-          "SIG-ENV"
+          "SIG-ENV",
+          "SIG-SELF"
         ]
       }
     },
