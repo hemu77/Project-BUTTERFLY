@@ -86,7 +86,7 @@ first paid run is still pending (`docs/PAID_RUN_RUNBOOK.md`). <<PENDING: live Ha
 
 | Rule | Enforced by | Evidence |
 |---|---|---|
-| Agent and developer roles cannot change or read data | IAM roles in `infra/modules/iam_workload/main.tf` | live: Spike A step 05, 26/26 PASS (`spikes/spike_a/results/SUMMARY.md`); offline: `tests/test_infra.py` |
+| Developer and plan roles cannot change or read data | IAM roles in `infra/modules/iam_workload/main.tf` | live: Spike A step 05, 26/26 PASS (`spikes/spike_a/results/SUMMARY.md`); offline: `tests/test_infra.py` |
 | Agent identity has no ticket write and no key | Design only; agent role not built | **missing** (see limits) |
 | Only the runner can use a minted key; only the minter assumes the deploy role | Trust policies; SCP `DenyAssumeChangeRoleUnlessRunner` (`infra/org/scp_*.json`) | live: Spike A step 08, 21/21 PASS (trust part). SCPs: **prepared** (Spike C) |
 | Key covers only the plan | `minter/policy.py`, `minter/action_map.py`, `check_no_wildcard_grants` | live: Spike A step 04, 12/12 PASS; offline: `tests/test_policy.py::test_example3_exact_policy`, `::test_wildcard_guard_refuses` |
@@ -225,5 +225,5 @@ Summaries are from each product's public documentation, not from our own testing
   changes. Should-tier items are not done: creates with name-prefix addresses, the CloudFormation
   adapter, staged batches above 40, an attack run on GPT-6 Luna, separate staging and production
   accounts.
-- **Evidence still missing:** three replays, the modelled corpus, 26 attacks, signed releases with two
+- **Evidence still missing:** the modelled corpus, 26 attacks, signed releases with two
   reviewers, a platform engineer's quoted reaction. See [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).

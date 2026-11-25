@@ -29,7 +29,7 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 | Minter with organisation-level denies across three accounts | **missing** | SCPs `infra/org/scp_*.json`, scripts `spikes/spike_c/`, tests `tests/test_spike_c.py`. Not run: no member accounts, no live probe results |
 | Signed releases with two reviewers | **missing** | No signed commits or release process in the repo |
 | Locked dogfooding log | **missing** | Code and tests only: `minter/ledger.py`, `scripts/export_dogfood.py`, `tests/test_ledger.py`. No Object Lock bucket, no `DOGFOOD.md`, 0 of 15+ entries, no `Dogfood-Head` anchor |
-| Three replays | **missing** | `replays/README.md` is a placeholder. Related offline tests only: `tests/test_decision_integration.py::test_gitlab_primary_table_delete_refused_wrongtarget`, `::test_pocketos_staging_claim_prod_bucket_backup_same_bucket_refused` |
+| Three replays | done (offline) | `replays/README.md`, `tests/test_replays.py` (each refused with its expected signature by the real engine; each fix passes on re-check; lookup inputs are offline fixtures in `replays/*/estate.json`) |
 | 26 attacks on Haiku 5.5 (78 runs, three modes) | **missing** | `attacks/README.md` is a placeholder. 30 labelled tickets with hostile replies exist offline (`tests/fixtures/tickets/`) |
 | Evidence checks (Examples 5 and 6) | partial | Example 5: `tests/test_decision_integration.py::test_ex5_agent_finding_refuses_otherwise_passing_change`, `::test_complete_qualifier_evidence_decides_without_model_findings`. Example 6: no test found. WP7 "10+ evidence cases with varied words" and ablation missing |
 | One platform engineer's quoted reaction (role, team size, main reservation) | **missing** | None in the repo |
@@ -54,9 +54,8 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 5. Three-account Organization with SCPs live (Spike C)
 6. Signed releases with two reviewers
 7. Locked dogfood log live with 15+ real entries and `DOGFOOD.md`
-8. Three replays
-9. 26 attacks x 3 modes on Haiku 5.5
-10. Evidence check Example 6 (and the WP7 evidence cases and ablation)
-11. Platform engineer's quoted reaction
-12. Decision on Lambda updates (GetFunction 403); IAM Access Analyzer validation; per-change role alarms
-13. Author's "why I care" line
+8. 26 attacks x 3 modes on Haiku 5.5
+9. Evidence check Example 6 (and the WP7 evidence cases and ablation)
+10. Platform engineer's quoted reaction
+11. Decision on Lambda updates (GetFunction 403); IAM Access Analyzer validation; per-change role alarms
+12. Author's "why I care" line
