@@ -42,7 +42,7 @@ import boto3  # noqa: E402
 from engine.comparator import decide  # noqa: E402
 from engine.lookups import Boto3Estate, run_mandatory  # noqa: E402
 from engine.pipeline import effect_from_plan  # noqa: E402
-from engine.signatures import butterfly_arn_patterns  # noqa: E402
+from engine.signatures import butterfly_arn_patterns, own_resource_patterns  # noqa: E402
 from engine.types import Action, Claim, CredentialPath  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
 from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow  # noqa: E402
@@ -96,7 +96,8 @@ def _delete_role(iam, name: str) -> bool:
     return True
 
 
-def _explain(terraform: Path, tf_dir: Path, plan: Path, claim: Claim, estate) -> list[str]:
+def _explain(terraform: Path, tf_dir: Path, plan: Path, claim: Claim, estate,
+             own_arns: tuple[str, ...]) -> list[str]:
     """Recompute the verdict read-only and list its reasons. Grants nothing."""
     try:
         data = plan.read_bytes()
@@ -106,7 +107,7 @@ def _explain(terraform: Path, tf_dir: Path, plan: Path, claim: Claim, estate) ->
         effect = effect_from_plan(plan_json, data, schema, claim)
         now = datetime.now(UTC)
         v = decide(claim, effect, run_mandatory(effect, estate, claim=claim, now=now), agent_findings=(),
-                   author_daily_used=0, now=now)
+                   author_daily_used=0, now=now, own_arns=own_arns)
         return [f"{r.rule}: {r.detail}" for r in v.reasons] + [s.value for s in v.signatures]
     except Exception as e:  # noqa: BLE001 - diagnostics must never change the outcome
         return [f"explain failed: {type(e).__name__}"]
@@ -231,7 +232,8 @@ def main() -> int:
     except RunRefused as e:
         code = _refusal_code(e)
         if code == 5:  # operator diagnostics only: the runner stays silent about why
-            facts["verdict_reasons"] = _explain(terraform, tf_dir, plan, claim, estate)
+            facts["verdict_reasons"] = _explain(terraform, tf_dir, plan, claim, estate,
+                                                 tuple(own_resource_patterns(target["butterfly_arns"], bucket)))
         cause = type(e.__context__).__name__ if e.__context__ is not None else None
         _record(out, **facts, status="refused", reason=str(e), cause=cause, exit=code)
         print(f"RUNNER REFUSED {a.label} (exit {code}): {e} [{cause}]", file=sys.stderr)

@@ -179,7 +179,8 @@ def own_resource_patterns(butterfly_arns: tuple[str, ...], state_bucket: str) ->
 
 def iam_arn_glob(pattern: str) -> re.Pattern[str]:
     """IAM ARN wildcards: `*` any run of characters, `?` one character; everything else literal."""
-    return re.compile("".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern))
+    return re.compile("".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern),
+                      re.DOTALL)
 
 
 def is_butterfly_resource(change: Change, own_arns: tuple[str, ...] = ()) -> bool:
