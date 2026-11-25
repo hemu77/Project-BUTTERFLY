@@ -7,7 +7,8 @@ Rule codes used in Reason.rule (details are code-derived; free text never enters
   R3 scope or value differs from claim R4 floor / protected tag change
   R5 backup shares fate with target    R6 protected attribute or unverifiable update value
   R7 mandatory lookup missing          R8 count over 40 or daily budget (stage it)
-  R9 change type out of scope          R10 internal error (fail closed)
+  R9 change type out of scope, or a change to Butterfly's own resources (SIG-SELF, always REFUSE)
+  R10 internal error (fail closed)
   R11 agent finding present            R12 live dependent outside the plan
 
 Defence in depth: decide() does not trust its inputs to be well formed or complete. A malformed
@@ -43,6 +44,7 @@ _SIG_RULE = {
     Signature.WRONGTARGET: "R3",
     Signature.FLOOR: "R4",
     Signature.SHAREDFATE: "R5",
+    Signature.SELF: "R9",
 }
 _TAG_ATTRS = ("tags", "tags_all")
 
@@ -205,6 +207,13 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used, now) -> V
             elif _protected_tag_keys_changed(a) or attributes.is_protected_tag_change(a.path, a.before, a.after):
                 for k in _protected_tag_keys_changed(a) or ["unspecified"]:
                     two.add(("R6", f"protected tag key {k} changed on {c.address}"))
+
+    # Butterfly's own resources: checked on every plan, not only when nothing is UNKNOWN, and
+    # outside signatures.detect so no other signature logic can skip it.
+    for c in changes:
+        if signatures.is_butterfly_resource(c):
+            sigs.add(Signature.SELF)
+            refuse.add(("R9", f"signature {Signature.SELF.value}: {c.address}"))
 
     if not unknown:
         for sig, _detail in signatures.detect(claim, effect, lookups):

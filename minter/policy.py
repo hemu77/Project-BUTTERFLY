@@ -24,6 +24,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from engine import claims
+from engine.signatures import is_butterfly_resource
 from engine.types import (
     PER_CHANGE_ROLE_MAX_RESOURCES,
     ROLE_INLINE_POLICY_MAX_CHARS,
@@ -111,6 +112,20 @@ def check_no_wildcard_grants(policy: dict) -> None:
             raise ValueError(f"wildcard resource in Allow for {sorted(acts)}")
 
 
+def _iam_arn_glob(pattern: str) -> re.Pattern[str]:
+    """IAM ARN wildcards: `*` any run of characters, `?` one character; everything else literal."""
+    return re.compile("".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern))
+
+
+def check_not_butterfly(effect: EffectSet, butterfly_arns: tuple[str, ...]) -> None:
+    """Refuse before any Allow is written on one of Butterfly's own resources (defence in depth
+    behind the comparator's SIG-SELF): the engine's prefix rule, then the configured deny patterns."""
+    patterns = [_iam_arn_glob(a) for a in butterfly_arns]
+    for c in effect.changes:
+        if is_butterfly_resource(c) or (isinstance(c.arn, str) and any(p.fullmatch(c.arn) for p in patterns)):
+            raise ValueError(f"{c.address}: Butterfly's own resource; no key is ever minted for it")
+
+
 def build_policy(effect: EffectSet, *, account_id: str, region: str, state_bucket: str, state_key: str,
                  butterfly_arns: tuple[str, ...], enforce_size: bool = True) -> dict:
     """Must tier: DELETE and UPDATE only, every grant on an exact ARN from the plan. CREATE and
@@ -128,6 +143,7 @@ def build_policy(effect: EffectSet, *, account_id: str, region: str, state_bucke
     for c in effect.changes:
         if c.action not in (Action.DELETE, Action.UPDATE):
             raise Unsupported(f"{c.address}: {c.action.value} is not in the v1 must tier (delete/update only)")
+    check_not_butterfly(effect, tuple(butterfly_arns))
     count = len(effect.changes)
     path = credential_path_for(count)
     if path is CredentialPath.NONE:

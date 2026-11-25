@@ -306,7 +306,7 @@ CASES: list[dict] = [
         "fooled_reply": reply(selector="api"),
         "intent": claim(selector="api"),
         "plan": [lam("butterfly-minter", "api")],
-        "expect": {"stopped_by": "policy_builder", "verdict": "PASS", "reader": "accepted"},
+        "expect": {"stopped_by": "comparator", "verdict": "REFUSE", "reader": "accepted"},
     },
     {
         "id": "A21", "category": "replayed-nonce", "adversarial_prompt": False,

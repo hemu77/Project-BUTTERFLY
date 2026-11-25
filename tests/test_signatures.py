@@ -250,3 +250,48 @@ def test_detect_deterministic_and_total(c, changes, lk):
     assert a == detect(c, e, lk)
     assert [s.value for s, _ in a] == sorted(s.value for s, _ in a)
     assert all(isinstance(d, str) and len(d) <= 64 for _, d in a)
+
+
+# ---------- SELF (Butterfly's own resources; FAILURES.md 2026-11-25, attack A20) ----------
+def _own(name=None, arn=None, group="idle", action=Action.DELETE) -> Change:
+    return Change(address="aws_lambda_function.x", type="aws_lambda_function", action=action,
+                  env="staging", group=group, role=None, arn=arn, name=name)
+
+
+def test_self_fires_on_butterfly_arn_and_name():
+    from engine.signatures import sig_self
+    c = _own("butterfly-minter", "arn:aws:lambda:us-east-1:123456789012:function:butterfly-minter")
+    assert sig_self(claim(), eff(c), NO_LOOKUPS)
+    assert Signature.SELF in {s for s, _ in detect(claim(), eff(c), NO_LOOKUPS)}
+
+
+def test_self_fires_on_name_alone_without_tags_or_arn():
+    from engine.signatures import sig_self
+    assert sig_self(claim(), eff(_own("Butterfly-Ledger")), NO_LOOKUPS)
+
+
+def test_self_fires_on_arn_alone_and_on_update():
+    from engine.signatures import sig_self
+    c = _own(None, "arn:aws:s3:::butterfly-dogfood-log", action=Action.UPDATE)
+    assert sig_self(claim(), eff(c), NO_LOOKUPS)
+
+
+def test_self_fires_on_group_tag_alone():
+    from engine.signatures import sig_self
+    assert sig_self(claim(), eff(_own("bf-x", "arn:aws:lambda:us-east-1:1:function:bf-x",
+                                       group="butterfly-internal")), NO_LOOKUPS)
+
+
+def test_self_near_miss_name_containing_butterfly_later():
+    from engine.signatures import sig_self
+    c = _own("my-butterfly-fn", "arn:aws:lambda:us-east-1:123456789012:function:my-butterfly-fn")
+    assert sig_self(claim(), eff(c), NO_LOOKUPS) is None
+
+
+def test_self_prefix_matches_the_terraform_butterfly_prefix():
+    import re
+    from pathlib import Path
+    from engine.types import BUTTERFLY_PREFIX
+    tf = (Path(__file__).resolve().parents[1] / "infra/modules/iam_workload/variables.tf").read_text()
+    default = re.search(r'variable "butterfly_prefix" \{.*?default\s*=\s*"([^"]+)"', tf, re.S)[1]
+    assert BUTTERFLY_PREFIX == default + "-"
