@@ -22,11 +22,11 @@ variable "butterfly_prefix" {
 variable "retention_days" {
   description = "Default GOVERNANCE retention in days. Equal to minter/ledger.py RETENTION (tested)."
   type        = number
-  default     = 1
+  default     = 35
 
   validation {
-    condition     = var.retention_days == 1
-    error_message = "retention_days must equal minter/ledger.py RETENTION (1 day); change both together."
+    condition     = var.retention_days == 35
+    error_message = "retention_days must equal minter/ledger.py RETENTION (35 days, covers judging); change both together."
   }
 }
 

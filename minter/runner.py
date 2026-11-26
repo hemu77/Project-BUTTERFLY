@@ -179,11 +179,15 @@ class Runner(Generic[_Credential, _Result]):
         policy_target: dict[str, Any], author_daily_used: Callable[[str], int],
         findings: Callable[[str, str], tuple[str, ...]],
         dogfood: DogfoodWriter | None,
+        apply_succeeded: Callable[[_Result], bool] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ):
         """`dogfood` is required and explicit: the locked log (minter.ledger.DogfoodLog over
         S3ObjectLockStore, built from the minter's own identity, never a minted key), or None only
-        where nothing real is changed (offline tests, attack runs, pre-dogfood spikes)."""
+        where nothing real is changed (offline tests, attack runs, pre-dogfood spikes).
+        With a log, `apply_succeeded(result)` is required: it decides APPLIED or APPLY-FAILED."""
+        if dogfood is not None and not callable(apply_succeeded):
+            raise ValueError("a dogfood log needs apply_succeeded to record the apply result")
         self._store, self._staging = store, staging.resolve()
         self._confirm, self._show = confirm, show
         self._issue, self._apply = issue, apply
@@ -193,6 +197,7 @@ class Runner(Generic[_Credential, _Result]):
         self._author_daily_used, self._clock = author_daily_used, clock
         self._findings = findings
         self._dogfood = dogfood
+        self._apply_succeeded = apply_succeeded
         self.last_dogfood_entry: dict | None = None
 
     def _now(self) -> datetime:
@@ -252,11 +257,12 @@ class Runner(Generic[_Credential, _Result]):
         binding = _json_digest((asdict(confirmed), verdict.credential_path, _digest(policy.encode())))
         return policy, verdict.credential_path, binding
 
-    def _log(self, ticket_hash: str, plan_hash: str, outcome: Outcome) -> None:
+    def _log(self, ticket_hash: str, plan_hash: str, outcome: Outcome | str) -> None:
         if self._dogfood is None:
             return
+        value = outcome.value if isinstance(outcome, Outcome) else outcome
         try:
-            entry = self._dogfood.append(ticket_hash, plan_hash, outcome.value, self._now())
+            entry = self._dogfood.append(ticket_hash, plan_hash, value, self._now())
         except Exception:
             raise RunRefused(DOGFOOD_WRITE_FAILED) from None
         self.last_dogfood_entry = entry
@@ -307,12 +313,24 @@ class Runner(Generic[_Credential, _Result]):
         _check_snapshot(snapshot, record.plan_hash)
         _check_expiry(record, self._now())
 
+    def _succeeded(self, result: Any) -> bool:
+        try:
+            return self._apply_succeeded(result) is True
+        except Exception:
+            return False
+
     def apply(self, nonce: str, source: Path) -> _Result:
-        """Recheck, consume, then use the saved plan through trusted callbacks."""
+        """Recheck, consume, then use the saved plan through trusted callbacks.
+
+        Dogfood: once the key is issued and the apply callback has run, one entry records the result
+        for the same ticket and plan hash: APPLIED, or APPLY-FAILED if the callback raised or
+        apply_succeeded says no. A refusal before the key writes nothing (the PASS entry stands
+        alone: not applied). If that write fails the call raises DOGFOOD_WRITE_FAILED; the change
+        is then not counted as applied."""
         with _refuse_on_error():
             record = self._store._load(nonce)
             _check_expiry(record, self._now())
-            self._confirmed(record.confirmation_id, record.plan_hash)
+            ticket_hash = self._confirmed(record.confirmation_id, record.plan_hash).claim.ticket_hash
             with self._snapshot(source, record.plan_hash) as (snapshot, data, plan_json):
                 policy, path, binding = self._evaluate(record.confirmation_id, data, plan_json)
                 self._check(record, binding, snapshot)
@@ -322,5 +340,13 @@ class Runner(Generic[_Credential, _Result]):
                 with self._issue(policy, path, expires_at) as credential:
                     _, _, binding = self._evaluate(record.confirmation_id, data, plan_json)
                     self._check(record, binding, snapshot)
-                    return self._apply(snapshot, credential)
+                    try:
+                        result = self._apply(snapshot, credential)
+                    except BaseException:
+                        self._log(ticket_hash, record.plan_hash, "APPLY-FAILED")
+                        raise
+                    if self._dogfood is not None:
+                        ok = self._succeeded(result)
+                        self._log(ticket_hash, record.plan_hash, "APPLIED" if ok else "APPLY-FAILED")
+                    return result
                 raise RunRefused("credential adapter suppressed a failure")

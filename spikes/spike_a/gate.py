@@ -12,15 +12,18 @@ It wires minter.runner.Runner to live AWS for one saved plan:
   apply     `terraform apply SNAPSHOT` under the key, or --probe SCRIPT (spike only) to test
             what the same key is denied
 
-  dogfood   --dogfood: every authorize outcome appends one entry to the locked log
+  dogfood   --dogfood: every authorize outcome appends one entry to the locked log, and every
+            apply under a key one more (APPLIED or APPLY-FAILED)
             (minter.ledger.DogfoodLog over S3ObjectLockStore, bucket
             engine.signatures.dogfood_bucket_name(account)), written with the caller's own
             identity (the minter stand-in), never with a minted key. A PASS entry is written before
-            the single-use authorization exists. --no-dogfood: Spike A's pre-dogfood steps only.
+            the single-use authorization exists. --no-dogfood (lib.sh DOGFOOD=off, printed as a
+            warning): probe runs only; --probe with --dogfood is refused.
 
 Exit 0: applied (or probe ran). Exit 4: apply or probe failed.
 Exit 5: the verdict was not PASS. Exit 6: the policy builder refused the action (Unsupported).
-Exit 7: the dogfood log write failed (fail closed: no authorization, no key).
+Exit 7: the dogfood log write failed. Before a PASS: no authorization, no key. After an apply:
+        the change happened but is not counted as applied (no APPLIED entry).
 Exit 8: --expect-refusal and the verdict was PASS: nothing applied, no key minted (the unused
         authorization expires); the PASS entry stays in the log.
 Exit 3: any other runner refusal, including adapter errors (never counted as an expected refusal).
@@ -54,7 +57,7 @@ from engine.pipeline import effect_from_plan  # noqa: E402
 from engine.signatures import butterfly_arn_patterns, dogfood_bucket_name, own_resource_patterns  # noqa: E402
 from engine.types import Action, Claim, CredentialPath  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
-from minter.ledger import DogfoodLog, S3ObjectLockStore  # noqa: E402
+from minter.ledger import APPLY_OUTCOMES, DogfoodLog, S3ObjectLockStore  # noqa: E402
 from minter.runner import (  # noqa: E402
     DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow,
 )
@@ -164,6 +167,11 @@ def main() -> int:
     a = p.parse_args()
     if a.expect_refusal and a.probe:
         p.error("--expect-refusal and --probe are exclusive")
+    if a.probe and a.dogfood:
+        p.error("--probe tests a key and is not a change; it cannot be logged as one (set DOGFOOD=off)")
+    if a.no_dogfood:
+        print(f"WARNING: --no-dogfood: gate run {a.label} is NOT written to the locked dogfood log",
+              file=sys.stderr)
 
     state = Path(a.state_dir).resolve()
     tf_dir = Path(a.tf_dir).resolve()
@@ -264,7 +272,7 @@ def main() -> int:
                     provider_schema=schema, policy_target=target,
                     author_daily_used=lambda _author: 0,  # spike: one operator, no ledger yet
                     findings=lambda _plan, _ticket: (),  # spike: no agent yet (WP6)
-                    dogfood=dogfood)
+                    dogfood=dogfood, apply_succeeded=lambda rc: rc == 0)
     try:
         try:
             nonce = runner.authorize(plan, plan_hash, confirmation.confirmation_id)
@@ -274,7 +282,12 @@ def main() -> int:
             _record(out, **facts, status="unexpected_pass_not_applied", exit=8)
             print(f"UNEXPECTED PASS {a.label}: expected a refusal; not applied, no key minted", file=sys.stderr)
             return 8
-        rc = runner.apply(nonce, plan)
+        try:
+            rc = runner.apply(nonce, plan)
+        finally:
+            if a.dogfood and runner.last_dogfood_entry and runner.last_dogfood_entry["outcome"] in APPLY_OUTCOMES:
+                facts.update(dogfood_apply_seq=runner.last_dogfood_entry["seq"],
+                             dogfood_apply_outcome=runner.last_dogfood_entry["outcome"])
     except RunRefused as e:
         code = _refusal_code(e)
         if code == 5:  # operator diagnostics only: the runner stays silent about why

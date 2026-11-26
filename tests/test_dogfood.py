@@ -29,7 +29,7 @@ from engine.signatures import (
     butterfly_arn_patterns, dogfood_bucket_name, iam_arn_glob, is_butterfly_resource,
 )
 from engine.types import Action, BackupStatus, Change, Claim, Outcome
-from minter.ledger import RETENTION, DogfoodLog, MemoryStore
+from minter.ledger import APPLY_OUTCOMES, RETENTION, DogfoodLog, MemoryStore, verify_markdown
 from minter.runner import DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner
 from tests.test_runner import CONFIRMATION, HASH, Scenario
 
@@ -86,8 +86,8 @@ def test_pass_writes_one_entry_before_the_authorization_and_the_key(scenario):
     nonce = scenario.authorize()
     assert scenario.dogfood.calls == [("a" * 64, HASH, "PASS")]
     assert scenario.runner().apply(nonce, scenario.source) == "applied"
-    # one entry per authorize: apply re-checks but writes nothing, and the PASS entry was there first
-    assert len(scenario.dogfood.calls) == 1
+    # apply re-checks without a second verdict entry; it adds the apply result; PASS was there first
+    assert scenario.dogfood.calls == [("a" * 64, HASH, "PASS"), ("a" * 64, HASH, "APPLIED")]
     (entries,) = seen_at_issue
     assert [(e["seq"], e["outcome"], e["plan_hash"], e["ticket_hash"]) for e in entries] == \
         [(0, "PASS", HASH, "a" * 64)]
@@ -181,6 +181,54 @@ def test_broken_existing_chain_refuses_the_next_change(scenario):
     assert _authorizations(scenario) == 0
 
 
+def test_apply_writes_an_applied_entry_tied_to_the_pass(scenario):
+    nonce = scenario.authorize()
+    runner = scenario.runner()
+    assert runner.apply(nonce, scenario.source) == "applied"
+    assert scenario.dogfood.calls == [("a" * 64, HASH, "PASS"), ("a" * 64, HASH, "APPLIED")]
+    assert runner.last_dogfood_entry["outcome"] == "APPLIED"
+    assert scenario.dogfood.log.applied_plan_hashes() == {HASH}
+
+
+@pytest.mark.parametrize("how", ["raises", "reports_failure"])
+def test_a_failed_apply_writes_apply_failed(scenario, how):
+    nonce = scenario.authorize()
+    if how == "raises":
+        def boom(snapshot, credential):
+            raise RuntimeError("terraform apply failed")
+        scenario.apply = boom
+        with pytest.raises(RunRefused):
+            scenario.runner().apply(nonce, scenario.source)
+    else:
+        scenario.apply_succeeded = lambda result: False
+        assert scenario.runner().apply(nonce, scenario.source) == "applied"
+    assert [c[2] for c in scenario.dogfood.calls] == ["PASS", "APPLY-FAILED"]
+    assert scenario.dogfood.log.applied_plan_hashes() == set()
+
+
+def test_apply_log_failure_is_reported_after_the_apply(scenario):
+    nonce = scenario.authorize()
+    scenario.dogfood.fail = True
+    with pytest.raises(RunRefused, match=f"^{DOGFOOD_WRITE_FAILED}$"):
+        scenario.runner().apply(nonce, scenario.source)
+    assert len(scenario.applied) == 1 and scenario.closed == [True]  # the key is discarded either way
+    assert scenario.dogfood.log.applied_plan_hashes() == set()  # never counted without its entry
+
+
+def test_dogfood_needs_an_apply_result_check(scenario):
+    scenario.apply_succeeded = None
+    with pytest.raises(ValueError, match="apply_succeeded"):
+        scenario.runner()
+
+
+def test_apply_refused_before_the_key_writes_no_apply_entry(scenario):
+    nonce = scenario.authorize()
+    scenario.now += timedelta(seconds=10_000)  # authorization expired
+    with pytest.raises(RunRefused):
+        scenario.runner().apply(nonce, scenario.source)
+    assert [c[2] for c in scenario.dogfood.calls] == ["PASS"]
+
+
 def test_runner_requires_an_explicit_dogfood_choice(scenario):
     import inspect
     p = inspect.signature(Runner.__init__).parameters["dogfood"]
@@ -264,28 +312,29 @@ EXPECTED_REFUSALS = {
 }
 
 
-def _drive(tmp_path, log) -> list[tuple[str, str]]:
-    """Run every change in spikes/dogfood/changes through the real Runner; apply = adopt desired."""
+def _drive(tmp_path, log, root=None, current=None, minute0=0) -> tuple[list[tuple[str, str]], dict]:
+    """Run every change in a change directory through the real Runner; a PASS applies (adopt desired).
+    Returns ([(change, verdict outcome)], final state)."""
+    root = root or changes.CHANGES
     schema = json.loads((ROOT / "engine/fixtures_aws_schema_subset.json").read_bytes())
     target = dict(account_id=ACCT, region="us-east-1", state_bucket=f"bf-spike-a-{ACCT}",
                   state_key="spike-a/no-remote-state", butterfly_arns=butterfly_arn_patterns(ACCT, "us-east-1"))
-    staging = tmp_path / "staging"
+    staging = tmp_path / f"staging-{root.name}"
     staging.mkdir()
     now = datetime(2026, 11, 25, 12, tzinfo=UTC)
     results = []
-    current = None
-    for i, (d, expect) in enumerate(changes.steps()):
+    for i, (d, expect) in enumerate(changes.steps(root)):
         desired = json.loads((d / "desired.tfvars.json").read_text())
         if expect == "setup":
             current = desired
             continue
         plan_json = _plan(current, desired)
         data = json.dumps(plan_json).encode()
-        src = tmp_path / f"{d.name}.tfplan"
+        src = tmp_path / f"{root.name}-{d.name}.tfplan"
         src.write_bytes(data)
         plan_hash = sha256(data).hexdigest()
         claim = _claim(changes.claim(d))
-        cid = f"dogfood-{d.name}"
+        cid = f"dogfood-{root.name}-{d.name}"
         conf = ConfirmedClaim(cid, "author", claim, plan_hash)
         groups = {"dogfood-fn": {"count": len(current["functions"]), "min_capacity": 1},
                   "dogfood-tbl": {"count": len(current["tables"]), "min_capacity": 1},
@@ -306,60 +355,194 @@ def _drive(tmp_path, log) -> list[tuple[str, str]]:
             apply=lambda snap, key: applied.append(snap.read_bytes()) or 0,
             estate=FakeEstate({"groups": groups, "backups": backups}), provider_schema=schema,
             policy_target=target, author_daily_used=lambda _: 0, findings=lambda _p, _t: (),
-            dogfood=log, clock=lambda: now + timedelta(minutes=i))
+            dogfood=log, apply_succeeded=lambda rc: rc == 0, clock=lambda: now + timedelta(minutes=minute0 + i))
         try:
             runner.apply(runner.authorize(src, plan_hash, cid), src)
             outcome = "PASS"
         except RunRefused as e:
             assert str(e).startswith("saved plan verdict is "), (d.name, str(e))
             outcome = str(e).removeprefix("saved plan verdict is ")
-        entry = log.entries()[-1]
-        assert (entry["ticket_hash"], entry["plan_hash"], entry["outcome"]) == (claim.ticket_hash, plan_hash, outcome)
+        tail = log.entries()[-2:] if outcome == "PASS" else log.entries()[-1:]
+        want = [outcome, "APPLIED"] if outcome == "PASS" else [outcome]
+        assert [(e["ticket_hash"], e["plan_hash"], e["outcome"]) for e in tail] == \
+            [(claim.ticket_hash, plan_hash, o) for o in want]
         if outcome == "PASS":
             assert applied == [data]
             current = desired
         results.append((d.name, outcome))
-    return results
+    return results, current
 
 
 def test_author_written_changes_give_the_expected_verdicts_and_a_verified_chain(tmp_path):
     log = DogfoodLog(MemoryStore())
-    results = _drive(tmp_path, log)
+    results, _ = _drive(tmp_path, log)
     for name, outcome in results:
         expect = (changes.CHANGES / name / "expect").read_text().strip()
         assert outcome == (EXPECTED_REFUSALS[name] if expect == "refuse" else "PASS"), name
     assert {o for _, o in results} == {"PASS", "REFUSE", "NEEDS-TWO", "UNKNOWN"}
-    assert sum(o == "PASS" for _, o in results) >= 15
+    assert sum(o == "PASS" for _, o in results) == 15
     assert log.verify() == (True, None)
-    assert [e["seq"] for e in log.entries()] == list(range(len(results)))
+    assert len(log.entries()) == 15 * 2 + 4  # PASS + APPLIED per applied change, one per refusal
+    assert len(log.applied_plan_hashes()) == 15
 
 
-def test_export_writes_dogfood_md_and_enforces_min_pass_and_anchors(tmp_path, capsys):
+def test_gated_teardown_changes_pass_after_the_main_run(tmp_path):
+    log = DogfoodLog(MemoryStore())
+    _, final = _drive(tmp_path, log)
+    assert final == changes.final_state(changes.CHANGES)
+    results, left = _drive(tmp_path, log, root=changes.TEARDOWN, current=final, minute0=100)
+    assert results and all(o == "PASS" for _, o in results)
+    assert len(left["functions"]) == len(left["tables"]) == 1  # each group stays at its floor
+    assert len(log.applied_plan_hashes()) == 15 + len(results)
+
+
+def _applied_log():
+    store = MemoryStore()
+    log = DogfoodLog(store)
+    t0 = datetime(2026, 11, 25, tzinfo=UTC)
+    n = iter(range(1000))
+    add = lambda t, p, o: log.append(t * 64, p * 64, o, t0 + timedelta(minutes=next(n)))
+    add("a", "1", "PASS"), add("a", "1", "APPLIED")
+    return store, log, add
+
+
+def test_applied_count_is_distinct_plans_with_a_pass_then_an_applied_entry():
+    _, log, add = _applied_log()
+    assert log.applied_plan_hashes() == {"1" * 64}
+    add("a", "1", "PASS"), add("a", "1", "APPLIED")  # a rerun of the same plan
+    add("b", "2", "PASS")  # an unexpected PASS on a refusal step: never applied
+    add("c", "3", "APPLIED")  # an APPLIED with no PASS before it
+    add("d", "4", "PASS"), add("e", "4", "APPLIED")  # applied under another ticket than the PASS
+    add("f", "5", "PASS"), add("f", "5", "APPLY-FAILED")
+    add("9", "6", "APPLIED"), add("9", "6", "PASS")  # wrong order
+    assert log.applied_plan_hashes() == {"1" * 64}
+    with pytest.raises(ValueError):
+        add("8", "7", "DONE")
+    assert set(APPLY_OUTCOMES) == {"APPLIED", "APPLY-FAILED"}
+
+
+def test_contract_accepts_apply_outcomes_and_still_rejects_others():
+    from jsonschema import Draft202012Validator
+    v = Draft202012Validator(json.loads((ROOT / "contracts" / "dogfood_entry.schema.json").read_text()))
+    e = json.loads((ROOT / "contracts" / "fixtures" / "dogfood_entry.valid.json").read_text())
+    for o in ("PASS", "REFUSE", "NEEDS-TWO", "UNKNOWN", "APPLIED", "APPLY-FAILED"):
+        assert v.is_valid({**e, "outcome": o})
+    assert not v.is_valid({**e, "outcome": "MAYBE"})
+
+
+def _export(tmp_path, store, *args):
     export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    return export.main(["--bucket", "b", *args], store=store)
+
+
+def test_export_writes_full_hashes_and_counts_applied_changes(tmp_path, capsys):
     store = MemoryStore()
     log = DogfoodLog(store)
     _drive(tmp_path, log)
     out = tmp_path / "DOGFOOD.md"
-    assert export.main(["--bucket", "b", "--out", str(out), "--min-pass", "15"], store=store) == 0
+    assert _export(tmp_path, store, "--out", str(out), "--min-applied", "15") == 0
     count, head = log.head()
-    assert capsys.readouterr().out.strip() == f"Dogfood-Head: {count} {head}"
+    assert capsys.readouterr().out.strip().splitlines()[-1] == f"Dogfood-Head: {count} {head}"
     text = out.read_text()
-    assert text.count("| PASS |") == 15 and "Chain verified: 19 entries" in text
-    assert "| NEEDS-TWO |" in text and "| UNKNOWN |" in text and "| REFUSE |" in text
+    for e in log.entries():
+        for k in ("ticket_hash", "plan_hash", "prev_hash", "entry_hash"):
+            assert e[k] in text  # full 64-character hashes
+    assert "Applied changes: 15 distinct plan hashes" in text and f"Chain verified: {count} entries" in text
     out.unlink()
-    assert export.main(["--bucket", "b", "--out", str(out), "--min-pass", "16"], store=store) == 4
-    assert export.main(["--bucket", "b", "--out", str(out), "--expect-head", f"{count}:{'f' * 64}"],
-                       store=store) == 3
+    assert _export(tmp_path, store, "--out", str(out), "--min-applied", "16") == 4
+    assert _export(tmp_path, store, "--out", str(out), "--expect-head", f"{count}:{'f' * 64}") == 3
     assert not out.exists()
     store.simulate_delete_marker("dogfood/00000005.json")  # someone removes one change
-    assert export.main(["--bucket", "b", "--out", str(out)], store=store) == 2
+    assert _export(tmp_path, store, "--out", str(out)) == 2
     assert not out.exists()
+
+
+@pytest.fixture
+def exported(tmp_path):
+    store, log, add = _applied_log()
+    add("b", "2", "REFUSE")
+    out = tmp_path / "DOGFOOD.md"
+    assert _export(tmp_path, store, "--out", str(out)) == 0
+    return out, log
+
+
+def test_dogfood_md_reverifies_from_the_file_alone(exported):
+    out, log = exported
+    assert verify_markdown(out.read_text()) == (True, None)
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    assert export.main(["--verify-file", str(out)]) == 0
+    count, head = log.head()
+    assert export.main(["--verify-file", str(out), "--expect-head", f"{count}:{head}"]) == 0
+    assert export.main(["--verify-file", str(out), "--expect-head", f"{count}:{'e' * 64}"]) == 3
+
+
+@pytest.mark.parametrize("edit", ["outcome", "plan_hash", "time", "drop_row", "swap_rows", "footer", "head_line",
+                                  "applied_line", "not_verified"])
+def test_a_hand_edit_of_dogfood_md_fails_verification(exported, edit):
+    out, log = exported
+    text = out.read_text()
+    rows = [l for l in text.splitlines() if re.match(r"^\| \d+ \|", l)]
+    e = log.entries()
+    if edit == "outcome":
+        text = text.replace("| REFUSE |", "| PASS |")
+    elif edit == "plan_hash":
+        text = text.replace(e[2]["plan_hash"], "9" * 64)
+    elif edit == "time":
+        text = text.replace(e[1]["time"], "2026-11-25T23:59:59Z")
+    elif edit == "drop_row":
+        text = text.replace(rows[1] + "\n", "")
+    elif edit == "swap_rows":
+        text = text.replace(rows[0], "@@").replace(rows[1], rows[0]).replace("@@", rows[1])
+    elif edit == "footer":
+        text = text.replace("Chain verified: 3 entries", "Chain verified: 4 entries")
+    elif edit == "head_line":
+        text = text.replace(f"Dogfood-Head: 3 {e[-1]['entry_hash']}", f"Dogfood-Head: 3 {'a' * 64}")
+    elif edit == "applied_line":
+        text = text.replace("Applied changes: 1 ", "Applied changes: 15 ")
+    elif edit == "not_verified":
+        text = text.split("Chain verified")[0]
+    assert text != out.read_text()
+    ok, problem = verify_markdown(text)
+    assert not ok and problem
+    out.write_text(text)
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    assert export.main(["--verify-file", str(out)]) == 2
+
+
+def test_head_file_anchors_later_exports(tmp_path, capsys):
+    store, log, add = _applied_log()
+    head = tmp_path / "state" / "head"
+    head.parent.mkdir()
+    out = tmp_path / "DOGFOOD.md"
+    assert _export(tmp_path, store, "--verify-only", "--head-file", str(head)) == 5  # missing, no --first-run
+    assert not head.exists()
+    assert _export(tmp_path, store, "--verify-only", "--head-file", str(head), "--first-run") == 0
+    assert head.read_text().strip() == "{}:{}".format(*log.head())
+    assert _export(tmp_path, store, "--verify-only", "--head-file", str(head), "--first-run") == 5  # file exists
+    add("b", "2", "REFUSE")
+    assert _export(tmp_path, store, "--out", str(out), "--head-file", str(head)) == 0
+    assert head.read_text().strip() == "{}:{}".format(*log.head())  # advanced
+    # truncation below the stored head is refused, and the head file is kept
+    before = head.read_text()
+    del store._data["dogfood/00000002.json"]
+    store._versions.pop("dogfood/00000002.json")
+    assert _export(tmp_path, store, "--verify-only", "--head-file", str(head)) == 3
+    assert head.read_text() == before
+    assert not out.exists() or out.unlink() is None
+
+
+def test_export_needs_a_bucket_or_a_file():
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    with pytest.raises(SystemExit):
+        export.main([])
 
 
 # ---- change files ------------------------------------------------------------------------------------
 
 def test_change_files_check_clean():
     assert changes.check() == []
+    assert changes.check(changes.TEARDOWN, base=changes.final_state(changes.CHANGES)) == []
+    assert all(e == "apply" for _, e in changes.steps(changes.TEARDOWN))
     found = changes.steps()
     assert sum(e == "apply" for _, e in found) >= changes.MIN_APPLIES == 15
 
@@ -417,7 +600,8 @@ def _run_script(args, env):
                           capture_output=True, text=True, timeout=60)
 
 
-@pytest.mark.parametrize("args", [[], ["nope"], ["run", "extra"]])
+@pytest.mark.parametrize("args", [[], ["nope"], ["run", "extra"], ["check", "--first-run"],
+                                  ["teardown", "--first-run"], ["run", "--first-run", "x"]])
 def test_script_usage_errors(fake_path, args):
     env, log = fake_path
     r = _run_script(args, env)
@@ -427,7 +611,9 @@ def test_script_usage_errors(fake_path, args):
 
 @pytest.mark.parametrize("cmd,phrase,given", [
     ("setup", "run-dogfood-changes", None), ("run", "run-dogfood-changes", None),
-    ("run", "run-dogfood-changes", "yes"), ("teardown", "destroy-dogfood-canaries", "run-dogfood-changes"),
+    ("run", "run-dogfood-changes", "yes"), ("teardown-gated", "run-dogfood-changes", None),
+    ("teardown", "destroy-dogfood-canaries-outside-butterfly", "run-dogfood-changes"),
+    ("teardown", "destroy-dogfood-canaries-outside-butterfly", "destroy-dogfood-canaries"),
 ])
 def test_script_refuses_without_the_exact_approval(fake_path, cmd, phrase, given):
     env, log = fake_path
@@ -436,6 +622,8 @@ def test_script_refuses_without_the_exact_approval(fake_path, cmd, phrase, given
     r = _run_script([cmd], env)
     assert r.returncode == 2 and f"I_APPROVE={phrase}" in r.stderr
     assert not log.exists()  # no aws, no terraform
+    if cmd == "teardown":
+        assert "OUTSIDE Butterfly" in r.stderr and "teardown-gated" in r.stderr  # says why
 
 
 def test_script_check_is_offline(fake_path):
@@ -446,18 +634,100 @@ def test_script_check_is_offline(fake_path):
     assert not log.exists()
 
 
+def _code(s: str) -> list[str]:
+    return [l for l in s.splitlines() if not l.lstrip().startswith("#")]
+
+
+SCRIPT = (DOGFOOD / "run_changes.sh").read_text() if (DOGFOOD / "run_changes.sh").exists() else ""
+
+
 def test_script_gates_every_change_and_never_applies_a_refusal():
-    s = (DOGFOOD / "run_changes.sh").read_text()
-    code = [l for l in s.splitlines() if not l.lstrip().startswith("#")]
+    code = _code(SCRIPT)
     gates = [l.strip() for l in code if re.search(r'\bgate "', l)]
-    assert gates == ['DOGFOOD=1 gate "dogfood-$name" "$claim" "$plan" "$DRESULTS/gate.json"',
-                     'DOGFOOD=1 GATE_EXPECT_REFUSAL=1 gate "dogfood-$name" "$claim" "$plan" "$DRESULTS/gate.json"']
+    assert gates == ['DOGFOOD=on gate "dogfood-$key" "$claim" "$plan" "$DRESULTS/gate.json"',
+                     'DOGFOOD=on GATE_EXPECT_REFUSAL=1 gate "dogfood-$key" "$claim" "$plan" "$DRESULTS/gate.json"']
     # the only applies outside the gate are the setup (create) and the teardown (destroy)
     applies = [l.strip() for l in code if re.search(r"\btf (apply|destroy)\b", l)]
-    assert applies == ["tf apply -input=false -auto-approve $(tf_vars 00-setup)",
-                       "tf destroy -input=false -auto-approve $(tf_vars 00-setup)"]
-    assert "guard_not_root" in s and "--min-pass" in s and "check_log_bucket" in s
-    assert "8) die" in s  # an unexpected PASS on a refusal step stops the run
+    assert applies == ['tf apply -input=false -auto-approve "${TFV[@]}"',
+                       'tf destroy -input=false -auto-approve "${TFV[@]}"']
+    assert "guard_not_root" in SCRIPT and "--min-applied" in SCRIPT and "check_log_bucket" in SCRIPT
+    assert "8) die" in SCRIPT  # an unexpected PASS on a refusal step stops the run
+
+
+def test_script_quotes_terraform_variables():
+    assert "$(tf_vars" not in SCRIPT
+    assert 'TFV=(-var "exec_role_arn=$EXEC_ROLE_ARN" -var-file="$1/$2/desired.tfvars.json")' in SCRIPT
+    for l in _code(SCRIPT):
+        if re.search(r"\btf (plan|apply|destroy)\b", l):
+            assert '"${TFV[@]}"' in l, l
+
+
+def test_script_records_progress_right_after_a_successful_apply():
+    code = [l.strip() for l in _code(SCRIPT)]
+    i = code.index('if [ "$rc" -eq 0 ]; then')
+    assert code[i + 1] == 'echo "$key applied" >>"$PROGRESS"'  # before the head save and drift check
+
+
+def test_script_skips_an_already_applied_change_without_a_new_entry():
+    code = [l.strip() for l in _code(SCRIPT)]
+    plan = [i for i, l in enumerate(code) if l.startswith('tf plan -input=false -detailed-exitcode -out="$plan"')]
+    assert len(plan) == 1
+    gate_at = next(i for i, l in enumerate(code) if re.search(r'\bgate "', l))
+    assert plan[0] < gate_at
+    block = "\n".join(code[plan[0]:gate_at])
+    assert 'echo "$key applied-earlier (empty plan, not gated)" >>"$PROGRESS"' in block
+    assert "continue" in block and "refused change is already in the estate" in block
+
+
+def test_script_anchors_every_run_and_export_on_the_stored_head():
+    assert 'HEAD_FILE="$DSTATE/head"' in SCRIPT
+    code = _code(SCRIPT.replace("\\\n", " "))  # join continuation lines
+    calls = [l for l in code if "export_dogfood.py" in l]
+    assert calls and all('--head-file "$HEAD_FILE"' in l for l in calls)
+    assert SCRIPT.count("verify_log") >= 3  # before the first gate, after every gate
+    assert '"${FIRST_RUN[@]}"' in SCRIPT
+
+
+def test_script_reset_moves_the_progress_file_with_the_estate():
+    code = [l.strip() for l in _code(SCRIPT)]
+    i = next(i for i, l in enumerate(code) if l.startswith('if [ "${DOGFOOD_RESET:-0}" = 1 ]'))
+    block = "\n".join(code[i:i + 6])
+    assert 'mv "$PROGRESS" "$PROGRESS.reset-' in block
+
+
+def test_teardown_gated_runs_its_own_author_written_changes_through_the_gate():
+    assert 'drive "$TEARDOWN" teardown/' in SCRIPT and 'drive "$CHANGES" ""' in SCRIPT
+
+
+@pytest.fixture
+def fake_python(tmp_path):
+    b = tmp_path / "bin"
+    b.mkdir()
+    log = tmp_path / "py.log"
+    (b / "python3").write_text(f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nexit 0\n')
+    (b / "python3").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("DOGFOOD", "GATE_EXPECT_REFUSAL")}
+    env.update(PATH=f"{b}:{env['PATH']}", HOME=str(tmp_path / "home"))
+    return env, log
+
+
+@pytest.mark.parametrize("value,flag,warn", [(None, "--dogfood", False), ("on", "--dogfood", False),
+                                              ("off", "--no-dogfood", True), ("bogus", None, False),
+                                              ("0", None, False)])
+def test_lib_gate_logs_by_default_and_opting_out_is_loud(fake_python, value, flag, warn):
+    env, log = fake_python
+    if value is not None:
+        env["DOGFOOD"] = value
+    lib = ROOT / "spikes" / "spike_a" / "lib.sh"
+    r = subprocess.run(["bash", "-c", f'source "{lib}"; gate L c.json p.tfplan out.json'], env=env,
+                       capture_output=True, text=True, timeout=30)
+    if flag is None:
+        assert r.returncode != 0 and "DOGFOOD must be on or off" in r.stderr and not log.exists()
+        return
+    assert r.returncode == 0, r.stderr
+    args = log.read_text().split()
+    assert flag in args and ({"--dogfood", "--no-dogfood"} - {flag}).isdisjoint(args)
+    assert ("NOT written to the locked dogfood log" in r.stderr) is warn
 
 
 # ---- gate.py wiring -------------------------------------------------------------------------------
@@ -486,7 +756,7 @@ def test_gate_builds_the_log_from_the_caller_session_not_a_minted_key():
     src = (ROOT / "spikes" / "spike_a" / "gate.py").read_text()
     main = src[src.index("def main()"):]
     log_at = main.index('_dogfood_log(boto3.client("s3", region_name=REGION), account) if a.dogfood else None')
-    assert log_at < main.index("def issue(") and "dogfood=dogfood)" in main
+    assert log_at < main.index("def issue(") and "dogfood=dogfood, apply_succeeded=lambda rc: rc == 0)" in main
     issue = main[main.index("def issue("):main.index("def apply(")]
     assert "dogfood" not in issue and "s3" not in issue
     # --expect-refusal returns before runner.apply: no key exists for a refusal step
@@ -512,12 +782,6 @@ def test_gate_requires_an_explicit_log_choice(monkeypatch, argv, ok, capsys, tmp
         gate.main()
 
 
-def test_lib_gate_passes_the_log_choice():
-    lib = (ROOT / "spikes" / "spike_a" / "lib.sh").read_text()
-    assert 'if [ "${DOGFOOD:-0}" = 1 ]; then args+=(--dogfood); else args+=(--no-dogfood); fi' in lib
-    assert 'if [ "${GATE_EXPECT_REFUSAL:-0}" = 1 ]; then args+=(--expect-refusal); fi' in lib
-
-
 # ---- the bucket ----------------------------------------------------------------------------------
 
 def test_terraform_bucket_name_is_the_python_name():
@@ -533,7 +797,7 @@ def test_terraform_bucket_name_is_the_python_name():
 def test_terraform_retention_equals_the_ledger():
     v = (MODULE / "variables.tf").read_text()
     block = v[v.index('variable "retention_days"'):]
-    assert int(re.search(r"default\s*=\s*(\d+)", block)[1]) == RETENTION.days == 1
+    assert int(re.search(r"default\s*=\s*(\d+)", block)[1]) == RETENTION.days == 35
     assert RETENTION == timedelta(days=RETENTION.days)
     assert 'mode = "GOVERNANCE"' in (MODULE / "main.tf").read_text()
 
@@ -611,7 +875,41 @@ def test_rendered_bucket_is_locked_private_encrypted_and_minter_only(tmp_path):
     d = by["NobodyDeletesOrBypassesRetention"]
     assert d["Effect"] == "Deny" and "Condition" not in d
     assert set(d["Action"]) == {"s3:DeleteObject", "s3:DeleteObjectVersion", "s3:BypassGovernanceRetention"}
+    cfg = by["NobodyChangesLifecycleLockOrVersioning"]
+    assert cfg["Effect"] == "Deny" and cfg["Principal"] == "*" and "Condition" not in cfg
+    assert set(cfg["Action"]) == {"s3:PutLifecycleConfiguration", "s3:PutBucketObjectLockConfiguration",
+                                  "s3:PutBucketVersioning"}
+    assert cfg["Resource"] == f"arn:aws:s3:::{name}"
+    assert not [k for k in r if "lifecycle" in k]  # no lifecycle rule can empty the bucket
+    # break-glass (documented residual risk): the policy itself can still be replaced or removed
+    assert not [s for s in pol["Statement"] if s["Effect"] == "Deny" and
+                {"s3:PutBucketPolicy", "s3:DeleteBucketPolicy"} & set(_listed(s["Action"]))]
     allows = [s for s in pol["Statement"] if s["Effect"] == "Allow"]
     assert allows and all(s["Principal"] == {"AWS": [f"arn:aws:iam::{ACCT}:role/minter"]} for s in allows)
     assert not [a for s in allows for a in (s["Action"] if isinstance(s["Action"], list) else [s["Action"]])
                 if "Delete" in a or a.endswith("*") or "Bypass" in a]
+
+
+def _listed(x):
+    return x if isinstance(x, list) else [x]
+
+
+def test_readmes_state_the_governance_trade_off_and_the_break_glass():
+    for path in (DOGFOOD / "README.md", ROOT / "infra" / "README.md"):
+        t = " ".join(path.read_text().split())
+        assert "COMPLIANCE" in t and "GOVERNANCE" in t and "s3:BypassGovernanceRetention" in t, path
+        assert "35 days" in t and "DeleteBucketPolicy" in t, path
+
+
+def test_gate_refuses_to_log_a_probe_as_a_change(monkeypatch, tmp_path):
+    base = ["gate.py", "--label", "l", "--claim", "c", "--saved-plan", "p", "--tf-dir", "t",
+            "--state-dir", str(tmp_path), "--record", "r", "--probe", "x.sh", "--dogfood"]
+    monkeypatch.setattr("sys.argv", base)
+    with pytest.raises(SystemExit):
+        gate.main()
+
+
+def test_spike_a_probe_steps_opt_out_explicitly():
+    for name in ("04_accessdenied.sh", "05_data_reads.sh", "06_per_change_role.sh"):
+        assert re.search(r"^export DOGFOOD=off ", (ROOT / "spikes" / "spike_a" / name).read_text(), re.M), name
+    assert "DOGFOOD=off" not in (ROOT / "spikes" / "spike_a" / "03_apply.sh").read_text()

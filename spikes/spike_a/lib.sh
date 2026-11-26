@@ -69,9 +69,16 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 gate() {
   local args=(--label "$1" --claim "$2" --saved-plan "$3" --tf-dir "$TF_DIR" --state-dir "$STATE" --record "$4")
   [ -n "${5:-}" ] && args+=(--probe "$5")
-  # DOGFOOD=1 (spikes/dogfood/run_changes.sh): every outcome goes to the locked log. Spike A's own
-  # steps predate the dogfood rule and say so explicitly.
-  if [ "${DOGFOOD:-0}" = 1 ]; then args+=(--dogfood); else args+=(--no-dogfood); fi
+  # The locked dogfood log is ON unless DOGFOOD=off is set explicitly; an opt-out is printed loudly.
+  # Probe runs (04, 05, 06) test a key rather than make a change, so those scripts set DOGFOOD=off.
+  case "${DOGFOOD:-on}" in
+    on) args+=(--dogfood) ;;
+    off)
+      echo "WARNING: DOGFOOD=off: gate run '$1' is NOT written to the locked dogfood log" >&2
+      args+=(--no-dogfood)
+      ;;
+    *) die "DOGFOOD must be on or off (got '${DOGFOOD}')" ;;
+  esac
   # GATE_EXPECT_REFUSAL=1: a deliberate refusal; the saved plan is never applied (exit 8 on PASS).
   if [ "${GATE_EXPECT_REFUSAL:-0}" = 1 ]; then args+=(--expect-refusal); fi
   python3 "$SPIKE_DIR/gate.py" "${args[@]}"

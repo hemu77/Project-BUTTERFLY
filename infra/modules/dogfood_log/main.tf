@@ -74,9 +74,14 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "log" {
   }
 }
 
-# Only the minter writes. Nobody deletes or bypasses governance retention through this bucket policy;
-# to tear the bucket down, an administrator first removes this policy (README), which leaves a trace
-# in CloudTrail, and the hash chain plus published Dogfood-Head anchors still show any removed entry.
+# Only the minter writes. Nobody deletes, bypasses governance retention, adds a lifecycle rule (which
+# could expire entries), or changes Object Lock or versioning through this bucket.
+# RESIDUAL RISK (break-glass, documented in infra/README.md): s3:PutBucketPolicy and
+# s3:DeleteBucketPolicy are NOT denied, so an account administrator can remove this policy. That is the
+# intended path to clean up a sandbox account. After removing it, anyone who also holds
+# s3:BypassGovernanceRetention can delete locked entries (GOVERNANCE, not COMPLIANCE). CloudTrail records
+# the policy change; the hash chain, the version check and every published Dogfood-Head anchor detect
+# a removed entry.
 resource "aws_s3_bucket_policy" "log" {
   bucket = aws_s3_bucket.log.id
 
@@ -125,6 +130,13 @@ resource "aws_s3_bucket_policy" "log" {
           Resource  = local.objects_arn
         },
         {
+          Sid       = "NobodyChangesLifecycleLockOrVersioning"
+          Effect    = "Deny"
+          Principal = "*"
+          Action    = ["s3:PutLifecycleConfiguration", "s3:PutBucketObjectLockConfiguration", "s3:PutBucketVersioning"]
+          Resource  = local.bucket_arn
+        },
+        {
           Sid       = "TlsOnly"
           Effect    = "Deny"
           Principal = "*"
@@ -136,5 +148,10 @@ resource "aws_s3_bucket_policy" "log" {
     )
   })
 
-  depends_on = [aws_s3_bucket_public_access_block.log]
+  # The configuration this policy freezes must exist before the deny lands.
+  depends_on = [
+    aws_s3_bucket_public_access_block.log,
+    aws_s3_bucket_versioning.log,
+    aws_s3_bucket_object_lock_configuration.log,
+  ]
 }
