@@ -5,9 +5,13 @@ from __future__ import annotations
 import json
 import shutil
 
+from pathlib import Path
+
 import pytest
 
 from scripts import validate_policies as vp
+
+ROOT = Path(__file__).resolve().parents[1]
 
 TF = shutil.which("terraform")
 
@@ -73,7 +77,35 @@ def test_every_source_is_rendered(rendered):
     assert {i.split(" ")[0] for i in by["spike-a"]} == {"spike-a:delete", "spike-a:update_table", "spike-a:bulk",
                                                          "spike-a:per-change"}
     infra = {i.removeprefix("infra:") for i in by["infra"]}
-    assert infra == set(EXPECTED_DOCS) | {"scp_tooling.json", "scp_workload.json"}
+    # the deployed root infra/envs/sandbox/iam: the module's documents plus the estate's Lambda
+    # execution role trust policy, and the SCPs
+    assert infra == set(EXPECTED_DOCS) | {"aws_iam_role.estate_lambda_exec:assume_role_policy",
+                                          "scp_tooling.json", "scp_workload.json"}
+
+
+def test_estate_lambda_exec_trust_is_rendered_from_the_sandbox_root(rendered):
+    e = next(e for e in rendered if e["id"] == "infra:aws_iam_role.estate_lambda_exec:assume_role_policy")
+    assert (e["policy_type"], e["resource_type"]) == (vp.RESOURCE, vp.TRUST)
+    assert e["document"]["Statement"] == [{"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"},
+                                           "Action": "sts:AssumeRole"}]
+
+
+def test_spike_trust_policy_is_the_one_gate_writes(rendered):
+    from minter.policy import change_role_trust_policy
+
+    e = next(e for e in rendered if e["id"] == "spike-a:per-change role trust policy")
+    assert e["document"] == change_role_trust_policy(vp.SPIKE_TRUST_PRINCIPAL)
+    gate = (ROOT / "spikes" / "spike_a" / "gate.py").read_text()
+    assert "change_role_trust_policy(principal)" in gate and '"sts:AssumeRole"' not in gate
+
+
+@pytest.mark.parametrize("principal", ["*", "arn:aws:iam::*:root", "arn:aws:iam::123:role/x", "",
+                                       "arn:aws:iam::123456789012:role/a b", None])
+def test_change_role_trust_refuses_a_non_exact_principal(principal):
+    from minter.policy import change_role_trust_policy
+
+    with pytest.raises(ValueError):
+        change_role_trust_policy(principal)
 
 
 def test_policy_types_follow_the_api_reference(rendered):
@@ -169,6 +201,17 @@ def test_error_or_security_warning_fails(tmp_path, monkeypatch, bad):
     r = json.loads(out.read_text())
     assert rc == 1 and r["pass"] is False and r["failing_documents"] == ["e1:b"]
     assert r["policies"][1]["findings"][0]["issueCode"] == "MISSING_VERSION"
+
+
+@pytest.mark.parametrize("bad", [None, "", "error", "INFO", "UNKNOWN", 7])
+def test_missing_or_unrecognised_finding_type_fails_closed(bad):
+    f = finding("WARNING")
+    if bad is None:
+        del f["findingType"]
+    else:
+        f["findingType"] = bad
+    r = vp.validate_all(FakeAA({"a": [f]}), entries("a"))
+    assert r["pass"] is False and r["failing_documents"] == ["e0:a"]
 
 
 def test_pagination_is_followed(tmp_path):
