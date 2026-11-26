@@ -470,7 +470,7 @@ def test_dogfood_md_reverifies_from_the_file_alone(exported):
     out, log = exported
     assert verify_markdown(out.read_text()) == (True, None)
     export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
-    assert export.main(["--verify-file", str(out)]) == 0
+    assert export.main(["--verify-file", str(out), "--no-anchor"]) == 0
     count, head = log.head()
     assert export.main(["--verify-file", str(out), "--expect-head", f"{count}:{head}"]) == 0
     assert export.main(["--verify-file", str(out), "--expect-head", f"{count}:{'e' * 64}"]) == 3
@@ -506,7 +506,7 @@ def test_a_hand_edit_of_dogfood_md_fails_verification(exported, edit):
     assert not ok and problem
     out.write_text(text)
     export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
-    assert export.main(["--verify-file", str(out)]) == 2
+    assert export.main(["--verify-file", str(out), "--no-anchor"]) == 2
 
 
 def test_head_file_anchors_later_exports(tmp_path, capsys):
@@ -910,6 +910,133 @@ def test_gate_refuses_to_log_a_probe_as_a_change(monkeypatch, tmp_path):
 
 
 def test_spike_a_probe_steps_opt_out_explicitly():
-    for name in ("04_accessdenied.sh", "05_data_reads.sh", "06_per_change_role.sh"):
+    for name in ("04_accessdenied.sh", "05_data_reads.sh"):
         assert re.search(r"^export DOGFOOD=off ", (ROOT / "spikes" / "spike_a" / name).read_text(), re.M), name
     assert "DOGFOOD=off" not in (ROOT / "spikes" / "spike_a" / "03_apply.sh").read_text()
+
+
+def test_verify_file_needs_an_anchor_or_a_loud_opt_out(exported, tmp_path, capsys):
+    """A rewrite with recomputed hashes verifies on its own; only an anchor recorded elsewhere catches it."""
+    out, log = exported
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    assert export.main(["--verify-file", str(out)]) == 5
+    capsys.readouterr()
+    assert export.main(["--verify-file", str(out), "--no-anchor"]) == 0
+    assert "WARNING" in capsys.readouterr().err
+    head = tmp_path / "head"
+    head.write_text("{}:{}\n".format(*log.head()))
+    assert export.main(["--verify-file", str(out), "--head-file", str(head)]) == 0
+    # a consistent forgery: different history, every hash recomputed
+    forged_store = MemoryStore()
+    forged = DogfoodLog(forged_store)
+    t0 = datetime(2026, 11, 25, tzinfo=UTC)
+    for i, o in enumerate(("PASS", "APPLIED", "PASS")):
+        forged.append("a" * 64, "1" * 64, o, t0 + timedelta(minutes=i))
+    fake = tmp_path / "FORGED.md"
+    fake.write_text(forged.export_markdown())
+    assert verify_markdown(fake.read_text()) == (True, None)  # self-consistent, so the file alone passes
+    assert export.main(["--verify-file", str(fake), "--head-file", str(head)]) == 3  # the anchor catches it
+
+
+def test_verify_markdown_docstring_does_not_overclaim():
+    doc = verify_markdown.__doc__
+    assert "Any hand edit fails" not in doc and "anchor" in doc
+
+
+def _git_anchors() -> list[str]:
+    try:
+        r = subprocess.run(["git", "log", "--format=%B"], cwd=ROOT, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if r.returncode != 0:
+        return []
+    return sorted({m.group(1) + ":" + m.group(2) for m in
+                   re.finditer(r"^Dogfood-Head: (\d+) ([a-f0-9]{64})$", r.stdout, re.M)})
+
+
+@pytest.mark.skipif(not (ROOT / "DOGFOOD.md").exists(), reason="no DOGFOOD.md committed yet")
+def test_committed_dogfood_md_verifies_against_every_published_anchor():
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    anchors = _git_anchors()
+    args = ["--verify-file", str(ROOT / "DOGFOOD.md")]
+    args += [x for a in anchors for x in ("--expect-head", a)] or ["--no-anchor"]
+    assert export.main(args) == 0
+
+
+def test_readme_says_applied_earlier_never_counts():
+    t = " ".join((DOGFOOD / "README.md").read_text().split())
+    assert "applied-earlier" in t and "permanently has no APPLIED entry and never counts" in t
+    assert "nothing written later can add one" in t
+    assert "--verify-file" in t and "--expect-head" in t and "only proves the file is self-consistent" in t
+
+
+# ---- Spike A 06: a real bulk delete is a logged change, not a probe ------------------------------
+
+def test_spike_06_applies_on_the_normal_logged_gate_path():
+    s06 = (ROOT / "spikes" / "spike_a" / "06_per_change_role.sh").read_text()
+    code = "\n".join(_code(s06))
+    assert "DOGFOOD=off" not in code
+    assert re.search(r'^gate --before-apply "\$STATE/wait_bulk.sh" bulk "\$P.claim.json" "\$P.tfplan" "\$O"$', code, re.M)
+    assert "terraform" not in code.split("<<'PROBE'")[1].split("PROBE")[0]  # the wait script never applies
+    assert "probe" not in s06.splitlines()[1].lower()  # the header does not call the apply a probe
+
+
+def test_no_spike_script_can_apply_the_runner_snapshot_from_a_probe():
+    for p in (ROOT / "spikes" / "spike_a").glob("*.sh"):
+        assert "BUTTERFLY_SNAPSHOT" not in p.read_text(), p.name
+    assert "BUTTERFLY_SNAPSHOT" not in (ROOT / "spikes" / "spike_a" / "gate.py").read_text()
+
+
+class _FakeRun:
+    def __init__(self, codes):
+        self.codes, self.calls = list(codes), []
+
+    def __call__(self, cmd, env):
+        self.calls.append((cmd, env))
+        return type("R", (), {"returncode": self.codes.pop(0)})()
+
+
+@pytest.mark.parametrize("codes,rc,applied", [([0, 0], 0, True), ([0, 1], 1, True), ([3], 3, False)])
+def test_gate_before_apply_runs_under_the_key_then_the_normal_apply(codes, rc, applied):
+    run = _FakeRun(codes)
+    facts = {}
+    creds = {"AccessKeyId": "K", "SecretAccessKey": "S", "SessionToken": "T"}
+    got = gate._run_under_key(Path("/snap.tfplan"), creds, terraform=Path("/tf"), tf_dir=Path("/d"),
+                              probe=None, before_apply="/w.sh", facts=facts, run=run)
+    assert got == rc
+    assert run.calls[0][0] == ["bash", "/w.sh"]
+    assert all(c[1]["AWS_ACCESS_KEY_ID"] == "K" and "BUTTERFLY_SNAPSHOT" not in c[1] for c in run.calls)
+    assert (len(run.calls) == 2) is applied
+    if applied:
+        assert run.calls[1][0] == ["/tf", "-chdir=/d", "apply", "-input=false", "-auto-approve", "/snap.tfplan"]
+    assert facts["mode"] == "apply" and facts["before_apply_exit"] == codes[0]
+
+
+def test_gate_probe_gets_no_snapshot_and_never_applies():
+    run = _FakeRun([0])
+    facts = {}
+    gate._run_under_key(Path("/snap.tfplan"), {"AccessKeyId": "K", "SecretAccessKey": "S", "SessionToken": "T"},
+                        terraform=Path("/tf"), tf_dir=Path("/d"), probe="/p.sh", before_apply=None,
+                        facts=facts, run=run)
+    assert [c[0] for c in run.calls] == [["bash", "/p.sh"]] and facts["mode"] == "probe"
+    assert "BUTTERFLY_SNAPSHOT" not in run.calls[0][1]
+
+
+@pytest.mark.parametrize("extra", [["--probe", "p.sh"], ["--expect-refusal"]])
+def test_gate_before_apply_is_exclusive(monkeypatch, tmp_path, extra):
+    monkeypatch.setattr("sys.argv", ["gate.py", "--label", "l", "--claim", "c", "--saved-plan", "p", "--tf-dir", "t",
+                                     "--state-dir", str(tmp_path), "--record", "r", "--no-dogfood",
+                                     "--before-apply", "w.sh", *extra])
+    with pytest.raises(SystemExit):
+        gate.main()
+
+
+def test_lib_gate_passes_before_apply(fake_python):
+    env, log = fake_python
+    lib = ROOT / "spikes" / "spike_a" / "lib.sh"
+    r = subprocess.run(["bash", "-c", f'source "{lib}"; gate --before-apply /w.sh L c.json p.tfplan out.json'],
+                       env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    args = log.read_text().split()
+    assert args[args.index("--before-apply") + 1] == "/w.sh" and args[args.index("--label") + 1] == "L"
+    assert "--dogfood" in args

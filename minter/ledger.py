@@ -381,9 +381,11 @@ def _applied(entries: list[dict]) -> set[str]:
 
 
 def verify_markdown(text: str, expect_head: tuple[int, str] | None = None) -> tuple[bool, str | None]:
-    """Re-verify an exported DOGFOOD.md from the file alone: every row's entry_hash is recomputed, the
-    chain must link from genesis, and the summary lines must match. Any hand edit fails.
-    Returns (True, None) or (False, first problem)."""
+    """Re-verify an exported DOGFOOD.md: every row's entry_hash is recomputed, the chain must link from
+    genesis, and the summary lines must match, so an edit that does not recompute the hashes fails.
+    Without `expect_head` this proves only self-consistency: a rewrite of the whole history with
+    recomputed hashes also verifies. Only an anchor recorded outside the file (a published
+    Dogfood-Head, a stored head) ties it to the real log. Returns (True, None) or (False, problem)."""
     lines = text.splitlines()
     if _MD_HEADER not in lines:
         return False, "table header missing"
