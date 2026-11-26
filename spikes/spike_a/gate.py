@@ -9,8 +9,9 @@ It wires minter.runner.Runner to live AWS for one saved plan:
   issue     session path: sts:AssumeRole on butterfly-deploy with the plan-derived session policy
             role path: butterfly-minter-iam creates butterfly-chg-spike-* with the boundary and
             the plan-derived inline policy; the role is deleted when the context closes
-  apply     `terraform apply SNAPSHOT` under the key, or --probe SCRIPT (spike only) to test
-            what the same key is denied
+  apply     `terraform apply SNAPSHOT` under the key (optionally after --before-apply SCRIPT under
+            the same key), or --probe SCRIPT (spike only) to test what the same key is denied.
+            A probe never sees the snapshot, so it cannot apply.
 
   dogfood   --dogfood: every authorize outcome appends one entry to the locked log, and every
             apply under a key one more (APPLIED or APPLY-FAILED)
@@ -29,7 +30,8 @@ Exit 8: --expect-refusal and the verdict was PASS: nothing applied, no key minte
 Exit 3: any other runner refusal, including adapter errors (never counted as an expected refusal).
 Usage (from lib.sh `gate`):
   gate.py --label L --claim CLAIM.json --saved-plan P.tfplan --tf-dir TF --state-dir S
-          --record OUT.json (--dogfood | --no-dogfood) [--probe SCRIPT | --expect-refusal]
+          --record OUT.json (--dogfood | --no-dogfood)
+          [--probe SCRIPT | --expect-refusal | --before-apply SCRIPT]
 """
 from __future__ import annotations
 
@@ -138,6 +140,32 @@ def _refusal_code(e: RunRefused) -> int:
     return 3
 
 
+def _run_under_key(snapshot: Path, creds: dict, *, terraform: Path, tf_dir: Path, probe: str | None,
+                   before_apply: str | None, facts: dict, run=None) -> int:
+    """Everything that runs under the minted key. A probe (bash script) tests what the key may and may
+    not do and is never given the snapshot, so it cannot apply. Otherwise `terraform apply SNAPSHOT`,
+    optionally after a --before-apply script under the same key (e.g. wait for a per-change role's
+    policy to propagate); if that script fails, nothing is applied and its exit code is the result."""
+    run = run or (lambda cmd, env: subprocess.run(cmd, env=env))
+    env = _key_env(creds)
+    t0 = time.time()
+    if probe:
+        rc = run(["bash", probe], env).returncode
+        facts.update(mode="probe", exit_code=rc, seconds=round(time.time() - t0, 1))
+        return rc
+    facts["mode"] = "apply"
+    if before_apply:
+        brc = run(["bash", before_apply], env).returncode
+        facts["before_apply_exit"] = brc
+        if brc != 0:
+            facts.update(exit_code=brc, applied=False, seconds=round(time.time() - t0, 1))
+            return brc
+    rc = run([str(terraform), f"-chdir={tf_dir}", "apply", "-input=false", "-auto-approve", str(snapshot)],
+             env).returncode
+    facts.update(exit_code=rc, applied=True, seconds=round(time.time() - t0, 1))
+    return rc
+
+
 def _dogfood_log(s3_client, account: str) -> DogfoodLog:
     """The locked log, written with the caller's (minter's) own S3 client. Never a minted key."""
     return DogfoodLog(S3ObjectLockStore(s3_client, dogfood_bucket_name(account)))
@@ -158,6 +186,8 @@ def main() -> int:
     for name in ("--label", "--claim", "--saved-plan", "--tf-dir", "--state-dir", "--record"):
         p.add_argument(name, required=True)
     p.add_argument("--probe", help="spike only: run this bash script under the key instead of applying")
+    p.add_argument("--before-apply",
+                   help="bash script run under the key before the normal (logged) apply; nonzero = not applied")
     p.add_argument("--expect-refusal", action="store_true",
                    help="a deliberate refusal: never apply, even if the verdict is PASS (exit 8)")
     log_choice = p.add_mutually_exclusive_group(required=True)
@@ -167,6 +197,8 @@ def main() -> int:
     a = p.parse_args()
     if a.expect_refusal and a.probe:
         p.error("--expect-refusal and --probe are exclusive")
+    if a.before_apply and (a.probe or a.expect_refusal):
+        p.error("--before-apply goes with a real apply: not with --probe or --expect-refusal")
     if a.probe and a.dogfood:
         p.error("--probe tests a key and is not a change; it cannot be logged as one (set DOGFOOD=off)")
     if a.no_dogfood:
@@ -257,14 +289,8 @@ def main() -> int:
             facts["role_age_at_delete_s"] = round(time.time() - t0, 1)
 
     def apply(snapshot: Path, creds: dict) -> int:
-        cmd = (["bash", a.probe] if a.probe else
-               [str(terraform), f"-chdir={tf_dir}", "apply", "-input=false", "-auto-approve", str(snapshot)])
-        t0 = time.time()
-        env = _key_env(creds)
-        env["BUTTERFLY_SNAPSHOT"] = str(snapshot)  # a probe may apply the runner's own snapshot
-        rc = subprocess.run(cmd, env=env).returncode
-        facts.update(mode="probe" if a.probe else "apply", exit_code=rc, seconds=round(time.time() - t0, 1))
-        return rc
+        return _run_under_key(snapshot, creds, terraform=terraform, tf_dir=tf_dir, probe=a.probe,
+                              before_apply=a.before_apply, facts=facts)
 
     runner = Runner(store=AuthorizationStore(state / "authorizations.sqlite"), staging=staging,
                     confirm=lambda cid: confirmation if cid == confirmation.confirmation_id else None,

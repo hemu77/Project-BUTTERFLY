@@ -15,7 +15,10 @@ entry for the same ticket and plan hash (PLAN.md WP7: 15+ real changes). PASS en
 count, and reruns of one plan count once.
 
 --verify-only checks the chain, anchors and counts and writes no DOGFOOD.md.
---verify-file PATH re-verifies an exported DOGFOOD.md offline from the file alone (no bucket).
+--verify-file PATH re-verifies an exported DOGFOOD.md offline from the file alone (no bucket). On its
+own that only proves the file is self-consistent: anyone can rewrite history and recompute every hash.
+It means something only against an anchor recorded elsewhere, so it needs --expect-head (every
+published Dogfood-Head) or --head-file; --no-anchor runs it anyway with a loud warning.
 
 Exit: 0 ok, 2 chain or file does not verify, 3 an anchor is missing, 4 fewer applied changes than
 --min-applied, 5 head file missing (without --first-run) or present (with --first-run).
@@ -61,6 +64,8 @@ def main(argv=None, store=None) -> int:
     p.add_argument("--min-applied", type=int, default=0, metavar="N",
                    help="refuse unless at least N distinct plan hashes were applied")
     p.add_argument("--verify-only", action="store_true", help="verify; do not write DOGFOOD.md")
+    p.add_argument("--no-anchor", action="store_true",
+                   help="--verify-file without any anchor: only a self-consistency check (warns)")
     a = p.parse_args(argv)
 
     anchors = []
@@ -87,6 +92,14 @@ def main(argv=None, store=None) -> int:
             anchors.append(anchor)
 
     if a.verify_file:
+        if not anchors and not a.no_anchor:
+            print("--verify-file needs --expect-head COUNT:HASH (every published Dogfood-Head) or --head-file: "
+                  "without an anchor a rewritten, recomputed file also verifies. --no-anchor to check "
+                  "self-consistency only.", file=sys.stderr)
+            return 5
+        if not anchors:
+            print("WARNING: --no-anchor: this only proves the file is self-consistent, not that it is the "
+                  "log's history (a full rewrite with recomputed hashes passes)", file=sys.stderr)
         text = pathlib.Path(a.verify_file).read_text()
         ok, problem = verify_markdown(text)
         if not ok:

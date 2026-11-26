@@ -64,7 +64,7 @@ offline, with the same claims and synthetic plans, and checks these outcomes and
 - Writer: gate.py builds `DogfoodLog(S3ObjectLockStore(...))` from the caller's own boto3 session
   (in the spike, the CloudShell role that stands in for the minter; it is also the only principal
   the deploy role trusts). A minted key is never used for the log. `lib.sh` `gate` logs by default;
-  `DOGFOOD=off` is a loud opt-out, used only by Spike A's probe steps.
+  `DOGFOOD=off` is a loud opt-out, used only by Spike A's probe steps 04 and 05.
 - Entries: one per `Runner.authorize` that has a trusted confirmation. A non-PASS verdict logs its
   outcome; any other failure after the confirmation logs UNKNOWN; a PASS entry is written
   **before** the single-use authorization exists, so no key can be minted without a PASS entry
@@ -74,9 +74,14 @@ offline, with the same claims and synthetic plans, and checks these outcomes and
 - Counting: a change counts as applied only when an APPLIED entry follows a PASS entry for the same
   ticket and plan hash. Counts are of distinct plan hashes, so a rerun or an unexpected PASS that was
   never applied does not inflate them. `export --min-applied 15` enforces WP7.
-- DOGFOOD.md carries every full hash (ticket, plan, previous, entry). To check it from the file alone,
-  run `python scripts/export_dogfood.py --verify-file DOGFOOD.md`: it recomputes every entry hash and
-  the chain, so any hand edit fails.
+- DOGFOOD.md carries every full hash (ticket, plan, previous, entry).
+  `python scripts/export_dogfood.py --verify-file DOGFOOD.md --expect-head COUNT:HASH` recomputes every
+  entry hash and the chain and checks the anchor. An edit that does not recompute the hashes fails.
+  Without an anchor (`--expect-head` for every published Dogfood-Head, or `--head-file`), the check
+  only proves the file is self-consistent: someone who rewrites the whole history and recomputes the
+  hashes also passes. So `--verify-file` refuses to run without an anchor unless you pass
+  `--no-anchor`, which prints a warning. A test runs it on the committed DOGFOOD.md against every
+  `Dogfood-Head:` trailer in the git history.
 - Anchors: after every gate call and every export, the verified head is stored in
   `~/.butterfly-spike-a/dogfood/head`. Every later run and export must still contain it, so a log
   truncated below it is refused. With no stored head, `run`/`export` refuse unless you pass
@@ -115,8 +120,11 @@ EXPECT_HEAD="34:<hash>" ./run_changes.sh export
 `run` resumes: finished changes are listed in `~/.butterfly-spike-a/dogfood/progress`, written
 right after the gate's exit 0, before anything else. If an earlier run applied a change but
 stopped before recording it, a rerun finds an empty plan, records `applied-earlier` and does not
-gate again, so no new entry is written. That change is not counted as applied unless its APPLIED
-entry exists. Any other rerun of a change gates again and appends entries, because the log keeps
+gate again, so no new entry is written. The usual cause is gate exit 7 after the apply (the
+APPLIED write failed). In that case the change marked `applied-earlier` permanently has no APPLIED entry and never counts
+toward `--min-applied`; nothing written later can add one. It counts only if its APPLIED entry was
+already written before the run stopped (a stop between gate exit 0 and the progress line).
+If you need it counted, make a new change through the gate. Any other rerun of a change gates again and appends entries, because the log keeps
 every attempt. `DOGFOOD_RESET=1 ... setup` re-applies 00-setup and resets the progress with it
 (the old file is kept as `progress.reset-<time>`; the log and its head are never reset). Commit
 `DOGFOOD.md` and `results/gate.json`, and put the printed `Dogfood-Head:` line in the commit
@@ -143,5 +151,6 @@ message.
   have no backup lookup (security group). `teardown` needs its own approval phrase and prints why.
 - If the runner refuses at apply time after a PASS (for example, evidence expired), no key is
   issued and no apply entry is written: the PASS stands alone and is not counted.
-- Spike A's probe steps (04, 05, 06) run with `DOGFOOD=off`: a probe tests a key and is not a
-  change. 06's probe deletes the 20 bulk functions, so that delete is not in the log.
+- Spike A's probe steps (04, 05) run with `DOGFOOD=off`: a probe tests a key and is not a change,
+  and a probe never sees the saved plan, so it cannot apply. 06's 20-function delete is a logged
+  change on the normal gate path.
