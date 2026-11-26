@@ -285,7 +285,7 @@ Summaries are from each product's public documentation, not from our own testing
   own title, so the reader accepts it; only the author's check stops it, and a rubber-stamped
   confirmation would PASS (`tests/test_attacks.py::test_injected_scope_the_reader_accepts_needs_the_human`).
 - **Claude access is blocked on the AWS account.** The author reports that AWS Marketplace access for
-  the Claude models is blocked and AWS Support case 179564119900926 is open (FAILURES.md, 2026-11-25). Until it is
+  the Claude models is blocked and an AWS Support case is open (FAILURES.md, 2026-11-25; `results/bedrock_access_check.md`). Until it is
   resolved, no live Haiku 5.5 result can be produced: the claim-reader eval (`scripts/eval_claims.py`)
   and the live attack run (`attacks/run.py --mode live`) are built and tested offline only.
 - **No live model results yet.** The claim-reader evaluation on Haiku 5.5 has not run; the WP6 target
