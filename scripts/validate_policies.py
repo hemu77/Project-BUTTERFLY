@@ -9,9 +9,10 @@ and prints one line per document. Sources:
   spike-a     Spike A's example cases with gate.py's policy target: one Lambda delete and the table
               update (session policies) and the 20-function delete (per-change role inline policy),
               plus the per-change role trust policy gate.py writes
-  infra       `terraform plan -refresh=false` of infra/modules/iam_workload with fake credentials (as
-              tests/test_infra.py): permissions boundary, deploy role, plan/developer, minter identity,
-              backend role policies and every trust policy; plus the SCPs in infra/org
+  infra       `terraform plan -refresh=false` of the deployed root infra/envs/sandbox/iam with fake
+              credentials: the iam_workload module's permissions boundary, deploy role, plan/developer,
+              minter identity and backend role policies and its role trust policies, plus the estate's
+              Lambda execution role trust policy (service principal); and the SCPs in infra/org
 Every account ID, ARN and principal in these documents is a placeholder; none comes from a real account.
 
 Live (`--live` and I_APPROVE=validate-policies): calls accessanalyzer ValidatePolicy (read-only, no charge)
@@ -20,7 +21,8 @@ not exist yet. Policy types (API reference, ValidatePolicy): IDENTITY_POLICY for
 which includes session policies, role inline policies and the permissions boundary (a managed policy:
 the API has no separate type for either); RESOURCE_POLICY with validatePolicyResourceType
 AWS::IAM::AssumeRolePolicyDocument for role trust policies; SERVICE_CONTROL_POLICY for SCPs.
-Pass rule: zero ERROR and zero SECURITY_WARNING findings over all documents; every finding is listed.
+Pass rule: every finding is WARNING or SUGGESTION, so zero ERROR, zero SECURITY_WARNING and no finding with
+a missing or unrecognised findingType; every finding is listed.
 Exit 0 pass (or offline render done), 1 findings fail the rule, 2 refused (approval, existing --out),
 4 error (render failed, or any ValidatePolicy call failed: fail closed).
 """
@@ -32,6 +34,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -44,22 +47,27 @@ if str(ROOT) not in sys.path:
 
 from engine.signatures import butterfly_arn_patterns  # noqa: E402
 from engine.types import Action, AttributeChange, Change, Claim, CredentialPath, EffectSet  # noqa: E402
-from minter.policy import build_policy, credential_path_for, serialize  # noqa: E402
+from minter.policy import build_policy, change_role_trust_policy, credential_path_for, serialize  # noqa: E402
 
 APPROVAL = "validate-policies"
 REGION = "us-east-1"
 DEFAULT_OUT = ROOT / "results" / "access_analyzer.json"
-FAIL_TYPES = ("ERROR", "SECURITY_WARNING")
+# Anything else (ERROR, SECURITY_WARNING, a missing or unrecognised findingType) fails the rule.
+PASSING_TYPES = frozenset({"WARNING", "SUGGESTION"})
 IDENTITY, RESOURCE, SCP = "IDENTITY_POLICY", "RESOURCE_POLICY", "SERVICE_CONTROL_POLICY"
 TRUST = "AWS::IAM::AssumeRolePolicyDocument"
 SCHEMA = ROOT / "engine" / "fixtures_aws_schema_subset.json"
 
 # Spike A: the same policy target gate.py builds (placeholder account).
 SPIKE_ACCOUNT = "123456789012"
-# Infra render: the same placeholders as tests/test_infra.py.
+# Stands in for gate.py's caller principal (the CloudShell operator's role) in the trust policy.
+SPIKE_TRUST_PRINCIPAL = f"arn:aws:iam::{SPIKE_ACCOUNT}:role/spike-a-operator"
+# Infra render: the deployed root infra/envs/sandbox/iam (the iam_workload module plus the estate's
+# Lambda execution role), copied with its provider block swapped for fake credentials, and the same
+# placeholders as tests/test_infra.py.
 INFRA_ACCOUNT = "111122223333"
-_RENDER_ROOT = """
-provider "aws" {
+SANDBOX_IAM = ROOT / "infra" / "envs" / "sandbox" / "iam"
+_FAKE_PROVIDER = """provider "aws" {
   region                      = "us-east-1"
   access_key                  = "AKIAFAKEFAKEFAKEFAKE"
   secret_key                  = "fake"
@@ -68,21 +76,16 @@ provider "aws" {
   skip_metadata_api_check     = true
   skip_region_validation      = true
 }
-module "m" {
-  source                                   = "%(src)s"
-  workload_account_id                      = "%(acct)s"
-  minter_principal_arn                     = "arn:aws:iam::444455556666:role/butterfly-minter"
-  plan_trusted_principal_arns              = ["arn:aws:iam::444455556666:role/butterfly-runner"]
-  developer_trusted_principal_arns         = ["arn:aws:iam::444455556666:role/dev"]
-  should_tier_allow_lambda_create_passrole = false
-  lambda_create_passable_role_arns         = ["arn:aws:iam::%(acct)s:role/bf-sbx-lambda-exec"]
-  state_backend = {
-    runner_arn = "arn:aws:iam::444455556666:role/butterfly-runner"
-    bucket     = "butterfly-test-state"
-    key        = "estate/terraform.tfstate"
-  }
-}
 """
+_RENDER_VARS = {
+    "workload_account_id": INFRA_ACCOUNT,
+    "minter_principal_arn": "arn:aws:iam::444455556666:role/butterfly-minter",
+    "plan_trusted_principal_arns": ["arn:aws:iam::444455556666:role/butterfly-runner"],
+    "developer_trusted_principal_arns": ["arn:aws:iam::444455556666:role/dev"],
+    "should_tier_allow_lambda_create_passrole": False,
+    "state_backend": {"runner_arn": "arn:aws:iam::444455556666:role/butterfly-runner",
+                      "bucket": "butterfly-test-state", "key": "estate/terraform.tfstate"},
+}
 
 
 class RenderError(RuntimeError):
@@ -177,11 +180,9 @@ def spike_a_policies() -> list[dict]:
         serialize(doc, path)
         kind = "per-change role inline policy" if path is CredentialPath.PER_CHANGE_ROLE else "session policy"
         out.append(_entry(f"spike-a:{label} ({kind})", "spike-a", IDENTITY, doc, credential_path=path.value))
-    # gate.py's per-change role trust policy: only the runner's principal may assume it.
-    trust = {"Version": "2012-10-17", "Statement": [
-        {"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{acct}:role/butterfly-runner"},
-         "Action": "sts:AssumeRole"}]}
-    out.append(_entry("spike-a:per-change role trust policy", "spike-a", RESOURCE, trust, TRUST))
+    # gate.py's per-change role trust policy, from the same helper gate.py calls.
+    out.append(_entry("spike-a:per-change role trust policy", "spike-a", RESOURCE,
+                      change_role_trust_policy(SPIKE_TRUST_PRINCIPAL), TRUST))
     return out
 
 
@@ -197,17 +198,33 @@ def _tf_env() -> dict:
     return env
 
 
+def _sandbox_root_copy(dest: Path) -> None:
+    """Copy infra/envs/sandbox/iam into dest with exactly one provider block replaced by the fake one
+    and the module source made absolute. Raises if the root's shape is not the expected one."""
+    for f in sorted(SANDBOX_IAM.glob("*.tf")):
+        text = f.read_text()
+        if f.name == "main.tf":
+            text, n = re.subn(r'(?ms)^provider "aws" \{.*?^\}\n', _FAKE_PROVIDER, text)
+            src = '"../../../modules/iam_workload"'
+            if n != 1 or text.count(src) != 1:
+                raise RenderError("infra/envs/sandbox/iam/main.tf: unexpected provider or module block")
+            text = text.replace(src, json.dumps((ROOT / "infra" / "modules" / "iam_workload").as_posix()))
+        elif re.search(r'(?m)^\s*(provider|backend)\s+"', text):
+            raise RenderError(f"{f.name}: provider or backend outside main.tf")
+        (dest / f.name).write_text(text)
+    (dest / "render.auto.tfvars.json").write_text(json.dumps(_RENDER_VARS))
+
+
 def render_infra_documents(terraform: str | None = None) -> dict[str, dict]:
-    """`terraform plan -refresh=false` of the iam_workload module with fake credentials; returns
-    {"<address>:<policy|assume_role_policy>": document}."""
+    """`terraform plan -refresh=false` of the sandbox IAM root with fake credentials; returns
+    {"<address>:<policy|assume_role_policy>": document}, module addresses without the module prefix."""
     tf = terraform or shutil.which("terraform")
     if not tf:
         raise RenderError("terraform not found; the infra policies cannot be rendered")
     env = _tf_env()
     with tempfile.TemporaryDirectory(prefix="bf-render-") as tmp:
         d = Path(tmp)
-        (d / "main.tf").write_text(_RENDER_ROOT % {
-            "src": (ROOT / "infra" / "modules" / "iam_workload").as_posix(), "acct": INFRA_ACCOUNT})
+        _sandbox_root_copy(d)
         for cmd in ([tf, "init", "-input=false", "-no-color"],
                     [tf, "plan", "-refresh=false", "-input=false", "-no-color", "-out=p.bin"]):
             r = subprocess.run(cmd, cwd=d, env=env, capture_output=True, text=True)
@@ -216,12 +233,15 @@ def render_infra_documents(terraform: str | None = None) -> dict[str, dict]:
         r = subprocess.run([tf, "show", "-json", "p.bin"], cwd=d, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             raise RenderError(f"show failed: {r.stderr[-2000:]}")
+    root = json.loads(r.stdout)["planned_values"]["root_module"]
+    resources = list(root.get("resources", []))
+    for mod in root.get("child_modules", []):
+        resources += mod["resources"]
     docs = {}
-    for mod in json.loads(r.stdout)["planned_values"]["root_module"]["child_modules"]:
-        for res in mod["resources"]:
-            for k in ("policy", "assume_role_policy"):
-                if res["values"].get(k):
-                    docs[f"{res['address'].removeprefix('module.m.')}:{k}"] = json.loads(res["values"][k])
+    for res in resources:
+        for k in ("policy", "assume_role_policy"):
+            if res["values"].get(k):
+                docs[f"{res['address'].removeprefix('module.iam_workload.')}:{k}"] = json.loads(res["values"][k])
     if not docs:
         raise RenderError("the infra render produced no policy documents")
     return docs
@@ -282,10 +302,12 @@ def validate_all(client: Any, entries: list[dict]) -> dict:
     counts = {t: 0 for t in ("ERROR", "SECURITY_WARNING", "WARNING", "SUGGESTION")}
     for r in rows:
         for f in r["findings"] or ():
-            counts[f["findingType"]] = counts.get(f["findingType"], 0) + 1
-    failing = [r["id"] for r in rows if any(f["findingType"] in FAIL_TYPES for f in r["findings"] or ())]
-    return {"rule": "pass when ValidatePolicy returns zero ERROR and zero SECURITY_WARNING findings for every "
-                    "document and no call fails",
+            t = f.get("findingType")
+            t = t if isinstance(t, str) and t else "MISSING_OR_INVALID"
+            counts[t] = counts.get(t, 0) + 1
+    failing = [r["id"] for r in rows if any(f.get("findingType") not in PASSING_TYPES for f in r["findings"] or ())]
+    return {"rule": "pass when every finding of every document is WARNING or SUGGESTION (so zero ERROR, zero "
+                    "SECURITY_WARNING and no missing or unrecognised findingType) and no call fails",
             "documents": len(rows), "finding_counts": counts, "failing_documents": failing,
             "errored_documents": errors, "pass": not failing and not errors and bool(rows), "policies": rows}
 

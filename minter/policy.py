@@ -96,6 +96,19 @@ def _check_scalar(name: str, v: str, pattern: str) -> None:
         raise ValueError(f"invalid {name}: {v!r}")
 
 
+_TRUST_PRINCIPAL = re.compile(r"arn:aws:iam::\d{12}:(role|user)/[A-Za-z0-9+=,.@_/-]{1,512}")
+
+
+def change_role_trust_policy(principal_arn: str) -> dict:
+    """Trust policy of a per-change role: only the one exact runner principal may assume it. The one
+    definition gate.py writes and scripts/validate_policies.py validates. ValueError for anything
+    but an exact IAM role or user ARN (no wildcard, no account root)."""
+    if not isinstance(principal_arn, str) or not _TRUST_PRINCIPAL.fullmatch(principal_arn):
+        raise ValueError("per-change role trust needs one exact IAM role or user ARN")
+    return {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Principal": {"AWS": principal_arn}, "Action": "sts:AssumeRole"}]}
+
+
 def check_no_wildcard_grants(policy: dict) -> None:
     """Refuse any Allow that puts '*' in a Resource, unless every action in it is a read with no
     resource-level support (WILDCARD_RESOURCE_READS) and the Resource is exactly ["*"]."""
