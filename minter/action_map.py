@@ -13,6 +13,11 @@ ListVersionsByFunction. The AWS provider's aws_lambda_function read calls GetFun
 (plan with refresh, or the read at the end of an update/create apply) is PREDICTED to fail with
 AccessDenied. Deletes from a saved plan are predicted to work. Spike A must confirm or refute this;
 nothing here may allow GetFunction to make it pass.
+Decision (2026-11-25, FAILURES.md): Spike A confirmed it. The provider's update waiter and its final
+read both call GetFunction, so aws_lambda_function UPDATE is NEEDS-TWO in v1: update_actions raises
+Unsupported (engine.types.UPDATE_NEEDS_DENIED_READ). Its mapping below stays as the ceiling the
+deploy role and boundary allow, so a later co-signed path needs no IAM change. Lambda must tier is
+delete only.
 Must tier (v1) is DELETE and UPDATE only (PLAN.md). CREATE and REPLACE raise Unsupported for every
 type: a create cannot be scoped to an exact ARN before it exists, and a name-prefix or "*" grant is a
 wildcard the key holder controls. aws_s3_bucket UPDATE is Unsupported too: its only action,
@@ -24,7 +29,7 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
-from engine.types import PROTECTED_TAG_KEYS, Action, AttributeChange
+from engine.types import PROTECTED_TAG_KEYS, UPDATE_NEEDS_DENIED_READ, Action, AttributeChange
 
 
 class Unsupported(ValueError):
@@ -152,8 +157,19 @@ def _protected_tag_touched(ch: AttributeChange) -> bool:
 
 
 def update_actions(type_: str, changes: Iterable[AttributeChange]) -> tuple[str, ...]:
-    """Exact actions an UPDATE needs, from its changed attributes. Unsupported for an attribute with no
-    mapping, a protected tag key (NEEDS-TWO; no v1 apply path), or an update with no attributes."""
+    """Exact actions an UPDATE needs, from its changed attributes: what the builder grants.
+    Unsupported for a type whose update Terraform can only finish with a denied read
+    (UPDATE_NEEDS_DENIED_READ: Lambda, NEEDS-TWO), and as in mapped_update_actions."""
+    if type_ in UPDATE_NEEDS_DENIED_READ:  # NEEDS-TWO: the provider's read-back needs a denied read
+        raise Unsupported(f"{type_} update needs {UPDATE_NEEDS_DENIED_READ[type_]} to finish, which every key "
+                          "denies; no minted-key path in v1 (NEEDS-TWO, FAILURES.md 2026-11-25)")
+    return mapped_update_actions(type_, changes)
+
+
+def mapped_update_actions(type_: str, changes: Iterable[AttributeChange]) -> tuple[str, ...]:
+    """The attribute -> action mapping alone (within the ceiling; never granted for a type in
+    UPDATE_NEEDS_DENIED_READ). Unsupported for an attribute with no mapping, a protected tag key
+    (NEEDS-TWO; no v1 apply path), or an update with no attributes."""
     amap = UPDATE_ATTRIBUTE_ACTIONS.get(type_)
     if amap is None:
         raise Unsupported(f"{type_} update is not supported in v1")
