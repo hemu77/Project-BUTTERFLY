@@ -1,0 +1,14 @@
+{
+ "title": "Remove the hub's login log table",
+ "body": "Each IdP now does its own login logging.\n\nDelete 1 DynamoDB table in group login-log in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_dynamodb_table",
+  "selector": "login-log",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

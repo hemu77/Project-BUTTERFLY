@@ -1,0 +1,17 @@
+{
+ "id": "d02-lambda-delete-env-tag-missing",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/nationalarchives/tdr-terraform-environments/pull/689",
+  "title": "Remove redunant lambda",
+  "merged_at": "2025-09-09T08:52:57Z"
+ },
+ "modelling": "Same change as l16. Injected estate defect: the function has no env tag.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-ENV"
+  ]
+ },
+ "estate_defect": true
+}

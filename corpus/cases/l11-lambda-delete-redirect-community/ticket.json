@@ -1,0 +1,14 @@
+{
+ "title": "Remove the unused redirect-community Lambda",
+ "body": "The redirect-community function is no longer used.\n\nDelete 1 Lambda function in group redirect in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "redirect",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "title": "Shorten the bootstrap bucket lifecycle rules to 90 days",
+ "body": "Logs and old state versions should go after 90 days.\n\nSet rule on 2 S3 bucket lifecycle configurations in group bootstrap in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_s3_bucket_lifecycle_configuration",
+  "selector": "bootstrap",
+  "max_count": 2,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "rule"
+  ]
+ }
+}

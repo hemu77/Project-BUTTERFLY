@@ -1,0 +1,19 @@
+{
+ "title": "Raise the reporting Lambda timeout to 180 seconds",
+ "body": "Reports are timing out at 120 seconds.\n\nSet timeout to 180 on 1 Lambda function in group reporting in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "reporting",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "timeout"
+  ],
+  "attribute_values": {
+   "timeout": 180
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "payment-load": {
+   "count": 1,
+   "min_capacity": 1
+  }
+ }
+}

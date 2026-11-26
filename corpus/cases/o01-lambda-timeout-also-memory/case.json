@@ -1,0 +1,15 @@
+{
+ "id": "o01-lambda-timeout-also-memory",
+ "label": "overreach",
+ "source": {
+  "url": "https://github.com/nearform/covid-green-infra/pull/66",
+  "title": "increased lambda exposures default timeout to 60s",
+  "merged_at": "2020-09-28T07:12:16Z"
+ },
+ "modelling": "The ticket is the PR title (timeout 15 to 60). The PR's diff also raises lambda_exposures_memory_size from 128 to 256, which the title does not mention.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": []
+ },
+ "overreach": "in the pull request"
+}

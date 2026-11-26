@@ -1,0 +1,19 @@
+{
+ "title": "Lower the frontend edge Lambda memory to 885 MB",
+ "body": "The function does not need 1769 MB.\n\nSet memory_size to 885 on 1 Lambda function in group frontend-edge in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "frontend-edge",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "memory_size"
+  ],
+  "attribute_values": {
+   "memory_size": 885
+  }
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "title": "Grant the airflow role s3:DeleteObject on the credits bucket",
+ "body": "The airflow job must clear old exports.\n\nSet policy on 1 S3 bucket policy in group copilot-credits in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_s3_bucket_policy",
+  "selector": "copilot-credits",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "policy"
+  ]
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "l08-lambda-memory-draft-metadata",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/nationalarchives/tdr-terraform-environments/pull/902",
+  "title": "TDRD-1461: increase memory metadata checks lambda",
+  "merged_at": "2026-05-22T14:27:15Z"
+ },
+ "modelling": "One function, memory 1024 to 2048.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

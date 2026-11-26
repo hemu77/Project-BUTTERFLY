@@ -1,0 +1,14 @@
+{
+ "title": "Remove the unused file store bucket",
+ "body": "The file store bucket is no longer used.\n\nDelete 1 S3 bucket in group file-store in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_s3_bucket",
+  "selector": "file-store",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

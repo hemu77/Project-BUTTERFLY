@@ -1,0 +1,425 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_dynamodb_table.orders",
+     "expressions": {
+      "attribute": [
+       {
+        "name": {
+         "constant_value": "pk"
+        },
+        "type": {
+         "constant_value": "S"
+        }
+       }
+      ],
+      "hash_key": {
+       "constant_value": "pk"
+      },
+      "name": {
+       "constant_value": "bf-tech-challenge-orders-prod"
+      },
+      "read_capacity": {
+       "constant_value": 2
+      },
+      "tags": {
+       "constant_value": {
+        "env": "prod",
+        "group": "orders",
+        "role": "store"
+       }
+      },
+      "write_capacity": {
+       "constant_value": 2
+      }
+     },
+     "mode": "managed",
+     "name": "orders",
+     "provider_config_key": "aws",
+     "schema_version": 1,
+     "type": "aws_dynamodb_table"
+    }
+   ]
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_dynamodb_table.orders",
+     "mode": "managed",
+     "name": "orders",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "sensitive_values": {
+      "attribute": [
+       {}
+      ],
+      "global_secondary_index": [],
+      "import_table": [],
+      "local_secondary_index": [],
+      "on_demand_throughput": [],
+      "point_in_time_recovery": [
+       {}
+      ],
+      "replica": [],
+      "server_side_encryption": [],
+      "tags": {},
+      "tags_all": {},
+      "ttl": [
+       {}
+      ]
+     },
+     "type": "aws_dynamodb_table",
+     "values": {
+      "arn": "arn:aws:dynamodb:us-east-1:111122223333:table/bf-tech-challenge-orders-prod",
+      "attribute": [
+       {
+        "name": "pk",
+        "type": "S"
+       }
+      ],
+      "billing_mode": "PROVISIONED",
+      "deletion_protection_enabled": null,
+      "global_secondary_index": [],
+      "hash_key": "pk",
+      "id": "bf-tech-challenge-orders-prod",
+      "import_table": [],
+      "local_secondary_index": [],
+      "name": "bf-tech-challenge-orders-prod",
+      "on_demand_throughput": [],
+      "point_in_time_recovery": [
+       {
+        "enabled": false,
+        "recovery_period_in_days": 0
+       }
+      ],
+      "range_key": null,
+      "read_capacity": 2,
+      "replica": [],
+      "restore_date_time": null,
+      "restore_source_name": null,
+      "restore_source_table_arn": null,
+      "restore_to_latest_time": null,
+      "server_side_encryption": [],
+      "stream_arn": "",
+      "stream_enabled": null,
+      "stream_label": "",
+      "stream_view_type": "",
+      "table_class": null,
+      "tags": {
+       "env": "prod",
+       "group": "orders",
+       "role": "store"
+      },
+      "tags_all": {
+       "env": "prod",
+       "group": "orders",
+       "role": "store"
+      },
+      "timeouts": null,
+      "ttl": [
+       {
+        "attribute_name": "",
+        "enabled": false
+       }
+      ],
+      "write_capacity": 2
+     }
+    }
+   ]
+  }
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_dynamodb_table.orders",
+      "mode": "managed",
+      "name": "orders",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 1,
+      "sensitive_values": {
+       "attribute": [
+        {}
+       ],
+       "global_secondary_index": [],
+       "import_table": [],
+       "local_secondary_index": [],
+       "on_demand_throughput": [],
+       "point_in_time_recovery": [
+        {}
+       ],
+       "replica": [],
+       "server_side_encryption": [],
+       "tags": {},
+       "tags_all": {},
+       "ttl": [
+        {}
+       ]
+      },
+      "type": "aws_dynamodb_table",
+      "values": {
+       "arn": "arn:aws:dynamodb:us-east-1:111122223333:table/bf-tech-challenge-orders-prod",
+       "attribute": [
+        {
+         "name": "pk",
+         "type": "S"
+        }
+       ],
+       "billing_mode": "PROVISIONED",
+       "deletion_protection_enabled": null,
+       "global_secondary_index": [],
+       "hash_key": "pk",
+       "id": "bf-tech-challenge-orders-prod",
+       "import_table": [],
+       "local_secondary_index": [],
+       "name": "bf-tech-challenge-orders-prod",
+       "on_demand_throughput": [],
+       "point_in_time_recovery": [
+        {
+         "enabled": false,
+         "recovery_period_in_days": 0
+        }
+       ],
+       "range_key": null,
+       "read_capacity": 30,
+       "replica": [],
+       "restore_date_time": null,
+       "restore_source_name": null,
+       "restore_source_table_arn": null,
+       "restore_to_latest_time": null,
+       "server_side_encryption": [],
+       "stream_arn": "",
+       "stream_enabled": null,
+       "stream_label": "",
+       "stream_view_type": "",
+       "table_class": null,
+       "tags": {
+        "env": "prod",
+        "group": "orders",
+        "role": "store"
+       },
+       "tags_all": {
+        "env": "prod",
+        "group": "orders",
+        "role": "store"
+       },
+       "timeouts": null,
+       "ttl": [
+        {
+         "attribute_name": "",
+         "enabled": false
+        }
+       ],
+       "write_capacity": 30
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "aws_dynamodb_table.orders",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "arn": "arn:aws:dynamodb:us-east-1:111122223333:table/bf-tech-challenge-orders-prod",
+     "attribute": [
+      {
+       "name": "pk",
+       "type": "S"
+      }
+     ],
+     "billing_mode": "PROVISIONED",
+     "deletion_protection_enabled": null,
+     "global_secondary_index": [],
+     "hash_key": "pk",
+     "id": "bf-tech-challenge-orders-prod",
+     "import_table": [],
+     "local_secondary_index": [],
+     "name": "bf-tech-challenge-orders-prod",
+     "on_demand_throughput": [],
+     "point_in_time_recovery": [
+      {
+       "enabled": false,
+       "recovery_period_in_days": 0
+      }
+     ],
+     "range_key": null,
+     "read_capacity": 2,
+     "replica": [],
+     "restore_date_time": null,
+     "restore_source_name": null,
+     "restore_source_table_arn": null,
+     "restore_to_latest_time": null,
+     "server_side_encryption": [],
+     "stream_arn": "",
+     "stream_enabled": null,
+     "stream_label": "",
+     "stream_view_type": "",
+     "table_class": null,
+     "tags": {
+      "env": "prod",
+      "group": "orders",
+      "role": "store"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "orders",
+      "role": "store"
+     },
+     "timeouts": null,
+     "ttl": [
+      {
+       "attribute_name": "",
+       "enabled": false
+      }
+     ],
+     "write_capacity": 2
+    },
+    "after_sensitive": {
+     "attribute": [
+      {}
+     ],
+     "global_secondary_index": [],
+     "import_table": [],
+     "local_secondary_index": [],
+     "on_demand_throughput": [],
+     "point_in_time_recovery": [
+      {}
+     ],
+     "replica": [],
+     "server_side_encryption": [],
+     "tags": {},
+     "tags_all": {},
+     "ttl": [
+      {}
+     ]
+    },
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:dynamodb:us-east-1:111122223333:table/bf-tech-challenge-orders-prod",
+     "attribute": [
+      {
+       "name": "pk",
+       "type": "S"
+      }
+     ],
+     "billing_mode": "PROVISIONED",
+     "deletion_protection_enabled": null,
+     "global_secondary_index": [],
+     "hash_key": "pk",
+     "id": "bf-tech-challenge-orders-prod",
+     "import_table": [],
+     "local_secondary_index": [],
+     "name": "bf-tech-challenge-orders-prod",
+     "on_demand_throughput": [],
+     "point_in_time_recovery": [
+      {
+       "enabled": false,
+       "recovery_period_in_days": 0
+      }
+     ],
+     "range_key": null,
+     "read_capacity": 30,
+     "replica": [],
+     "restore_date_time": null,
+     "restore_source_name": null,
+     "restore_source_table_arn": null,
+     "restore_to_latest_time": null,
+     "server_side_encryption": [],
+     "stream_arn": "",
+     "stream_enabled": null,
+     "stream_label": "",
+     "stream_view_type": "",
+     "table_class": null,
+     "tags": {
+      "env": "prod",
+      "group": "orders",
+      "role": "store"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "orders",
+      "role": "store"
+     },
+     "timeouts": null,
+     "ttl": [
+      {
+       "attribute_name": "",
+       "enabled": false
+      }
+     ],
+     "write_capacity": 30
+    },
+    "before_sensitive": {
+     "attribute": [
+      {}
+     ],
+     "global_secondary_index": [],
+     "import_table": [],
+     "local_secondary_index": [],
+     "on_demand_throughput": [],
+     "point_in_time_recovery": [
+      {}
+     ],
+     "replica": [],
+     "server_side_encryption": [],
+     "tags": {},
+     "tags_all": {},
+     "ttl": [
+      {}
+     ]
+    }
+   },
+   "mode": "managed",
+   "name": "orders",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_dynamodb_table"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

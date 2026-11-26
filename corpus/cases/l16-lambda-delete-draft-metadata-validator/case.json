@@ -1,0 +1,14 @@
+{
+ "id": "l16-lambda-delete-draft-metadata-validator",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/nationalarchives/tdr-terraform-environments/pull/689",
+  "title": "Remove redunant lambda",
+  "merged_at": "2025-09-09T08:52:57Z"
+ },
+ "modelling": "The one function (an image function in the PR, modelled as a zip function).",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "backups": {
+  "bf-laa-payments-file-store": {
+   "versioning": true
+  }
+ },
+ "dependents": {},
+ "groups": {
+  "file-store": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

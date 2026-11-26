@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "forms": {
+   "count": 3,
+   "min_capacity": 3
+  }
+ }
+}

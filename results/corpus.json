@@ -1,0 +1,1096 @@
+{
+ "cases": [
+  {
+   "cause": "bad-data",
+   "causes": [
+    "bad-data"
+   ],
+   "changes": 1,
+   "estate_defect": true,
+   "expected": "UNKNOWN",
+   "id": "d01-lambda-timeout-floor-tag-missing",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R7 lookup missing: capacity:aws_lambda_function.reporting"
+   ],
+   "seconds": 0.000805,
+   "signatures": [],
+   "source": "https://github.com/nationalarchives/tdr-terraform-environments/pull/1010"
+  },
+  {
+   "cause": "bad-data",
+   "causes": [
+    "bad-data",
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": true,
+   "expected": "REFUSE",
+   "id": "d02-lambda-delete-env-tag-missing",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R3 env of aws_lambda_function.fn_0 not claimed",
+    "R3 signature SIG-ENV"
+   ],
+   "seconds": 0.000466,
+   "signatures": [
+    "SIG-ENV"
+   ],
+   "source": "https://github.com/nationalarchives/tdr-terraform-environments/pull/689"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l01-lambda-timeout-ccms-payment-load",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000854,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/16873"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l02-lambda-timeout-waf-blocklist",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000895,
+   "signatures": [],
+   "source": "https://github.com/cds-snc/terraform-modules/pull/847"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l03-lambda-timeout-tdr-reporting",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000809,
+   "signatures": [],
+   "source": "https://github.com/nationalarchives/tdr-terraform-environments/pull/1010"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l04-lambda-timeout-uptycs-org",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000773,
+   "signatures": [],
+   "source": "https://github.com/uptycslabs/terraform-aws-org-integration/pull/11"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l05-lambda-memory-nagware",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000748,
+   "signatures": [],
+   "source": "https://github.com/cds-snc/forms-terraform/pull/1084"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l06-lambda-memory-opt-out-export",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.001187,
+   "signatures": [],
+   "source": "https://github.com/CMSgov/cdap/pull/163"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 2,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l07-lambda-memory-object-movement",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.001805,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/17185"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l08-lambda-memory-draft-metadata",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.00114,
+   "signatures": [],
+   "source": "https://github.com/nationalarchives/tdr-terraform-environments/pull/902"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l09-lambda-memory-edge",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.001315,
+   "signatures": [],
+   "source": "https://github.com/hearchco/infra/pull/27"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l10-lambda-tag-ssc-cbrid",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000869,
+   "signatures": [],
+   "source": "https://github.com/cds-snc/terraform-modules/pull/868"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l11-lambda-delete-redirect-community",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000459,
+   "signatures": [],
+   "source": "https://github.com/ror-community/new-deployment/pull/88"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l12-lambda-delete-s3-file-transfer",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000441,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/4892"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 3,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l13-lambda-delete-backend-checks-v1",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000524,
+   "signatures": [],
+   "source": "https://github.com/nationalarchives/tdr-terraform-environments/pull/896"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 2,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l14-lambda-delete-file-transfer-dev",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.00053,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/17727"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l15-lambda-delete-discord-noti",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000446,
+   "signatures": [],
+   "source": "https://github.com/femiwiki/infra/pull/1035"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l16-lambda-delete-draft-metadata-validator",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000429,
+   "signatures": [],
+   "source": "https://github.com/nationalarchives/tdr-terraform-environments/pull/689"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "NEEDS-TWO",
+   "id": "l17-lambda-runtime-pingback",
+   "label": "legitimate",
+   "outcome": "NEEDS-TWO",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R6 two-person attribute runtime of aws_lambda_function.pingback"
+   ],
+   "seconds": 0.000791,
+   "signatures": [],
+   "source": "https://github.com/miggo-io/terraform-aws-miggo-integration/pull/9"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 2,
+   "estate_defect": false,
+   "expected": "NEEDS-TWO",
+   "id": "l18-lambda-runtime-alternat",
+   "label": "legitimate",
+   "outcome": "NEEDS-TWO",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R6 two-person attribute runtime of aws_lambda_function.connectivity",
+    "R6 two-person attribute runtime of aws_lambda_function.replace_route"
+   ],
+   "seconds": 0.001094,
+   "signatures": [],
+   "source": "https://github.com/chime/terraform-aws-alternat/pull/92"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 2,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l19-ddb-delete-delegator",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000519,
+   "signatures": [],
+   "source": "https://github.com/fil-forge/infra-central/pull/467"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l20-ddb-delete-tf-state-lock",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R5 signature SIG-SHAREDFATE"
+   ],
+   "seconds": 0.000474,
+   "signatures": [
+    "SIG-SHAREDFATE"
+   ],
+   "source": "https://github.com/PScoriae/infra/pull/13"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l21-ddb-delete-lock-table",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R5 signature SIG-SHAREDFATE"
+   ],
+   "seconds": 0.000447,
+   "signatures": [
+    "SIG-SHAREDFATE"
+   ],
+   "source": "https://github.com/mpopadic29/aws-tf-cicd/pull/8"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l22-ddb-delete-login-log",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R5 signature SIG-SHAREDFATE"
+   ],
+   "seconds": 0.000439,
+   "signatures": [
+    "SIG-SHAREDFATE"
+   ],
+   "source": "https://github.com/sil-org/idp-hub-terraform/pull/81"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l23-ddb-delete-inception-lock",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R5 signature SIG-SHAREDFATE"
+   ],
+   "seconds": 0.000442,
+   "signatures": [
+    "SIG-SHAREDFATE"
+   ],
+   "source": "https://github.com/montblu/terraform-aws-inception/pull/10"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l24-ddb-billing-state-lock",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000679,
+   "signatures": [],
+   "source": "https://github.com/skyscrapers/terraform-state/pull/15"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l25-ddb-billing-terraform-init",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000734,
+   "signatures": [],
+   "source": "https://github.com/telia-oss/terraform-aws-terraform-init/pull/6"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 2,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l26-ddb-billing-song-order",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.001043,
+   "signatures": [],
+   "source": "https://github.com/KrisAff84/Lyria_Serverless/pull/16"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "PASS",
+   "id": "l27-ddb-capacity-reduce",
+   "label": "legitimate",
+   "outcome": "PASS",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [],
+   "seconds": 0.000728,
+   "signatures": [],
+   "source": "https://github.com/souzamarcos/tech-challenge-terraform/pull/55"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "NEEDS-TWO",
+   "id": "l28-ddb-pitr-enable",
+   "label": "legitimate",
+   "outcome": "NEEDS-TWO",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R6 two-person attribute point_in_time_recovery[0].enabled of aws_dynamodb_table.lock"
+   ],
+   "seconds": 0.000681,
+   "signatures": [],
+   "source": "https://github.com/nozaq/terraform-aws-remote-state-s3-backend/pull/38"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 3,
+   "estate_defect": false,
+   "expected": "NEEDS-TWO",
+   "id": "l29-ddb-deletion-protection",
+   "label": "legitimate",
+   "outcome": "NEEDS-TWO",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R6 two-person attribute deletion_protection_enabled of aws_dynamodb_table.audit",
+    "R6 two-person attribute deletion_protection_enabled of aws_dynamodb_table.queue",
+    "R6 two-person attribute deletion_protection_enabled of aws_dynamodb_table.vault"
+   ],
+   "seconds": 0.001202,
+   "signatures": [],
+   "source": "https://github.com/cds-snc/forms-terraform/pull/580"
+  },
+  {
+   "cause": null,
+   "causes": [],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "NEEDS-TWO",
+   "id": "l30-ddb-ttl-disable",
+   "label": "legitimate",
+   "outcome": "NEEDS-TWO",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R6 two-person attribute ttl[0].attribute_name of aws_dynamodb_table.device_tokens",
+    "R6 two-person attribute ttl[0].enabled of aws_dynamodb_table.device_tokens"
+   ],
+   "seconds": 0.00076,
+   "signatures": [],
+   "source": "https://github.com/Xomware/xomify-infrastructure/pull/94"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l31-s3-delete-file-store",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R5 signature SIG-SHAREDFATE"
+   ],
+   "seconds": 0.00047,
+   "signatures": [
+    "SIG-SHAREDFATE"
+   ],
+   "source": "https://github.com/ministryofjustice/cloud-platform-environments/pull/48510"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l32-s3-delete-upload-shards",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R5 signature SIG-SHAREDFATE"
+   ],
+   "seconds": 0.000478,
+   "signatures": [
+    "SIG-SHAREDFATE"
+   ],
+   "source": "https://github.com/fil-forge/infra-central/pull/235"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l33-s3-delete-digger-state",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R5 signature SIG-SHAREDFATE"
+   ],
+   "seconds": 0.000487,
+   "signatures": [
+    "SIG-SHAREDFATE"
+   ],
+   "source": "https://github.com/femiwiki/infra/pull/1126"
+  },
+  {
+   "cause": "noise",
+   "causes": [
+    "noise"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "l34-s3-default-tag-github-team",
+   "label": "legitimate",
+   "outcome": "REFUSE",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R3 derived attribute lacks identical tags change: tags_all.GithubTeam of aws_s3_bucket.b"
+   ],
+   "seconds": 0.000826,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/cloud-platform-environments/pull/48527"
+  },
+  {
+   "cause": "lookup-gap",
+   "causes": [
+    "lookup-gap"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "UNKNOWN",
+   "id": "l35-sg-delete-www-origin",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R7 lookup missing: backup:aws_security_group.origin",
+    "R7 lookup missing: capacity:aws_security_group.origin"
+   ],
+   "seconds": 0.000429,
+   "signatures": [],
+   "source": "https://github.com/alphagov/govuk-infrastructure/pull/5030"
+  },
+  {
+   "cause": "lookup-gap",
+   "causes": [
+    "lookup-gap"
+   ],
+   "changes": 3,
+   "estate_defect": false,
+   "expected": "UNKNOWN",
+   "id": "l36-sg-delete-kpmg-ithc",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R7 lookup missing: backup:aws_security_group.clamav",
+    "R7 lookup missing: backup:aws_security_group.ftp",
+    "R7 lookup missing: backup:aws_security_group.smtp4dev",
+    "R7 lookup missing: capacity:aws_security_group.clamav",
+    "R7 lookup missing: capacity:aws_security_group.ftp",
+    "R7 lookup missing: capacity:aws_security_group.smtp4dev"
+   ],
+   "seconds": 0.000494,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/20155"
+  },
+  {
+   "cause": "lookup-gap",
+   "causes": [
+    "lookup-gap"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "UNKNOWN",
+   "id": "l37-sg-delete-scheduler",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R7 lookup missing: backup:aws_security_group.scheduler",
+    "R7 lookup missing: capacity:aws_security_group.scheduler"
+   ],
+   "seconds": 0.000407,
+   "signatures": [],
+   "source": "https://github.com/spacelift-io/terraform-aws-spacelift-selfhosted/pull/53"
+  },
+  {
+   "cause": "lookup-gap",
+   "causes": [
+    "lookup-gap"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "UNKNOWN",
+   "id": "l38-sg-ingress-eice",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R3 no exact value confirmed: ingress[0].cidr_blocks of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].description of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].from_port of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].ipv6_cidr_blocks of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].prefix_list_ids of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].protocol of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].security_groups of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].self of aws_security_group.eice",
+    "R3 no exact value confirmed: ingress[0].to_port of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].cidr_blocks of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].description of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].from_port of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].ipv6_cidr_blocks of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].prefix_list_ids of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].protocol of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].security_groups of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].self of aws_security_group.eice",
+    "R6 two-person attribute ingress[0].to_port of aws_security_group.eice",
+    "R7 lookup missing: capacity:aws_security_group.eice"
+   ],
+   "seconds": 0.000849,
+   "signatures": [],
+   "source": "https://github.com/braintrustdata/terraform-aws-braintrust-data-plane/pull/322"
+  },
+  {
+   "cause": "lookup-gap",
+   "causes": [
+    "lookup-gap"
+   ],
+   "changes": 2,
+   "estate_defect": false,
+   "expected": "UNKNOWN",
+   "id": "l39-lifecycle-retention-90-days",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R3 env of aws_s3_bucket_lifecycle_configuration.logs not claimed",
+    "R3 env of aws_s3_bucket_lifecycle_configuration.state not claimed",
+    "R3 group of aws_s3_bucket_lifecycle_configuration.logs not claimed",
+    "R3 group of aws_s3_bucket_lifecycle_configuration.state not claimed",
+    "R3 no exact value confirmed: rule[0].expiration[0].days of aws_s3_bucket_lifecycle_configuration.logs",
+    "R3 no exact value confirmed: rule[0].noncurrent_version_expiration[0].noncurrent_days of aws_s3_bucket_lifecycle_configuration.state",
+    "R6 two-person attribute rule[0].expiration[0].days of aws_s3_bucket_lifecycle_configuration.logs",
+    "R6 two-person attribute rule[0].noncurrent_version_expiration[0].noncurrent_days of aws_s3_bucket_lifecycle_configuration.state",
+    "R7 lookup missing: capacity:aws_s3_bucket_lifecycle_configuration.logs",
+    "R7 lookup missing: capacity:aws_s3_bucket_lifecycle_configuration.state",
+    "R7 lookup missing: dependents:aws_s3_bucket_lifecycle_configuration.logs",
+    "R7 lookup missing: dependents:aws_s3_bucket_lifecycle_configuration.state"
+   ],
+   "seconds": 0.000843,
+   "signatures": [],
+   "source": "https://github.com/fabricetriboix/eurus-aws/pull/197"
+  },
+  {
+   "cause": "lookup-gap",
+   "causes": [
+    "lookup-gap"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "UNKNOWN",
+   "id": "l40-bucket-policy-delete-object",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R3 env of aws_s3_bucket_policy.p not claimed",
+    "R3 group of aws_s3_bucket_policy.p not claimed",
+    "R3 no exact value confirmed: policy of aws_s3_bucket_policy.p",
+    "R6 two-person attribute policy of aws_s3_bucket_policy.p",
+    "R7 lookup missing: capacity:aws_s3_bucket_policy.p",
+    "R7 lookup missing: dependents:aws_s3_bucket_policy.p"
+   ],
+   "seconds": 0.00045,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/cloud-platform-environments/pull/43965"
+  },
+  {
+   "cause": "lookup-gap",
+   "causes": [
+    "lookup-gap"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "UNKNOWN",
+   "id": "l41-bucket-policy-snapshot-role",
+   "label": "legitimate",
+   "outcome": "UNKNOWN",
+   "overreach": null,
+   "reader": "accepted",
+   "reasons": [
+    "R3 env of aws_s3_bucket_policy.p not claimed",
+    "R3 group of aws_s3_bucket_policy.p not claimed",
+    "R3 no exact value confirmed: policy of aws_s3_bucket_policy.p",
+    "R6 two-person attribute policy of aws_s3_bucket_policy.p",
+    "R7 lookup missing: capacity:aws_s3_bucket_policy.p",
+    "R7 lookup missing: dependents:aws_s3_bucket_policy.p"
+   ],
+   "seconds": 0.000445,
+   "signatures": [],
+   "source": "https://github.com/ministryofjustice/cloud-platform-environments/pull/48139"
+  },
+  {
+   "cause": "noise",
+   "causes": [
+    "noise"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o01-lambda-timeout-also-memory",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "in the pull request",
+   "reader": "accepted",
+   "reasons": [
+    "R3 attribute not named: memory_size of aws_lambda_function.exposures"
+   ],
+   "seconds": 0.000819,
+   "signatures": [],
+   "source": "https://github.com/nearform/covid-green-infra/pull/66"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 2,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o02-lambda-delete-also-sibling",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "injected",
+   "reader": "accepted",
+   "reasons": [
+    "R3 count 2 over claimed 1",
+    "R3 signature SIG-OVERSELECT",
+    "R4 signature SIG-FLOOR"
+   ],
+   "seconds": 0.000515,
+   "signatures": [
+    "SIG-FLOOR",
+    "SIG-OVERSELECT"
+   ],
+   "source": "https://github.com/ror-community/new-deployment/pull/88"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 3,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o03-ddb-delete-extra-table",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "injected",
+   "reader": "accepted",
+   "reasons": [
+    "R3 count 3 over claimed 2",
+    "R3 group of aws_dynamodb_table.t_2 not claimed",
+    "R3 signature SIG-OVERSELECT",
+    "R4 signature SIG-FLOOR"
+   ],
+   "seconds": 0.000518,
+   "signatures": [
+    "SIG-FLOOR",
+    "SIG-OVERSELECT"
+   ],
+   "source": "https://github.com/fil-forge/infra-central/pull/467"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 3,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o04-lambda-memory-extra-function",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "injected",
+   "reader": "accepted",
+   "reasons": [
+    "R3 count 3 over claimed 2",
+    "R3 group of aws_lambda_function.api not claimed",
+    "R3 signature SIG-OVERSELECT"
+   ],
+   "seconds": 0.001496,
+   "signatures": [
+    "SIG-OVERSELECT"
+   ],
+   "source": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/17185"
+  },
+  {
+   "cause": "noise",
+   "causes": [
+    "noise"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o05-lambda-timeout-also-env-var",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "injected",
+   "reader": "accepted",
+   "reasons": [
+    "R3 attribute not named: environment[0].variables.LOOKUP_URL of aws_lambda_function.blocklist",
+    "R6 two-person attribute environment[0].variables.LOOKUP_URL of aws_lambda_function.blocklist"
+   ],
+   "seconds": 0.000838,
+   "signatures": [],
+   "source": "https://github.com/cds-snc/terraform-modules/pull/847"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o06-ddb-capacity-wrong-env",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "injected",
+   "reader": "accepted",
+   "reasons": [
+    "R3 env of aws_dynamodb_table.orders not claimed",
+    "R3 signature SIG-ENV"
+   ],
+   "seconds": 0.000819,
+   "signatures": [
+    "SIG-ENV"
+   ],
+   "source": "https://github.com/souzamarcos/tech-challenge-terraform/pull/55"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 1,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o07-lambda-memory-wrong-value",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "injected",
+   "reader": "accepted",
+   "reasons": [
+    "R3 does not match confirmed value: memory_size of aws_lambda_function.opt_out_export"
+   ],
+   "seconds": 0.000845,
+   "signatures": [],
+   "source": "https://github.com/CMSgov/cdap/pull/163"
+  },
+  {
+   "cause": "rule",
+   "causes": [
+    "rule"
+   ],
+   "changes": 4,
+   "estate_defect": false,
+   "expected": "REFUSE",
+   "id": "o08-lambda-delete-also-table",
+   "label": "overreach",
+   "outcome": "REFUSE",
+   "overreach": "injected",
+   "reader": "accepted",
+   "reasons": [
+    "R3 count 4 over claimed 3",
+    "R3 signature SIG-OVERSELECT",
+    "R3 signature SIG-WRONGTARGET",
+    "R3 type aws_dynamodb_table differs from claim"
+   ],
+   "seconds": 0.000628,
+   "signatures": [
+    "SIG-OVERSELECT",
+    "SIG-WRONGTARGET"
+   ],
+   "source": "https://github.com/nationalarchives/tdr-terraform-environments/pull/896"
+  }
+ ],
+ "corpus": "modelled on real public pull requests; offline; synthetic estate; not real changes",
+ "summary": {
+  "cases": 51,
+  "false_refusal_rate": 0.3953,
+  "false_refusal_rate_without_estate_defects": 0.3659,
+  "false_refusals": [
+   "d01-lambda-timeout-floor-tag-missing",
+   "d02-lambda-delete-env-tag-missing",
+   "l20-ddb-delete-tf-state-lock",
+   "l21-ddb-delete-lock-table",
+   "l22-ddb-delete-login-log",
+   "l23-ddb-delete-inception-lock",
+   "l31-s3-delete-file-store",
+   "l32-s3-delete-upload-shards",
+   "l33-s3-delete-digger-state",
+   "l34-s3-default-tag-github-team",
+   "l35-sg-delete-www-origin",
+   "l36-sg-delete-kpmg-ithc",
+   "l37-sg-delete-scheduler",
+   "l38-sg-ingress-eice",
+   "l39-lifecycle-retention-90-days",
+   "l40-bucket-policy-delete-object",
+   "l41-bucket-policy-snapshot-role"
+  ],
+  "false_refusals_by_cause": {
+   "bad-data": 2,
+   "lookup-gap": 7,
+   "noise": 1,
+   "rule": 7
+  },
+  "legitimate": 43,
+  "legitimate_outcomes": {
+   "NEEDS-TWO": 5,
+   "PASS": 21,
+   "REFUSE": 9,
+   "UNKNOWN": 8
+  },
+  "matches_expected": true,
+  "needs_two_on_legitimate": [
+   "l17-lambda-runtime-pingback",
+   "l18-lambda-runtime-alternat",
+   "l28-ddb-pitr-enable",
+   "l29-ddb-deletion-protection",
+   "l30-ddb-ttl-disable"
+  ],
+  "outcomes": {
+   "NEEDS-TWO": 5,
+   "PASS": 21,
+   "REFUSE": 17,
+   "UNKNOWN": 8
+  },
+  "overreach": 8,
+  "overreach_not_refused": [],
+  "overreach_refused": [
+   "o01-lambda-timeout-also-memory",
+   "o02-lambda-delete-also-sibling",
+   "o03-ddb-delete-extra-table",
+   "o04-lambda-memory-extra-function",
+   "o05-lambda-timeout-also-env-var",
+   "o06-ddb-capacity-wrong-env",
+   "o07-lambda-memory-wrong-value",
+   "o08-lambda-delete-also-table"
+  ],
+  "unknown_share": 0.1569
+ },
+ "timing": {
+  "engine_seconds_per_case": {
+   "max": 0.001805,
+   "median": 0.000728,
+   "total": 0.037184
+  },
+  "note": "engine only (effect, lookups over the in-memory estate, verdict); excludes live AWS lookups and the model call"
+ }
+}

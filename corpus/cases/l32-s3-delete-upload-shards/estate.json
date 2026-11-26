@@ -1,0 +1,14 @@
+{
+ "backups": {
+  "bf-sprue-upload-shards": {
+   "versioning": true
+  }
+ },
+ "dependents": {},
+ "groups": {
+  "upload-shards": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

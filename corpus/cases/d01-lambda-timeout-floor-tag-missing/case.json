@@ -1,0 +1,15 @@
+{
+ "id": "d01-lambda-timeout-floor-tag-missing",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/nationalarchives/tdr-terraform-environments/pull/1010",
+  "title": "[TDRD-1978] Bump reporting lambda timeout to 180 seconds",
+  "merged_at": "2026-10-29T10:02:16Z"
+ },
+ "modelling": "Same change as l03. Injected estate defect: the function lost its min_capacity tag, so the capacity lookup has no floor.",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ },
+ "estate_defect": true
+}

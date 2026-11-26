@@ -1,0 +1,14 @@
+{
+ "backups": {
+  "bf-tdr-backend-checks-results": {
+   "pitr": true
+  }
+ },
+ "dependents": {},
+ "groups": {
+  "backend-checks-v1": {
+   "count": 4,
+   "min_capacity": 0
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "l18-lambda-runtime-alternat",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/chime/terraform-aws-alternat/pull/92",
+  "title": "Upgrade lambda runtime to python3.12",
+  "merged_at": "2024-04-25T18:33:39Z"
+ },
+ "modelling": "The module's two functions, runtime python3.8 to python3.12. The provider version bump is not part of a plan.",
+ "expected": {
+  "outcome": "NEEDS-TWO",
+  "signatures": []
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "l01-lambda-timeout-ccms-payment-load",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/16873",
+  "title": "Increase ccms-ebs payment-load Lambda timeout to 15 minutes",
+  "merged_at": "2026-05-26T15:20:55Z"
+ },
+ "modelling": "One function (the prod workspace's copy). Timeout 120 to 900 as in the diff.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

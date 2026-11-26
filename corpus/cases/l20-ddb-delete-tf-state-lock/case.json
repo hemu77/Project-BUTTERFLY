@@ -1,0 +1,16 @@
+{
+ "id": "l20-ddb-delete-tf-state-lock",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/PScoriae/infra/pull/13",
+  "title": "chore: remove unused dynamodb lock table and test-httpbin ecr repo",
+  "merged_at": "2026-10-27T11:50:07Z"
+ },
+ "modelling": "The lock table (PROVISIONED 1/1, no point-in-time recovery). The ECR repository is an unsupported type and not modelled.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-SHAREDFATE"
+  ]
+ }
+}
