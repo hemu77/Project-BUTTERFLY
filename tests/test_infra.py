@@ -908,3 +908,20 @@ def test_spike_role_session_names_are_at_least_two_characters():
                 assert v.startswith("$") or len(v) >= 2, f"{p.name}: {line}"
     gate = (SPIKE / "gate.py").read_text()
     assert all(len(v) >= 2 for v in re.findall(r'RoleSessionName=f?"([^"]*)"', gate))
+
+
+def test_spike_lambda_update_is_an_expected_verdict_refusal_and_probes_use_the_table_update():
+    """Lambda updates are NEEDS-TWO in v1 (FAILURES.md 2026-11-25): 03 counts only a verdict refusal
+    (exit 5) as expected for the Lambda update, applies the table update, and 04/05 take their key
+    from the table update plan."""
+    apply = (SPIKE / "03_apply.sh").read_text()
+    m = re.search(r'if \[ "\$K" = update \]; then\n(.*?)\nfi\n', apply, re.S)
+    assert m and '[ "$rc" -eq 5 ] || die' in m.group(1) and "exit 0" in m.group(1)
+    assert "update_table" in apply and "live_state" in apply
+    assert "for k in delete update update_table create replace" in (SPIKE / "03_apply_all.sh").read_text()
+    for name in ("04_accessdenied.sh", "05_data_reads.sh"):
+        text = (SPIKE / name).read_text()
+        assert '"$STATE/update_table.tfplan"' in text and '"$STATE/update.tfplan"' not in text, name
+    lib = (SPIKE / "lib.sh").read_text()
+    assert "update_table) kind=update type=aws_dynamodb_table attrs='[\"table_class\"]'" in lib
+    assert "table_class  = var.table_class" in (SPIKE / "tf" / "main.tf").read_text()

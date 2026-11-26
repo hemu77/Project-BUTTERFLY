@@ -5,7 +5,8 @@ Fail closed: any internal error becomes UNKNOWN (never PASS). Agent findings can
 Rule codes used in Reason.rule (details are code-derived; free text never enters a detail):
   R1 claim not confirmed by author     R2 effect unknown or empty
   R3 scope or value differs from claim R4 floor / protected tag change
-  R5 backup shares fate with target    R6 protected attribute or unverifiable update value
+  R5 backup shares fate with target    R6 protected attribute or unverifiable update value, or an
+     update Terraform can only finish with a denied read (Lambda: GetFunction) -> NEEDS-TWO
   R7 mandatory lookup missing          R8 count over 40 or daily budget (stage it)
   R9 change type out of scope (UNKNOWN), or a change to Butterfly's own resources (SIG-SELF):
      REFUSE, and it wins over UNKNOWN, so a self-target never reads as "needs more data"
@@ -27,6 +28,7 @@ from engine.types import (
     DAILY_BUDGET_PER_AUTHOR,
     PROTECTED_TAG_KEYS,
     SESSION_POLICY_MAX_RESOURCES,
+    UPDATE_NEEDS_DENIED_READ,
     Action,
     Change,
     Claim,
@@ -189,6 +191,10 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_
             refuse.add(("R3", f"group of {c.address} not claimed"))
         if c.action != claim.kind:
             refuse.add(("R3", f"action {c.action.value} of {c.address} differs from claim {claim.kind.value}"))
+        if c.action == Action.UPDATE and c.type in UPDATE_NEEDS_DENIED_READ:
+            # Terraform cannot finish this update without a read every key denies (FAILURES.md 2026-11-25)
+            two.add(("R6", f"update of {c.address} needs {UPDATE_NEEDS_DENIED_READ[c.type]} read-back, "
+                           "denied in every key"))
         if c.action in _DESTRUCTIVE:
             outside = [d for d in lookups.dependents.get(c.address, ()) if d not in destroyed_arns]
             if outside:

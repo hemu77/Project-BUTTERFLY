@@ -6,6 +6,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 guard_not_root
 load_ids
+live_state # fn-0 timeout and table class, read live (lib.sh)
 O="$RESULTS/per_change_role.json"
 P="$STATE/bulk"
 
