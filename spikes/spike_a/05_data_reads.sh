@@ -6,6 +6,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 guard_not_root
 load_ids
+export DOGFOOD=off # a probe tests the key; it is not a change for the dogfood log (gate warns)
 O="$RESULTS/data_reads.json"
 [ -f "$STATE/update.tfplan" ] || die "run 03_apply.sh update first"
 

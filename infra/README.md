@@ -23,8 +23,20 @@ offline runner has no live credential adapter.
 ### Dogfood log
 
 `modules/dogfood_log` (root `envs/sandbox/dogfood`) is the locked dogfood log bucket
-`butterfly-dogfood-<account>`: Object Lock GOVERNANCE with 1-day default retention
-(= `minter/ledger.py` `RETENTION`), versioning, public access block, SSE-S3, a bucket
-policy that lets only the minter identity put objects and denies object deletes and
-governance bypass to everyone. Applied once by an administrator; see
-`spikes/dogfood/README.md`.
+`butterfly-dogfood-<account>`. Applied once by an administrator; see `spikes/dogfood/README.md`.
+
+- Object Lock GOVERNANCE, 35 days default retention (= `minter/ledger.py` `RETENTION`,
+  tested), versioning, public access block, SSE-S3, no lifecycle configuration.
+- Bucket policy: only the minter identity may put objects. Everyone is denied DeleteObject,
+  DeleteObjectVersion, BypassGovernanceRetention, PutLifecycleConfiguration (so no lifecycle
+  rule can expire or empty the log), PutBucketObjectLockConfiguration and PutBucketVersioning.
+- GOVERNANCE vs COMPLIANCE: GOVERNANCE was chosen so a sandbox account can be cleaned up.
+  COMPLIANCE would make entries undeletable by anyone, the root user included, for the whole
+  retention. The cost: an administrator with `s3:BypassGovernanceRetention` can still remove
+  locked entries.
+- Residual risk (break-glass): `s3:PutBucketPolicy` and `s3:DeleteBucketPolicy` are not denied.
+  An account administrator can delete the bucket policy (recorded by CloudTrail), then bypass
+  governance retention, delete entries, or change Object Lock and lifecycle settings. This is
+  the intended cleanup path, so it is not blocked. A removed entry is detected, not prevented:
+  the hash chain, the version check and every stored or published `Dogfood-Head` anchor
+  (`scripts/export_dogfood.py`) fail on it.

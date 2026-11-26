@@ -219,7 +219,9 @@ def test_export_markdown():
     assert "seq" in md and "time" in md and "outcome" in md
     assert sum(1 for l in lines if l.startswith("| ") and l.split("|")[1].strip().isdigit()) == 5
     assert head[:12] in md
-    assert lines[-3] == f"Chain verified: 5 entries, head {head}"
+    assert head in md  # full hashes
+    assert lines[-4] == f"Chain verified: 5 entries, head {head}"
+    assert lines[-3] == "Applied changes: 0 distinct plan hashes"
     assert lines[-1] == f"Dogfood-Head: 5 {head}"  # the anchor line for release commits
 
 
@@ -268,7 +270,7 @@ def test_s3_append_exact_params():
             "IfNoneMatch": "*",
             "ChecksumAlgorithm": "SHA256",
             "ObjectLockMode": "GOVERNANCE",
-            "ObjectLockRetainUntilDate": T0 + dt.timedelta(days=1),
+            "ObjectLockRetainUntilDate": T0 + dt.timedelta(days=35),
         },
     )
     with stub:

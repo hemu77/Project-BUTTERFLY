@@ -53,10 +53,10 @@ policy, one AssumeRole). `gate.py` exit codes:
 | 4 | apply or probe failed under the key |
 | 5 | verdict was not PASS (e.g. SIG-WRONGTARGET) |
 | 6 | policy builder refused the action (`Unsupported`) |
-| 7 | dogfood log write failed (`DOGFOOD=1` only): fail closed, no authorization, no key |
+| 7 | dogfood log write failed: fail closed (before a PASS: no authorization, no key; after an apply: the change is not counted as applied) |
 | 8 | `--expect-refusal` (deliberate refusals) and the verdict was PASS: not applied, no key minted |
 
-Spike A's own steps pass `--no-dogfood` (they predate the dogfood rule); `spikes/dogfood/run_changes.sh` sets `DOGFOOD=1`, so `gate` passes `--dogfood` and every outcome is appended to the locked log (see `spikes/dogfood/README.md`). Exit 2 means the caller is root. Each gate run appends a record (status, reason, cause, policy
+`gate` writes to the locked dogfood log by default (`--dogfood`; the bucket from `infra/envs/sandbox/dogfood` must exist, or gate exits 7). `DOGFOOD=off` opts out and is printed as a warning on every gate call; `04`, `05` and `06` set it because a probe tests a key rather than makes a change (`gate.py` refuses `--probe` with `--dogfood`). To rerun `03` before the log bucket exists, run it with `DOGFOOD=off`. See `spikes/dogfood/README.md`. Exit 2 means the caller is root. Each gate run appends a record (status, reason, cause, policy
 length, credential path, seconds) to the file the script passes: `results/applies.json` (03),
 `results/gate.json` (04, 05), `results/per_change_role.json` (06).
 

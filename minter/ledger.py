@@ -9,6 +9,14 @@ latest one. Anything recorded outside the bucket (git history, the published wri
 independent anchor: has_anchor(seq, hash) must hold for every anchor ever published, so truncating
 below a published anchor is detected. Truncation of entries newer than the last anchor is not.
 MintLedger.head() is a digest over every mint record, for the same purpose.
+
+Entry outcomes: the authorize verdict (PASS, REFUSE, NEEDS-TWO, UNKNOWN) and, after a key was used,
+the apply result (APPLIED, APPLY-FAILED) for the same ticket and plan hash. A change counts as
+applied only when an APPLIED entry follows a PASS entry for the same ticket and plan hash; counts are
+of distinct plan hashes, so reruns and PASSes that were never applied do not inflate them.
+
+Retention: GOVERNANCE, 35 days (covers judging). The trade-off against COMPLIANCE and the
+break-glass path are in infra/README.md and spikes/dogfood/README.md.
 """
 from __future__ import annotations
 
@@ -23,8 +31,10 @@ from typing import Any, Protocol
 from jsonschema import Draft202012Validator, FormatChecker
 
 GENESIS_HASH = "0" * 64
-OUTCOMES = ("PASS", "REFUSE", "NEEDS-TWO", "UNKNOWN")
-RETENTION = dt.timedelta(days=1)
+VERDICT_OUTCOMES = ("PASS", "REFUSE", "NEEDS-TWO", "UNKNOWN")
+APPLY_OUTCOMES = ("APPLIED", "APPLY-FAILED")
+OUTCOMES = VERDICT_OUTCOMES + APPLY_OUTCOMES
+RETENTION = dt.timedelta(days=35)  # = infra/modules/dogfood_log retention_days (tested)
 _HEX64 = re.compile(r"^[a-f0-9]{64}$")
 _CONTRACTS = pathlib.Path(__file__).resolve().parents[1] / "contracts"
 
@@ -112,7 +122,7 @@ class MemoryStore:
 
 
 class S3ObjectLockStore:
-    """Write-once keys in a versioned Object Lock bucket (GOVERNANCE, 1 day retention).
+    """Write-once keys in a versioned Object Lock bucket (GOVERNANCE, RETENTION).
 
     Requires bucket versioning Enabled (checked once, before the first call; Object Lock buckets
     always have it, and it cannot be suspended there). It does not turn versioning on: the minter
@@ -311,6 +321,11 @@ class DogfoodLog:
             raise ChainError(f"chain does not verify at seq {bad}")
         return entries
 
+    def applied_plan_hashes(self) -> set[str]:
+        """Distinct plan hashes with an APPLIED entry that follows a PASS entry for the same ticket and
+        plan hash. Raises ChainError when the chain does not verify."""
+        return _applied(self.entries())
+
     def has_anchor(self, count: int, head_hash: str) -> bool:
         """True when an independently recorded head (count entries, newest hash) is still in the
         verified chain: entry count-1 exists and has that hash. False on truncation below it,
@@ -329,25 +344,76 @@ class DogfoodLog:
         lines = [
             "# DOGFOOD",
             "",
-            "Exported from the Object Lock log by scripts/export_dogfood.py. Do not edit by hand.",
+            "Exported from the Object Lock log by scripts/export_dogfood.py. Do not edit by hand:",
+            "`python scripts/export_dogfood.py --verify-file DOGFOOD.md` recomputes every hash below.",
             "",
-            "| seq | time | outcome | ticket | plan | entry |",
-            "|---|---|---|---|---|---|",
+            _MD_HEADER,
+            "|---|---|---|---|---|---|---|",
         ]
         for e in entries:
-            lines.append(
-                f"| {e['seq']} | {e['time']} | {e['outcome']} | {e['ticket_hash'][:12]} "
-                f"| {e['plan_hash'][:12]} | {e['entry_hash'][:12]} |"
-            )
+            lines.append("| " + " | ".join(str(e[k]) for k in _MD_COLUMNS) + " |")
         lines.append("")
         if bad is None:
             head = entries[-1]["entry_hash"] if entries else GENESIS_HASH
             lines.append(f"Chain verified: {len(entries)} entries, head {head}")
+            lines.append(f"Applied changes: {len(_applied(entries))} distinct plan hashes")
             lines.append("")
             lines.append(f"Dogfood-Head: {len(entries)} {head}")
         else:
             lines.append(f"Chain NOT VERIFIED: first bad seq {bad}")
         return "\n".join(lines) + "\n"
+
+
+_MD_COLUMNS = ("seq", "time", "outcome", "ticket_hash", "plan_hash", "prev_hash", "entry_hash")
+_MD_HEADER = "| " + " | ".join(_MD_COLUMNS) + " |"
+_MD_ROW = re.compile(r"^\| (\d+) \| ([^|]+) \| ([A-Z-]+) \| ([a-f0-9]{64}) \| ([a-f0-9]{64}) \| ([a-f0-9]{64}) \| ([a-f0-9]{64}) \|$")
+
+
+def _applied(entries: list[dict]) -> set[str]:
+    passed, applied = set(), set()
+    for e in entries:
+        pair = (e["ticket_hash"], e["plan_hash"])
+        if e["outcome"] == "PASS":
+            passed.add(pair)
+        elif e["outcome"] == "APPLIED" and pair in passed:
+            applied.add(e["plan_hash"])
+    return applied
+
+
+def verify_markdown(text: str, expect_head: tuple[int, str] | None = None) -> tuple[bool, str | None]:
+    """Re-verify an exported DOGFOOD.md from the file alone: every row's entry_hash is recomputed, the
+    chain must link from genesis, and the summary lines must match. Any hand edit fails.
+    Returns (True, None) or (False, first problem)."""
+    lines = text.splitlines()
+    if _MD_HEADER not in lines:
+        return False, "table header missing"
+    start = lines.index(_MD_HEADER) + 2
+    entries, prev, i = [], GENESIS_HASH, start
+    while i < len(lines) and lines[i].startswith("|"):
+        m = _MD_ROW.match(lines[i])
+        if not m:
+            return False, f"line {i + 1}: not an entry row"
+        e = dict(zip(_MD_COLUMNS, m.groups()))
+        e["seq"] = int(e["seq"])
+        e["time"] = e["time"].strip()
+        if (e["seq"] != len(entries) or e["prev_hash"] != prev or e["entry_hash"] != entry_hash(e)
+                or not _ENTRY_V.is_valid(e)):
+            return False, f"seq {len(entries)}: entry does not verify"
+        entries.append(e)
+        prev = e["entry_hash"]
+        i += 1
+    summary = [l for l in lines[i:] if l.strip()]
+    want = [f"Chain verified: {len(entries)} entries, head {prev}",
+            f"Applied changes: {len(_applied(entries))} distinct plan hashes",
+            f"Dogfood-Head: {len(entries)} {prev}"]
+    if summary != want:
+        return False, "summary lines do not match the entries"
+    if expect_head is not None:
+        count, head = expect_head
+        if not (count == 0 and head == GENESIS_HASH) and not (
+                0 < count <= len(entries) and entries[count - 1]["entry_hash"] == head):
+            return False, f"anchor {count}:{head} is not in the file"
+    return True, None
 
 
 # ---- mint ledger ----------------------------------------------------------
