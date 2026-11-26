@@ -19,3 +19,12 @@ session. Keep both profiles in runner-owned files outside the checkout with no
 ambient credential overrides. Never pass secrets as backend arguments or save
 them in a plan. Workload keys deny access to the entire state bucket. The
 offline runner has no live credential adapter.
+
+### Dogfood log
+
+`modules/dogfood_log` (root `envs/sandbox/dogfood`) is the locked dogfood log bucket
+`butterfly-dogfood-<account>`: Object Lock GOVERNANCE with 1-day default retention
+(= `minter/ledger.py` `RETENTION`), versioning, public access block, SSE-S3, a bucket
+policy that lets only the minter identity put objects and denies object deletes and
+governance bypass to everyone. Applied once by an administrator; see
+`spikes/dogfood/README.md`.

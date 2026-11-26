@@ -266,6 +266,7 @@ def test_s3_append_exact_params():
             "Key": "butterfly/dogfood/00000000.json",
             "Body": b"abc",
             "IfNoneMatch": "*",
+            "ChecksumAlgorithm": "SHA256",
             "ObjectLockMode": "GOVERNANCE",
             "ObjectLockRetainUntilDate": T0 + dt.timedelta(days=1),
         },

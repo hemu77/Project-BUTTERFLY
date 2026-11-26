@@ -165,6 +165,16 @@ def butterfly_arn_patterns(account_id: str, region: str, state_bucket: str | Non
     return out + (_bucket_arns(state_bucket) if state_bucket is not None else ())
 
 
+def dogfood_bucket_name(account_id: str) -> str:
+    """The locked dogfood log bucket: the same name as infra/modules/dogfood_log/main.tf (tested
+    equal). It carries the Butterfly prefix, so `arn:aws:s3:::butterfly-*` (and `/*`) in
+    butterfly_arn_patterns covers it: the deploy role and every minted key deny it, SIG-SELF refuses it.
+    No separate butterfly_arns entry: one pattern, one source."""
+    if not isinstance(account_id, str) or not re.fullmatch(r"[0-9]{12}", account_id):
+        raise ValueError("account_id must be 12 digits")
+    return f"{BUTTERFLY_PREFIX}dogfood-{account_id}"
+
+
 def _bucket_arns(bucket: str) -> tuple[str, str]:
     return (f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*")
 

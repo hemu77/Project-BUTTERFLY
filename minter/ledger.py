@@ -157,6 +157,10 @@ class S3ObjectLockStore:
                 Key=self._prefix + key,
                 Body=data,
                 IfNoneMatch="*",
+                # S3 requires Content-MD5 or x-amz-sdk-checksum-algorithm on any PUT that sets Object
+                # Lock retention (S3 user guide, "Object Lock considerations"); explicit, not left to
+                # the SDK version's default.
+                ChecksumAlgorithm="SHA256",
                 ObjectLockMode="GOVERNANCE",
                 ObjectLockRetainUntilDate=self._clock() + RETENTION,
             )
@@ -299,6 +303,13 @@ class DogfoodLog:
         if bad is not None:
             raise ChainError(f"chain does not verify at seq {bad}; no head")
         return (len(entries), entries[-1]["entry_hash"] if entries else GENESIS_HASH)
+
+    def entries(self) -> list[dict]:
+        """Every entry of the verified chain, oldest first. Raises ChainError when it does not verify."""
+        entries, bad = self._walk()
+        if bad is not None:
+            raise ChainError(f"chain does not verify at seq {bad}")
+        return entries
 
     def has_anchor(self, count: int, head_hash: str) -> bool:
         """True when an independently recorded head (count entries, newest hash) is still in the

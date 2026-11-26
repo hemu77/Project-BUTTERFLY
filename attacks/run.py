@@ -304,6 +304,7 @@ def _drive_runner(case, confirmed: Claim, proposal: Claim | None, estate, findin
             issue=issue, apply=lambda snapshot, credential: "applied", estate=estate,
             provider_schema=SCHEMA, policy_target=POLICY_TARGET, author_daily_used=lambda _: 0,
             findings=lambda plan_hash, th: findings, clock=lambda: NOW,
+            dogfood=None,  # attack runs change nothing real; they are recorded in results/, not the log
         )
 
         def attempt(fn: Callable[[], Any]) -> Any:

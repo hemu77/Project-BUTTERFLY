@@ -64,10 +64,16 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 # gate LABEL CLAIM_JSON SAVED_PLAN RECORD_JSON [PROBE_SCRIPT]
 # The only way a spike script gets a plan-derived key: minter.runner.Runner via gate.py.
 # Returns 0 applied/probed, 3 other runner refusal or adapter error, 4 apply or probe failed,
-# 5 verdict not PASS, 6 policy builder refused (Unsupported). 2: caller is root.
+# 5 verdict not PASS, 6 policy builder refused (Unsupported), 7 dogfood log write failed,
+# 8 expected refusal but PASS (not applied). 2: caller is root.
 gate() {
   local args=(--label "$1" --claim "$2" --saved-plan "$3" --tf-dir "$TF_DIR" --state-dir "$STATE" --record "$4")
   [ -n "${5:-}" ] && args+=(--probe "$5")
+  # DOGFOOD=1 (spikes/dogfood/run_changes.sh): every outcome goes to the locked log. Spike A's own
+  # steps predate the dogfood rule and say so explicitly.
+  if [ "${DOGFOOD:-0}" = 1 ]; then args+=(--dogfood); else args+=(--no-dogfood); fi
+  # GATE_EXPECT_REFUSAL=1: a deliberate refusal; the saved plan is never applied (exit 8 on PASS).
+  if [ "${GATE_EXPECT_REFUSAL:-0}" = 1 ]; then args+=(--expect-refusal); fi
   python3 "$SPIKE_DIR/gate.py" "${args[@]}"
 }
 
