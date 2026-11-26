@@ -1,0 +1,14 @@
+{
+ "title": "Remove the unused file transfer Lambda functions",
+ "body": "These development-only functions are unused ahead of the Step Functions implementation.\n\nDelete 2 Lambda functions in group file-transfer in dev.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "file-transfer",
+  "max_count": 2,
+  "env": [
+   "dev"
+  ],
+  "attributes": []
+ }
+}

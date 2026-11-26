@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "opt-out-export": {
+   "count": 1,
+   "min_capacity": 1
+  }
+ }
+}

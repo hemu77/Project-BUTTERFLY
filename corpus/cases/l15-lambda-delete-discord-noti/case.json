@@ -1,0 +1,14 @@
+{
+ "id": "l15-lambda-delete-discord-noti",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/femiwiki/infra/pull/1035",
+  "title": "aws(Lambda): delete DiscordNoti, its Tokyo topic and the orphaned Lambda log groups",
+  "merged_at": "2026-10-02T00:06:12Z"
+ },
+ "modelling": "The us-east-1 function only (the sandbox is one region). It shares group discord-alerts with sns-discord, which the PR keeps; min_capacity 1, so the delete leaves the group exactly at its floor. The Tokyo copy, SNS topic and log groups are not modelled.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

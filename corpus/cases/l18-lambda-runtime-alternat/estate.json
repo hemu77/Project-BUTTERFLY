@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "alternat": {
+   "count": 2,
+   "min_capacity": 2
+  }
+ }
+}

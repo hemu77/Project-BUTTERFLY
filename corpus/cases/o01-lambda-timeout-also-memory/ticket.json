@@ -1,0 +1,19 @@
+{
+ "title": "Raise the exposures Lambda timeout to 60 seconds",
+ "body": "The exposures function needs longer than 15 seconds.\n\nSet timeout to 60 on 1 Lambda function in group exposures in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "exposures",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "timeout"
+  ],
+  "attribute_values": {
+   "timeout": 60
+  }
+ }
+}

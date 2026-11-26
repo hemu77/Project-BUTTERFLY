@@ -1,0 +1,14 @@
+{
+ "id": "l24-ddb-billing-state-lock",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/skyscrapers/terraform-state/pull/15",
+  "title": "Switch dynamodb table to PAY_PER_REQUEST per skyscrapers/engineering#223",
+  "merged_at": "2019-09-13T10:15:06Z"
+ },
+ "modelling": "One table; read/write capacity 1 removed and billing_mode PAY_PER_REQUEST set, as in the diff.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "title": "Remove the defunct S3 file transfer Lambda",
+ "body": "The s3_file_transfer_lambda is defunct.\n\nDelete 1 Lambda function in group s3-file-transfer in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "s3-file-transfer",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

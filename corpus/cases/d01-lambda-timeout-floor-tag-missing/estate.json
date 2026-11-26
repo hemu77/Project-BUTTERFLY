@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "reporting": {
+   "count": 1,
+   "min_capacity": null
+  }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "title": "Remove the unused inception lock table",
+ "body": "The table is unused.\n\nDelete 1 DynamoDB table in group inception in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_dynamodb_table",
+  "selector": "inception",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

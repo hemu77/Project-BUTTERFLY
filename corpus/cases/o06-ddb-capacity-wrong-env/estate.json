@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "orders": {
+   "count": 2,
+   "min_capacity": 1
+  }
+ }
+}

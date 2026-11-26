@@ -1,0 +1,17 @@
+{
+ "id": "l42-lambda-delete-s3-file-transfer-floor",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/4892",
+  "title": "DPR2-46: Remove unused lambdas",
+  "merged_at": "2024-02-07T17:41:11Z"
+ },
+ "modelling": "Same PR as l12, mapped differently. The defunct function shares group dpr-pipeline with the domain-builder Lambda, which the PR keeps (enable_domain_builder_lambda stays true in all four environments of application_variables.json, while the PR removes the enable flags of both functions it retires). Injected estate condition: the group's min_capacity tag equals its live count of 2, our hypothetical of a team that tags the floor at the running size, like d01 and d02. The delete is refused until the floor tag is lowered first.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-FLOOR"
+  ]
+ },
+ "injected_estate_condition": true
+}

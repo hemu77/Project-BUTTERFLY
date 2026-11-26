@@ -1,0 +1,19 @@
+{
+ "title": "Raise the opt-out export Lambda memory to 2048 MB",
+ "body": "The function was killed by the runtime at 1024 MB; 2048 MB has worked since it was raised by hand.\n\nSet memory_size to 2048 on 1 Lambda function in group opt-out-export in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "opt-out-export",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "memory_size"
+  ],
+  "attribute_values": {
+   "memory_size": 2048
+  }
+ }
+}

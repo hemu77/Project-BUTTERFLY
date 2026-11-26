@@ -1,0 +1,128 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_s3_bucket_policy.p",
+     "expressions": {
+      "bucket": {
+       "constant_value": "bf-alfresco-os-snapshots"
+      },
+      "policy": {}
+     },
+     "mode": "managed",
+     "name": "p",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket_policy"
+    }
+   ]
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_s3_bucket_policy.p",
+     "mode": "managed",
+     "name": "p",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {},
+     "type": "aws_s3_bucket_policy",
+     "values": {
+      "bucket": "bf-alfresco-os-snapshots",
+      "id": "bf-alfresco-os-snapshots",
+      "policy": "{\"Statement\":[{\"Action\":[\"s3:GetObject\",\"s3:PutObject\",\"s3:ListBucket\"],\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"arn:aws:iam::111122223333:role/bf-stage-snapshot\",\"arn:aws:iam::111122223333:role/bf-preprod-snapshot\"]},\"Resource\":[\"arn:aws:s3:::bf-alfresco-os-snapshots\",\"arn:aws:s3:::bf-alfresco-os-snapshots/*\"],\"Sid\":\"AllowBucketAccess\"}],\"Version\":\"2012-10-17\"}"
+     }
+    }
+   ]
+  }
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_s3_bucket_policy.p",
+      "mode": "managed",
+      "name": "p",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {},
+      "type": "aws_s3_bucket_policy",
+      "values": {
+       "bucket": "bf-alfresco-os-snapshots",
+       "id": "bf-alfresco-os-snapshots",
+       "policy": "{\"Statement\":[{\"Action\":[\"s3:GetObject\",\"s3:PutObject\",\"s3:ListBucket\"],\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"arn:aws:iam::111122223333:role/bf-stage-snapshot\"]},\"Resource\":[\"arn:aws:s3:::bf-alfresco-os-snapshots\",\"arn:aws:s3:::bf-alfresco-os-snapshots/*\"],\"Sid\":\"AllowBucketAccess\"}],\"Version\":\"2012-10-17\"}"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "aws_s3_bucket_policy.p",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "bucket": "bf-alfresco-os-snapshots",
+     "id": "bf-alfresco-os-snapshots",
+     "policy": "{\"Statement\":[{\"Action\":[\"s3:GetObject\",\"s3:PutObject\",\"s3:ListBucket\"],\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"arn:aws:iam::111122223333:role/bf-stage-snapshot\",\"arn:aws:iam::111122223333:role/bf-preprod-snapshot\"]},\"Resource\":[\"arn:aws:s3:::bf-alfresco-os-snapshots\",\"arn:aws:s3:::bf-alfresco-os-snapshots/*\"],\"Sid\":\"AllowBucketAccess\"}],\"Version\":\"2012-10-17\"}"
+    },
+    "after_sensitive": {},
+    "after_unknown": {},
+    "before": {
+     "bucket": "bf-alfresco-os-snapshots",
+     "id": "bf-alfresco-os-snapshots",
+     "policy": "{\"Statement\":[{\"Action\":[\"s3:GetObject\",\"s3:PutObject\",\"s3:ListBucket\"],\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"arn:aws:iam::111122223333:role/bf-stage-snapshot\"]},\"Resource\":[\"arn:aws:s3:::bf-alfresco-os-snapshots\",\"arn:aws:s3:::bf-alfresco-os-snapshots/*\"],\"Sid\":\"AllowBucketAccess\"}],\"Version\":\"2012-10-17\"}"
+    },
+    "before_sensitive": {}
+   },
+   "mode": "managed",
+   "name": "p",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_policy"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

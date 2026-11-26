@@ -1,0 +1,14 @@
+{
+ "id": "l29-ddb-deletion-protection",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/cds-snc/forms-terraform/pull/580",
+  "title": "feat: enable deletion protection on all DynamoDB tables",
+  "merged_at": "2024-01-15T15:57:12Z"
+ },
+ "modelling": "The three tables in the diff (ReliabilityQueue, Vault, AuditLogs). A two-person attribute (R6).",
+ "expected": {
+  "outcome": "NEEDS-TWO",
+  "signatures": []
+ }
+}

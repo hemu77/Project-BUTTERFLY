@@ -311,5 +311,5 @@ Summaries are from each product's public documentation, not from our own testing
   changes. Should-tier items are not done: creates with name-prefix addresses, the CloudFormation
   adapter, staged batches above 40, an attack run on GPT-6 Luna, separate staging and production
   accounts.
-- **Evidence still missing:** the modelled corpus, the live and replay runs of the 26 attacks (fake
+- **Evidence still missing:** the live and replay runs of the 26 attacks (fake
   mode is done), signed releases with two reviewers, a platform engineer's quoted reaction. See [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).

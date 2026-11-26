@@ -1,0 +1,14 @@
+{
+ "id": "l30-ddb-ttl-disable",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/Xomware/xomify-infrastructure/pull/94",
+  "title": "fix(dynamodb): disable device-token TTL (step 1 of 2)",
+  "merged_at": "2026-08-25T22:42:16Z"
+ },
+ "modelling": "One table; ttl block as in the diff. A two-person attribute (R6).",
+ "expected": {
+  "outcome": "NEEDS-TWO",
+  "signatures": []
+ }
+}

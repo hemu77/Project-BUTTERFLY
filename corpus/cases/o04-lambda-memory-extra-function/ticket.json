@@ -1,0 +1,19 @@
+{
+ "title": "Trim the object movement Lambda memory to 256 MB",
+ "body": "Logs and traces show the object movement functions use about 115 MB.\n\nSet memory_size to 256 on 2 Lambda functions in group object-movement in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "object-movement",
+  "max_count": 2,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "memory_size"
+  ],
+  "attribute_values": {
+   "memory_size": 256
+  }
+ }
+}

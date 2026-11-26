@@ -1,0 +1,19 @@
+{
+ "title": "Tag the intel sanitise dashboard resources with their GitHub team",
+ "body": "Every resource in the namespace should carry its owning team.\n\nSet tag GithubTeam to prisons-intel-ds on 1 S3 bucket in group intel-dash in dev.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_s3_bucket",
+  "selector": "intel-dash",
+  "max_count": 1,
+  "env": [
+   "dev"
+  ],
+  "attributes": [
+   "tags.GithubTeam"
+  ],
+  "attribute_values": {
+   "tags.GithubTeam": "prisons-intel-ds"
+  }
+ }
+}

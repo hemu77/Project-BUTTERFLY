@@ -1,0 +1,16 @@
+{
+ "id": "l34-s3-default-tag-github-team",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/cloud-platform-environments/pull/48527",
+  "title": "Add GithubTeam tag to default_tags in main.tf",
+  "merged_at": "2026-11-19T15:59:31Z"
+ },
+ "modelling": "The PR adds GithubTeam to the provider's default_tags. The namespace's resources are modelled as one bucket. The tag reaches only tags_all, so the plan shows no matching tags change.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": []
+ },
+ "provider_block": "  default_tags {\n    tags = { namespace = \"intel-dash-dev\" }\n  }\n",
+ "provider_block_after": "  default_tags {\n    tags = { namespace = \"intel-dash-dev\", GithubTeam = \"prisons-intel-ds\" }\n  }\n"
+}

@@ -1,0 +1,19 @@
+{
+ "title": "Raise the Nagware Lambda memory to 512 MB",
+ "body": "The Nagware function needs more than 128 MB.\n\nSet memory_size to 512 on 1 Lambda function in group nagware in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "nagware",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "memory_size"
+  ],
+  "attribute_values": {
+   "memory_size": 512
+  }
+ }
+}

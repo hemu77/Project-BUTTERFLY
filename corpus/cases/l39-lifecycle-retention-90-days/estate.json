@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "bootstrap": {
+   "count": 2,
+   "min_capacity": 1
+  }
+ }
+}

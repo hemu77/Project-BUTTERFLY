@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "kpmg-ithc": {
+   "count": 3,
+   "min_capacity": 0
+  }
+ }
+}

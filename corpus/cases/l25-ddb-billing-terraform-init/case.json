@@ -1,0 +1,14 @@
+{
+ "id": "l25-ddb-billing-terraform-init",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/telia-oss/terraform-aws-terraform-init/pull/6",
+  "title": "Change DynamoDB billing mode to On-Demand",
+  "merged_at": "2020-10-13T17:51:42Z"
+ },
+ "modelling": "One table; capacity 20/20 removed and billing_mode PAY_PER_REQUEST set, as in the diff.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}
