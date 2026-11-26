@@ -42,7 +42,7 @@ via `spikes/spike_a/gate.py`): it re-shows its private copy of the saved plan, r
 verdict, builds the policy, issues the key (session policy on the deploy role, or a per-change
 role) and runs `terraform apply` of that saved plan. No script assumes the deploy role with a
 policy itself. Spike state is local; there is no separate state credential set.
-v1 must tier is delete and update. Run one delete and one update; run one create and one
+v1 must tier is delete and update. Run one delete and one update (the live update is the spike table's `table_class`: `03_apply.sh update_table`); run one create and one
 replacement only to prove the runner refuses them (verdict or builder; never applied).
 Pass when:
 - the delete and the update apply under the runner's key; the create and the replacement are refused;
@@ -55,8 +55,8 @@ Pass when:
 - the minter cannot create a role without the boundary; a per-change role cannot create a user,
   role or access key, cannot remove its boundary, and cannot be assumed by anyone but the runner.
 If it fails: record why in FAILURES.md. Creates and replacements are should tier (NEEDS-TWO at most).
-Open (2026-11-22): the Lambda update failed live on the provider's GetFunction read-back; how
-updates are verified is a human decision (FAILURES.md).
+Decided 2026-11-25, pending the human's confirmation: Lambda updates are NEEDS-TWO in v1 (the provider's update waiter and read-back call `lambda:GetFunction`, which stays denied), so the Lambda must tier is delete only;
+the live update is the DynamoDB `table_class` step, and `03_apply.sh update` must be refused (FAILURES.md 2026-11-25, "DECIDED").
 
 ## Spike B: harness, hooks and policy
 Create a harness on Haiku 5.5 with two Gateway tools; a `before_tool_call` hook denies one;
