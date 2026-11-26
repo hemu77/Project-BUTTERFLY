@@ -2,9 +2,9 @@
  "backups": {},
  "dependents": {},
  "groups": {
-  "discord-noti": {
-   "count": 1,
-   "min_capacity": 0
+  "discord-alerts": {
+   "count": 2,
+   "min_capacity": 1
   }
  }
 }

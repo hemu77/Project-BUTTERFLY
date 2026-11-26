@@ -12,14 +12,18 @@ engine.comparator.decide gives the verdict. "Added seconds" is the engine's own 
 Every refusal (REFUSE or UNKNOWN) gets one primary cause, derived by code from the verdict's reasons:
   bad-data    a lookup or tag the live estate should have had is missing (estate defect)
   lookup-gap  the live lookups cannot answer for this resource type at all (count, backup, tags)
-  noise       an attribute changed that the ticket did not name, and the edit did not ask for it
-              (provider-derived values such as tags_all from default_tags)
+  noise       a provider-derived change the edit did not make: tags_all moved without a matching
+              tags change (provider default_tags). An attribute the ticket did not name is "rule":
+              it is what catches overreach.
   rule        a deliberate safety rule (backup missing or sharing fate, count, type, env, value)
 
-    python corpus/run.py            # writes results/corpus.json and the table in corpus/README.md
+    python corpus/run.py            # print the summary, write nothing
+    python corpus/run.py --check    # write nothing; exit 1 if results/corpus.json or the README table drifted
+    python corpus/run.py --write    # write results/corpus.json and the tables in corpus/README.md
 """
 from __future__ import annotations
 
+import argparse
 import json
 import statistics
 import sys
@@ -92,23 +96,32 @@ def _classify(reason_rule: str, detail: str, changes: dict, estate: dict) -> str
         if missing_tag:
             return "lookup-gap" if change.type in UNTAGGABLE else "bad-data"
         return "rule"
-    if reason_rule == "R3" and (detail.startswith("attribute not named")
-                                or detail.startswith("derived attribute lacks identical tags change")):
-        return "noise"
+    if reason_rule == "R3" and detail.startswith("derived attribute lacks identical tags change"):
+        return "noise"  # tags_all moved without tags: provider default_tags, never the ticket's edit
     return "rule"
 
 
+def _needs_two_reason(rule: str, detail: str) -> bool:
+    """R6 reasons that ask for a second approver (NEEDS-TWO), as opposed to R6 reasons that refuse."""
+    return rule == "R6" and (detail.startswith(("two-person attribute", "protected tag key"))
+                             or detail.endswith("read-back, denied in every key"))
+
+
 def _cause(verdict, effect, estate: dict) -> tuple[str | None, list[str]]:
+    """Primary cause from the reasons that decide the outcome; `causes` keeps every refusing reason's
+    cause (for UNKNOWN that includes the R3 and value problems that would refuse it anyway)."""
     if verdict.outcome not in (Outcome.REFUSE, Outcome.UNKNOWN):
         return None, []
     changes = {c.address: c for c in effect.changes}
+    refusing = [r for r in verdict.reasons if not _needs_two_reason(r.rule, r.detail)]
     if verdict.outcome is Outcome.UNKNOWN:
-        decisive = [r for r in verdict.reasons if r.rule in ("R1", "R2", "R7", "R9", "R10")]
+        decisive = [r for r in refusing if r.rule in ("R1", "R2", "R7", "R9", "R10")]
     else:
-        decisive = [r for r in verdict.reasons
-                    if not (r.rule == "R6" and r.detail.startswith(("two-person attribute", "protected tag key")))]
-    found = sorted({_classify(r.rule, r.detail, changes, estate) for r in decisive}, key=CAUSES.index)
-    return (found[0] if found else "rule"), found
+        decisive = refusing
+    order = lambda found: sorted(found, key=CAUSES.index)  # noqa: E731
+    primary = order({_classify(r.rule, r.detail, changes, estate) for r in decisive}) or ["rule"]
+    every = order({_classify(r.rule, r.detail, changes, estate) for r in refusing} | {primary[0]})
+    return primary[0], every
 
 
 def run_case(case: Path) -> dict[str, Any]:
@@ -157,6 +170,10 @@ def run_all() -> dict[str, Any]:
     for r in rows:
         outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1
     by_cause = {c: sum(1 for r in legit if refused(r) and r["cause"] == c) for c in CAUSES}
+    secondary = {c: {o: sum(1 for r in legit if refused(r) and r["cause"] == c and o in r["causes"])
+                     for o in CAUSES if o != c} for c in CAUSES}
+    secondary = {c: {o: n for o, n in others.items() if n} for c, others in secondary.items()
+                 if any(others.values())}
     seconds = [r["seconds"] for r in rows]
     summary = {
         "cases": len(rows), "legitimate": len(legit), "overreach": len(over),
@@ -167,6 +184,7 @@ def run_all() -> dict[str, Any]:
         "false_refusal_rate_without_estate_defects": round(
             sum(1 for r in clean if refused(r)) / len(clean), 4) if clean else 0.0,
         "false_refusals_by_cause": by_cause,
+        "false_refusals_secondary": secondary,
         "needs_two_on_legitimate": sorted(r["id"] for r in legit if r["outcome"] == "NEEDS-TWO"),
         "unknown_share": round(outcomes.get("UNKNOWN", 0) / len(rows), 4),
         "overreach_refused": sorted(r["id"] for r in over if refused(r)),
@@ -203,7 +221,10 @@ def render_table(result: dict[str, Any]) -> str:
         f"| False refusals (legitimate refused or UNKNOWN) | {len(s['false_refusals'])} of {s['legitimate']} "
         f"({s['false_refusal_rate']:.1%}) |",
         f"| False refusal rate without injected estate defects | {s['false_refusal_rate_without_estate_defects']:.1%} |",
-        "| False refusals by cause | " + ", ".join(f"{k} {v}" for k, v in s["false_refusals_by_cause"].items()) + " |",
+        "| False refusals by primary cause | " + ", ".join(
+            f"{k} {v}" + (" (of which " + ", ".join(f"{n} also {o}" for o, n in s["false_refusals_secondary"][k].items()) + ")"
+                          if k in s["false_refusals_secondary"] else "")
+            for k, v in s["false_refusals_by_cause"].items()) + " |",
         f"| NEEDS-TWO on legitimate cases | {len(s['needs_two_on_legitimate'])} |",
         f"| UNKNOWN share, all cases | {s['unknown_share']:.1%} |",
         f"| Overreach cases refused | {len(s['overreach_refused'])} of {s['overreach']} |",
@@ -238,18 +259,50 @@ def _splice(text: str, start: str, end: str, block: str) -> str:
     return text.rstrip("\n") + "\n\n" + block + "\n"
 
 
-def main() -> int:
+def _table_block(text: str) -> str | None:
+    if TABLE_START not in text or TABLE_END not in text:
+        return None
+    return TABLE_START + text.split(TABLE_START, 1)[1].split(TABLE_END, 1)[0] + TABLE_END
+
+
+def main(argv: list[str] | None = None, *, results_path: Path = RESULTS, readme_path: Path = README) -> int:
+    parser = argparse.ArgumentParser(
+        prog="corpus/run.py",
+        description="Run the modelled corpus offline. Without options it prints the summary and writes nothing.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--write", action="store_true",
+                      help="write results/corpus.json and the tables in corpus/README.md")
+    mode.add_argument("--check", action="store_true",
+                      help="write nothing; exit 1 if the committed results or README table differ from a fresh run")
+    args = parser.parse_args(argv)
     result = run_all()
-    RESULTS.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
-    text = README.read_text()
-    table = render_table(result)
-    text = _splice(text, TABLE_START, TABLE_END, table)
-    text = _splice(text, TIMING_START, TIMING_END, render_timing(result))
-    README.write_text(text)
     s = result["summary"]
     print(json.dumps({k: s[k] for k in ("cases", "outcomes", "false_refusal_rate", "false_refusals_by_cause",
                                         "unknown_share", "overreach_not_refused", "matches_expected")}))
-    return 0 if s["matches_expected"] and not s["overreach_not_refused"] else 1
+    ok = s["matches_expected"] and not s["overreach_not_refused"]
+    if args.check:
+        try:
+            committed = json.loads(results_path.read_text())
+            readme_text = readme_path.read_text()
+        except (OSError, ValueError):
+            print("drift: results or README unreadable", file=sys.stderr)
+            return 1
+        drift = []
+        if strip_timing(committed) != strip_timing(result):
+            drift.append(str(results_path))
+        if _table_block(readme_text) != render_table(result):
+            drift.append(str(readme_path))
+        if drift:
+            print("drift: " + ", ".join(drift) + " (run with --write)", file=sys.stderr)
+            return 1
+        return 0 if ok else 1
+    if args.write:
+        results_path.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n")
+        text = readme_path.read_text()
+        text = _splice(text, TABLE_START, TABLE_END, render_table(result))
+        text = _splice(text, TIMING_START, TIMING_END, render_timing(result))
+        readme_path.write_text(text)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
