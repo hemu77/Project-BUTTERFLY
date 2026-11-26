@@ -4,7 +4,8 @@
 Prints the head anchor on stdout as `Dogfood-Head: <count> <hash>`. Put that line, unchanged, as a
 trailer in every release commit message, and quote the latest one in the write-up. Pass every
 previously published anchor with --expect-head COUNT:HASH: the export refuses if any is missing
-(the log was truncated or rewritten below it).
+(the log was truncated or rewritten below it). --min-pass N refuses an export with fewer than N PASS
+entries (PLAN.md WP7: 15+ real changes).
 """
 import argparse
 import pathlib
@@ -23,6 +24,8 @@ def main(argv=None, store=None) -> int:
     p.add_argument("--out", default="DOGFOOD.md")
     p.add_argument("--expect-head", action="append", default=[], metavar="COUNT:HASH",
                    help="a previously published anchor that must still be in the chain (repeatable)")
+    p.add_argument("--min-pass", type=int, default=0, metavar="N",
+                   help="refuse unless the verified chain holds at least N PASS entries")
     a = p.parse_args(argv)
     if store is None:
         import boto3  # created at runtime, never at import
@@ -40,6 +43,11 @@ def main(argv=None, store=None) -> int:
                   file=sys.stderr)
             return 3
     count, head = log.head()
+    passes = sum(e["outcome"] == "PASS" for e in log.entries())
+    if passes < a.min_pass:
+        print(f"only {passes} PASS entries, fewer than --min-pass {a.min_pass}; not writing {a.out}",
+              file=sys.stderr)
+        return 4
     pathlib.Path(a.out).write_text(log.export_markdown())
     print(f"Dogfood-Head: {count} {head}")
     return 0

@@ -15,7 +15,9 @@ TF = shutil.which("terraform")
 TF_ROOTS = [
     INFRA / "envs" / "sandbox" / "estate",
     INFRA / "envs" / "sandbox" / "iam",
+    INFRA / "envs" / "sandbox" / "dogfood",
     ROOT / "spikes" / "spike_a" / "tf",
+    ROOT / "spikes" / "dogfood" / "tf",
 ]
 SCPS = sorted((INFRA / "org").glob("scp_*.json"))
 
@@ -40,8 +42,9 @@ def _run(cmd, cwd, env=None):
 def test_terraform_fmt_check():
     r = _run([TF, "fmt", "-check", "-recursive", "-diff"], INFRA)
     assert r.returncode == 0, r.stdout + r.stderr
-    r = _run([TF, "fmt", "-check", "-recursive", "-diff"], ROOT / "spikes" / "spike_a" / "tf")
-    assert r.returncode == 0, r.stdout + r.stderr
+    for tf_dir in (ROOT / "spikes" / "spike_a" / "tf", ROOT / "spikes" / "dogfood" / "tf"):
+        r = _run([TF, "fmt", "-check", "-recursive", "-diff"], tf_dir)
+        assert r.returncode == 0, r.stdout + r.stderr
 
 
 @needs_tf
@@ -252,7 +255,7 @@ def test_passrole_flag_defaults_off_and_getfunction_not_a_read():
 
 def test_no_iam_or_data_read_type_in_planned_roots():
     """Any aws_iam_* resource in a root Butterfly plans makes every plan UNKNOWN (engine scope)."""
-    for root in (INFRA / "modules" / "estate", ROOT / "spikes" / "spike_a" / "tf"):
+    for root in (INFRA / "modules" / "estate", ROOT / "spikes" / "spike_a" / "tf", ROOT / "spikes" / "dogfood" / "tf"):
         src = "".join(p.read_text() for p in root.glob("*.tf"))
         assert not re.search(r'resource\s+"aws_iam_', src), root
 

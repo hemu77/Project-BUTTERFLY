@@ -75,6 +75,6 @@ The coding agent has no edge to the minter, STS or the runner: it never holds a 
 | Minter, session-policy path | tooling, assumes deploy role in workload | `minter/policy.py`, `spikes/spike_a/gate.py` | live in one account (Spike A 03, 04, 05) |
 | Minter, per-change role path | tooling, via `butterfly-minter-iam` in workload | `infra/modules/iam_workload/main.tf`, `spikes/spike_a/06_per_change_role.sh` | live in one account (Spike A 06, 20 deletes) |
 | Trusted runner | tooling | `minter/runner.py` | live via `gate.py` in one account; production adapters not connected |
-| Dogfood log | tooling (assumed; AGENTS.md does not name the account) | `minter/ledger.py`, `scripts/export_dogfood.py` | offline tested; no bucket, no entries |
+| Dogfood log | the spike's single account (bucket `butterfly-dogfood-<account>`; AGENTS.md does not name the account) | `minter/ledger.py`, `minter/runner.py`, `infra/modules/dogfood_log`, `spikes/dogfood/`, `scripts/export_dogfood.py` | offline tested; bucket not applied, no entries yet |
 | Deploy role, boundary, plan and developer roles | workload | `infra/modules/iam_workload/` | live in one account (Spike A setup) |
 | SCPs | management (stored), attached to tooling and workload | `infra/org/`, `spikes/spike_c/` | prepared, not run |
