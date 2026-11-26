@@ -4,6 +4,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 guard_not_root
 load_ids
+export DOGFOOD=off # a probe tests the key; it is not a change for the dogfood log (gate warns)
 O="$RESULTS/accessdenied.json"
 [ -f "$STATE/update_table.tfplan" ] || die "run 03_apply.sh update_table first"
 # The key is issued by the trusted runner for the update_table saved plan; this script runs under it.

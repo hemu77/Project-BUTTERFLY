@@ -80,7 +80,7 @@ provider "aws" {
         provider_schema=json.loads((ROOT / "engine/fixtures_aws_schema_subset.json").read_bytes()),
         policy_target=dict(account_id="111122223333", region="us-east-1", state_bucket="fixture-state",
                            state_key="review.tfstate", butterfly_arns=("arn:aws:s3:::butterfly-*",)),
-        author_daily_used=lambda _: 0, findings=lambda plan, ticket: (),
+        author_daily_used=lambda _: 0, findings=lambda plan, ticket: (), dogfood=None,
     )
     nonce = runner.authorize(source, digest, "confirmed-revision")
     assert runner.apply(nonce, source) == digest

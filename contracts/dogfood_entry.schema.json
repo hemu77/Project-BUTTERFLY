@@ -34,8 +34,11 @@
         "PASS",
         "REFUSE",
         "NEEDS-TWO",
-        "UNKNOWN"
-      ]
+        "UNKNOWN",
+        "APPLIED",
+        "APPLY-FAILED"
+      ],
+      "description": "Authorize verdict (PASS, REFUSE, NEEDS-TWO, UNKNOWN), or the apply result for the same ticket and plan hash after a PASS (APPLIED, APPLY-FAILED)."
     },
     "prev_hash": {
       "type": "string",

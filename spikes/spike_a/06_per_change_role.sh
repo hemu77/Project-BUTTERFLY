@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # 20-resource delete under a per-change role with the boundary, issued by the trusted runner
 # (role path: butterfly-minter-iam creates butterfly-chg-spike-*, runner deletes it after).
-# Records seconds from role creation to first assume (gate) and to first authorised call (probe).
+# A real change on the normal gate path, written to the dogfood log (PASS, then APPLIED or
+# APPLY-FAILED). Before the apply, a wait script under the same key records seconds from key
+# issue to the first authorised call; gate records role creation to first assume.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 guard_not_root
@@ -17,9 +19,9 @@ N=$(python3 -c 'import json,sys;print(sum(r["change"]["actions"]==["delete"] for
 [ "$N" -eq 20 ] || die "expected 20 deletes, plan has $N"
 write_claim bulk "$P.claim.json"
 
-# Under the key: poll a call the plan-derived policy allows until the inline policy has
-# propagated, then apply the runner's snapshot.
-probe_script "$STATE/probe_bulk.sh" O ACCOUNT <<'PROBE'
+# Under the key, before the runner's own apply: poll a call the plan-derived policy allows until
+# the inline policy has propagated. It never applies; gate applies only if it exits 0.
+probe_script "$STATE/wait_bulk.sh" O ACCOUNT <<'PROBE'
 identity_ok ENV "$GATE_IDENTITY" || die "probe is not running under the runner-issued key (saw: $ID_SEEN)"
 t0=$(now)
 ok=0
@@ -29,11 +31,10 @@ for i in $(seq 1 120); do
 done
 rec "$O" step=propagation probe_authorised="$([ $ok = 1 ] && echo true || echo false)" \
   key_issued_to_first_authorised_call_s="$(python3 -c "print(round($(now)-$t0,1))")"
-[ "$ok" = 1 ] || die "probe never authorised within 120 s"
-terraform -chdir="$TF_DIR" apply -input=false -auto-approve "$BUTTERFLY_SNAPSHOT"
+[ "$ok" = 1 ] || die "key never authorised within 120 s"
 PROBE
 set +e
-gate bulk "$P.claim.json" "$P.tfplan" "$O" "$STATE/probe_bulk.sh"
+gate --before-apply "$STATE/wait_bulk.sh" bulk "$P.claim.json" "$P.tfplan" "$O"
 rc=$?
 set -e
 LEFT=$(aws lambda list-functions --region "$REGION" --query "length(Functions[?starts_with(FunctionName,'bf-spike-a-bulk-')])" --output text)

@@ -1,0 +1,11 @@
+{
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "dogfood-fn",
+  "max_count": 1,
+  "env": [
+    "prod"
+  ],
+  "attributes": [],
+  "confirmed_by_author": true
+}
