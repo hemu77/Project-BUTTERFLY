@@ -1,0 +1,16 @@
+{
+ "id": "l22-ddb-delete-login-log",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/sil-org/idp-hub-terraform/pull/81",
+  "title": "remove the DynamoDB login log table",
+  "merged_at": "2026-10-05T09:47:23Z"
+ },
+ "modelling": "The login log table (PAY_PER_REQUEST, TTL on ExpiresAt, no point-in-time recovery). The IAM role edits are out of scope.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-SHAREDFATE"
+  ]
+ }
+}

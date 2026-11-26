@@ -1,0 +1,19 @@
+{
+ "title": "Raise the draft metadata checks Lambda memory to 2048 MB",
+ "body": "Allows for 10k records with full metadata.\n\nSet memory_size to 2048 on 1 Lambda function in group draft-metadata in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "draft-metadata",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "memory_size"
+  ],
+  "attribute_values": {
+   "memory_size": 2048
+  }
+ }
+}

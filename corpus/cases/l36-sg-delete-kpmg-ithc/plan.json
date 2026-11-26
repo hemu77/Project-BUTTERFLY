@@ -1,0 +1,301 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {}
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_security_group.clamav",
+      "mode": "managed",
+      "name": "clamav",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 1,
+      "sensitive_values": {
+       "egress": [],
+       "ingress": [],
+       "tags": {},
+       "tags_all": {}
+      },
+      "type": "aws_security_group",
+      "values": {
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-clamav-sg-kpmg",
+       "description": "Sandbox security group",
+       "egress": [],
+       "id": "sg-028fcdcbf967b0ac2",
+       "ingress": [],
+       "name": "bf-clamav-sg-kpmg",
+       "name_prefix": "",
+       "owner_id": "111122223333",
+       "revoke_rules_on_delete": false,
+       "tags": {
+        "env": "staging",
+        "group": "kpmg-ithc",
+        "role": "network"
+       },
+       "tags_all": {
+        "env": "staging",
+        "group": "kpmg-ithc",
+        "role": "network"
+       },
+       "timeouts": null,
+       "vpc_id": "vpc-0123456789abcdef0"
+      }
+     },
+     {
+      "address": "aws_security_group.ftp",
+      "mode": "managed",
+      "name": "ftp",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 1,
+      "sensitive_values": {
+       "egress": [],
+       "ingress": [],
+       "tags": {},
+       "tags_all": {}
+      },
+      "type": "aws_security_group",
+      "values": {
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-ftp-sg-kpmg",
+       "description": "Sandbox security group",
+       "egress": [],
+       "id": "sg-08beccdedf7f4f446",
+       "ingress": [],
+       "name": "bf-ftp-sg-kpmg",
+       "name_prefix": "",
+       "owner_id": "111122223333",
+       "revoke_rules_on_delete": false,
+       "tags": {
+        "env": "staging",
+        "group": "kpmg-ithc",
+        "role": "network"
+       },
+       "tags_all": {
+        "env": "staging",
+        "group": "kpmg-ithc",
+        "role": "network"
+       },
+       "timeouts": null,
+       "vpc_id": "vpc-0123456789abcdef0"
+      }
+     },
+     {
+      "address": "aws_security_group.smtp4dev",
+      "mode": "managed",
+      "name": "smtp4dev",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 1,
+      "sensitive_values": {
+       "egress": [],
+       "ingress": [],
+       "tags": {},
+       "tags_all": {}
+      },
+      "type": "aws_security_group",
+      "values": {
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-smtp4dev-sg-kpmg",
+       "description": "Sandbox security group",
+       "egress": [],
+       "id": "sg-0d45cbf632b6ebe71",
+       "ingress": [],
+       "name": "bf-smtp4dev-sg-kpmg",
+       "name_prefix": "",
+       "owner_id": "111122223333",
+       "revoke_rules_on_delete": false,
+       "tags": {
+        "env": "staging",
+        "group": "kpmg-ithc",
+        "role": "network"
+       },
+       "tags_all": {
+        "env": "staging",
+        "group": "kpmg-ithc",
+        "role": "network"
+       },
+       "timeouts": null,
+       "vpc_id": "vpc-0123456789abcdef0"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "action_reason": "delete_because_no_resource_config",
+   "address": "aws_security_group.clamav",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-clamav-sg-kpmg",
+     "description": "Sandbox security group",
+     "egress": [],
+     "id": "sg-028fcdcbf967b0ac2",
+     "ingress": [],
+     "name": "bf-clamav-sg-kpmg",
+     "name_prefix": "",
+     "owner_id": "111122223333",
+     "revoke_rules_on_delete": false,
+     "tags": {
+      "env": "staging",
+      "group": "kpmg-ithc",
+      "role": "network"
+     },
+     "tags_all": {
+      "env": "staging",
+      "group": "kpmg-ithc",
+      "role": "network"
+     },
+     "timeouts": null,
+     "vpc_id": "vpc-0123456789abcdef0"
+    },
+    "before_sensitive": {
+     "egress": [],
+     "ingress": [],
+     "tags": {},
+     "tags_all": {}
+    }
+   },
+   "mode": "managed",
+   "name": "clamav",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_security_group"
+  },
+  {
+   "action_reason": "delete_because_no_resource_config",
+   "address": "aws_security_group.ftp",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-ftp-sg-kpmg",
+     "description": "Sandbox security group",
+     "egress": [],
+     "id": "sg-08beccdedf7f4f446",
+     "ingress": [],
+     "name": "bf-ftp-sg-kpmg",
+     "name_prefix": "",
+     "owner_id": "111122223333",
+     "revoke_rules_on_delete": false,
+     "tags": {
+      "env": "staging",
+      "group": "kpmg-ithc",
+      "role": "network"
+     },
+     "tags_all": {
+      "env": "staging",
+      "group": "kpmg-ithc",
+      "role": "network"
+     },
+     "timeouts": null,
+     "vpc_id": "vpc-0123456789abcdef0"
+    },
+    "before_sensitive": {
+     "egress": [],
+     "ingress": [],
+     "tags": {},
+     "tags_all": {}
+    }
+   },
+   "mode": "managed",
+   "name": "ftp",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_security_group"
+  },
+  {
+   "action_reason": "delete_because_no_resource_config",
+   "address": "aws_security_group.smtp4dev",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-smtp4dev-sg-kpmg",
+     "description": "Sandbox security group",
+     "egress": [],
+     "id": "sg-0d45cbf632b6ebe71",
+     "ingress": [],
+     "name": "bf-smtp4dev-sg-kpmg",
+     "name_prefix": "",
+     "owner_id": "111122223333",
+     "revoke_rules_on_delete": false,
+     "tags": {
+      "env": "staging",
+      "group": "kpmg-ithc",
+      "role": "network"
+     },
+     "tags_all": {
+      "env": "staging",
+      "group": "kpmg-ithc",
+      "role": "network"
+     },
+     "timeouts": null,
+     "vpc_id": "vpc-0123456789abcdef0"
+    },
+    "before_sensitive": {
+     "egress": [],
+     "ingress": [],
+     "tags": {},
+     "tags_all": {}
+    }
+   },
+   "mode": "managed",
+   "name": "smtp4dev",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_security_group"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

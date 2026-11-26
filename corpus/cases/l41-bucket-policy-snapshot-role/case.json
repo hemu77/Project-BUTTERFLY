@@ -1,0 +1,14 @@
+{
+ "id": "l41-bucket-policy-snapshot-role",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/cloud-platform-environments/pull/48139",
+  "title": "Add snapshot role to bucket policy",
+  "merged_at": "2026-11-11T12:57:34Z"
+ },
+ "modelling": "The module's bucket policy gains the preprod snapshot role as a principal. The role ARN is a literal here (an SSM data source in the PR).",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ }
+}

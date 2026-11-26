@@ -1,0 +1,19 @@
+{
+ "title": "Tag the core services Lambda with its SSC CBRID",
+ "body": "Core services components carry the SSC CBRID tag.\n\nSet tag ssc_cbrid to 22DH on 1 Lambda function in group core-services in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "core-services",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "tags.ssc_cbrid"
+  ],
+  "attribute_values": {
+   "tags.ssc_cbrid": "22DH"
+  }
+ }
+}

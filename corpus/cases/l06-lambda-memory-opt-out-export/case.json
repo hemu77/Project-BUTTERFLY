@@ -1,0 +1,14 @@
+{
+ "id": "l06-lambda-memory-opt-out-export",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/CMSgov/cdap/pull/163",
+  "title": "Increase memory for dpc opt out export lambda",
+  "merged_at": "2025-01-16T16:23:11Z"
+ },
+ "modelling": "One function, memory 1024 to 2048 as in the diff. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
+ "expected": {
+  "outcome": "NEEDS-TWO",
+  "signatures": []
+ }
+}

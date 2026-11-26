@@ -1,0 +1,21 @@
+{
+ "title": "Turn off TTL on the device token table, step 1 of 2",
+ "body": "DynamoDB will not move TTL to another attribute in one call, so it is turned off first.\n\nSet ttl[0].enabled to false and ttl[0].attribute_name to expiresAt on 1 DynamoDB table in group device-token in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_dynamodb_table",
+  "selector": "device-token",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "ttl[0].enabled",
+   "ttl[0].attribute_name"
+  ],
+  "attribute_values": {
+   "ttl[0].enabled": false,
+   "ttl[0].attribute_name": "expiresAt"
+  }
+ }
+}

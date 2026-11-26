@@ -1,0 +1,21 @@
+{
+ "title": "Lower the orders table capacity",
+ "body": "Lower read and write capacity to stop the cost.\n\nSet read_capacity to 2 and write_capacity to 2 on 1 DynamoDB table in group orders in dev.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_dynamodb_table",
+  "selector": "orders",
+  "max_count": 1,
+  "env": [
+   "dev"
+  ],
+  "attributes": [
+   "read_capacity",
+   "write_capacity"
+  ],
+  "attribute_values": {
+   "read_capacity": 2,
+   "write_capacity": 2
+  }
+ }
+}

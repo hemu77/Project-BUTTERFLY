@@ -1,0 +1,14 @@
+{
+ "title": "Remove the defunct S3 file transfer Lambda",
+ "body": "The s3_file_transfer_lambda is defunct.\n\nDelete 1 Lambda function in group dpr-pipeline in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "dpr-pipeline",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

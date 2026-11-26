@@ -1,0 +1,14 @@
+{
+ "id": "l19-ddb-delete-delegator",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/fil-forge/infra-central/pull/467",
+  "title": "sc-1123 Delete the delegator's DynamoDB tables",
+  "merged_at": "2026-11-24T15:12:05Z"
+ },
+ "modelling": "The prod stage's two tables; the body says point-in-time recovery is on in staging and prod.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

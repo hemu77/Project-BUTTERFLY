@@ -1,0 +1,14 @@
+{
+ "backups": {
+  "bf-terraform-lock-table": {
+   "pitr": false
+  }
+ },
+ "dependents": {},
+ "groups": {
+  "tf-lock": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

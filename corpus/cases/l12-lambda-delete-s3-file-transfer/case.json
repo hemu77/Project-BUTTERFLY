@@ -1,0 +1,14 @@
+{
+ "id": "l12-lambda-delete-s3-file-transfer",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/4892",
+  "title": "DPR2-46: Remove unused lambdas",
+  "merged_at": "2024-02-07T17:41:11Z"
+ },
+ "modelling": "The one function the PR removes, runtime java11 in the PR; modelled with java21. Its IAM and variables are out of scope.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

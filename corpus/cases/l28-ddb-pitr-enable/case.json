@@ -1,0 +1,14 @@
+{
+ "id": "l28-ddb-pitr-enable",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/nozaq/terraform-aws-remote-state-s3-backend/pull/38",
+  "title": "feat: enable point-in-time recovery for DynamoDB table",
+  "merged_at": "2021-06-06T06:16:07Z"
+ },
+ "modelling": "One table; point-in-time recovery enabled as in the diff. A two-person attribute (R6).",
+ "expected": {
+  "outcome": "NEEDS-TWO",
+  "signatures": []
+ }
+}

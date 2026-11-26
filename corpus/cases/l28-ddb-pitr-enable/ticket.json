@@ -1,0 +1,19 @@
+{
+ "title": "Turn on point-in-time recovery for the remote state lock table",
+ "body": "Recovery should be possible for the lock table.\n\nSet point_in_time_recovery[0].enabled to true on 1 DynamoDB table in group remote-state in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_dynamodb_table",
+  "selector": "remote-state",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "point_in_time_recovery[0].enabled"
+  ],
+  "attribute_values": {
+   "point_in_time_recovery[0].enabled": true
+  }
+ }
+}

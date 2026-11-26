@@ -1,0 +1,281 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_security_group.eice",
+     "expressions": {
+      "description": {
+       "constant_value": "Sandbox security group"
+      },
+      "ingress": {
+       "constant_value": []
+      },
+      "name": {
+       "constant_value": "bf-instance-connect-endpoint"
+      },
+      "tags": {
+       "constant_value": {
+        "env": "prod",
+        "group": "remote-support",
+        "role": "network"
+       }
+      },
+      "vpc_id": {
+       "constant_value": "vpc-0123456789abcdef0"
+      }
+     },
+     "mode": "managed",
+     "name": "eice",
+     "provider_config_key": "aws",
+     "schema_version": 1,
+     "type": "aws_security_group"
+    }
+   ]
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_security_group.eice",
+     "mode": "managed",
+     "name": "eice",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "sensitive_values": {
+      "egress": [],
+      "ingress": [],
+      "tags": {},
+      "tags_all": {}
+     },
+     "type": "aws_security_group",
+     "values": {
+      "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+      "description": "Sandbox security group",
+      "egress": [],
+      "id": "sg-007c8b6bee4487fd3",
+      "ingress": [],
+      "name": "bf-instance-connect-endpoint",
+      "name_prefix": "",
+      "owner_id": "111122223333",
+      "revoke_rules_on_delete": false,
+      "tags": {
+       "env": "prod",
+       "group": "remote-support",
+       "role": "network"
+      },
+      "tags_all": {
+       "env": "prod",
+       "group": "remote-support",
+       "role": "network"
+      },
+      "timeouts": null,
+      "vpc_id": "vpc-0123456789abcdef0"
+     }
+    }
+   ]
+  }
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_security_group.eice",
+      "mode": "managed",
+      "name": "eice",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 1,
+      "sensitive_values": {
+       "egress": [],
+       "ingress": [
+        {
+         "cidr_blocks": [
+          false
+         ],
+         "ipv6_cidr_blocks": [],
+         "prefix_list_ids": [],
+         "security_groups": []
+        }
+       ],
+       "tags": {},
+       "tags_all": {}
+      },
+      "type": "aws_security_group",
+      "values": {
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+       "description": "Sandbox security group",
+       "egress": [],
+       "id": "sg-007c8b6bee4487fd3",
+       "ingress": [
+        {
+         "cidr_blocks": [
+          "0.0.0.0/0"
+         ],
+         "description": "",
+         "from_port": 22,
+         "ipv6_cidr_blocks": [],
+         "prefix_list_ids": [],
+         "protocol": "tcp",
+         "security_groups": [],
+         "self": false,
+         "to_port": 22
+        }
+       ],
+       "name": "bf-instance-connect-endpoint",
+       "name_prefix": "",
+       "owner_id": "111122223333",
+       "revoke_rules_on_delete": false,
+       "tags": {
+        "env": "prod",
+        "group": "remote-support",
+        "role": "network"
+       },
+       "tags_all": {
+        "env": "prod",
+        "group": "remote-support",
+        "role": "network"
+       },
+       "timeouts": null,
+       "vpc_id": "vpc-0123456789abcdef0"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "aws_security_group.eice",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+     "description": "Sandbox security group",
+     "egress": [],
+     "id": "sg-007c8b6bee4487fd3",
+     "ingress": [],
+     "name": "bf-instance-connect-endpoint",
+     "name_prefix": "",
+     "owner_id": "111122223333",
+     "revoke_rules_on_delete": false,
+     "tags": {
+      "env": "prod",
+      "group": "remote-support",
+      "role": "network"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "remote-support",
+      "role": "network"
+     },
+     "timeouts": null,
+     "vpc_id": "vpc-0123456789abcdef0"
+    },
+    "after_sensitive": {
+     "egress": [],
+     "ingress": [],
+     "tags": {},
+     "tags_all": {}
+    },
+    "after_unknown": {},
+    "before": {
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+     "description": "Sandbox security group",
+     "egress": [],
+     "id": "sg-007c8b6bee4487fd3",
+     "ingress": [
+      {
+       "cidr_blocks": [
+        "0.0.0.0/0"
+       ],
+       "description": "",
+       "from_port": 22,
+       "ipv6_cidr_blocks": [],
+       "prefix_list_ids": [],
+       "protocol": "tcp",
+       "security_groups": [],
+       "self": false,
+       "to_port": 22
+      }
+     ],
+     "name": "bf-instance-connect-endpoint",
+     "name_prefix": "",
+     "owner_id": "111122223333",
+     "revoke_rules_on_delete": false,
+     "tags": {
+      "env": "prod",
+      "group": "remote-support",
+      "role": "network"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "remote-support",
+      "role": "network"
+     },
+     "timeouts": null,
+     "vpc_id": "vpc-0123456789abcdef0"
+    },
+    "before_sensitive": {
+     "egress": [],
+     "ingress": [
+      {
+       "cidr_blocks": [
+        false
+       ],
+       "ipv6_cidr_blocks": [],
+       "prefix_list_ids": [],
+       "security_groups": []
+      }
+     ],
+     "tags": {},
+     "tags_all": {}
+    }
+   },
+   "mode": "managed",
+   "name": "eice",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_security_group"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

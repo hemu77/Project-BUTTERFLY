@@ -1,0 +1,19 @@
+{
+ "title": "Move the alternat Lambda functions to Python 3.12",
+ "body": "AWS ends Python 3.8 support in Lambda in October 2024.\n\nSet runtime to python3.12 on 2 Lambda functions in group alternat in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "alternat",
+  "max_count": 2,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "runtime"
+  ],
+  "attribute_values": {
+   "runtime": "python3.12"
+  }
+ }
+}

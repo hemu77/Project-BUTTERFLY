@@ -1,0 +1,14 @@
+{
+ "title": "Delete the DiscordNoti Lambda",
+ "body": "DiscordNoti duplicates sns-discord, so each alarm reaches Discord twice.\n\nDelete 1 Lambda function in group discord-alerts in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "discord-alerts",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "l26-ddb-billing-song-order",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/KrisAff84/Lyria_Serverless/pull/16",
+  "title": "Updates DynamoDB tables to on-demand billing mode",
+  "merged_at": "2025-02-27T03:46:57Z"
+ },
+ "modelling": "The for_each over dev and prod as in the diff: two tables, PROVISIONED 20/20 to PAY_PER_REQUEST.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

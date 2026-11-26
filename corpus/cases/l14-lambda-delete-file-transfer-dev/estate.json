@@ -1,0 +1,17 @@
+{
+ "backups": {},
+ "dependents": {
+  "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing": [
+   "arn:aws:sqs:us-east-1:111122223333:bf-ihub-incoming-s3-events"
+  ],
+  "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan": [
+   "arn:aws:sqs:us-east-1:111122223333:bf-ihub-guardduty-malware-scan-events"
+  ]
+ },
+ "groups": {
+  "file-transfer": {
+   "count": 2,
+   "min_capacity": 0
+  }
+ }
+}

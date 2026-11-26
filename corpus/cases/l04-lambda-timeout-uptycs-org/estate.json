@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "org-integration": {
+   "count": 1,
+   "min_capacity": 1
+  }
+ }
+}

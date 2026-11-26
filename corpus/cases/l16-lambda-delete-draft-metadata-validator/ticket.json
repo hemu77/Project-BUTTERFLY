@@ -1,0 +1,14 @@
+{
+ "title": "Remove the redundant draft metadata validator Lambda",
+ "body": "The draft metadata validator function is redundant.\n\nDelete 1 Lambda function in group draft-metadata-validator in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "draft-metadata-validator",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}
