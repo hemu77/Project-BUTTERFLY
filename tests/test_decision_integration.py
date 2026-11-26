@@ -233,18 +233,25 @@ def test_sub_path_claim_under_non_tag_attribute_is_exact_only():
 
 
 # ------------------------------------------------------------------ values unknown until apply
+def table_update(group, i, attrs, env="prod"):
+    """A DynamoDB update: generic update rules run here, since a Lambda update is NEEDS-TWO in v1."""
+    name = f"{group}-t{i:02d}"
+    return Change(address=f'module.{group}.aws_dynamodb_table.t["{i:02d}"]', type=TABLE, action=Action.UPDATE,
+                  env=env, group=group, role="worker", arn=f"arn:aws:dynamodb:us-east-1:{ACCT}:table/{name}",
+                  name=name, changed_attributes=tuple(attrs), reversible=True)
+
+
 @pytest.mark.parametrize("path,claimed", [
-    ("memory_size", ("memory_size",)),        # claimed, not two-people
-    ("description", ("description",)),
-    ("timeout", ("memory_size", "timeout")),
+    ("read_capacity", ("read_capacity",)),        # claimed, not two-people
+    ("table_class", ("table_class",)),
+    ("write_capacity", ("read_capacity", "write_capacity")),
     ("tags.owner", ("tags",)),
 ])
 def test_update_with_value_unknown_until_apply_refused(path, claimed):
-    c = claim(kind=Action.UPDATE, max_count=1, attributes=claimed, attribute_values={path: 2})
-    known = eff(worker("index-billing", 1, action=Action.UPDATE, attrs=[AttributeChange(path, 1, 2)]))
+    c = claim(kind=Action.UPDATE, type=TABLE, max_count=1, attributes=claimed, attribute_values={path: 2})
+    known = eff(table_update("index-billing", 1, [AttributeChange(path, 1, 2)]))
     assert run(c, known)[0].outcome == Outcome.PASS  # near miss: same change, value visible
-    unk = eff(worker("index-billing", 1, action=Action.UPDATE,
-                     attrs=[AttributeChange(path, 1, None, known_after_apply=True)]))
+    unk = eff(table_update("index-billing", 1, [AttributeChange(path, 1, None, known_after_apply=True)]))
     v, _ = run(c, unk)
     assert v.outcome == Outcome.REFUSE and v.credential_path == CredentialPath.NONE
     assert any(r.rule == "R6" and "value unknown until apply" in r.detail for r in v.reasons)
@@ -733,14 +740,13 @@ def test_prop_generator_reaches_pass():
 def test_update_with_no_visible_changes_is_unknown_and_agrees_with_policy_builder():
     """An update with nothing to compare cannot be judged; the policy builder refuses it too."""
     from minter.policy import Unsupported, build_policy  # noqa: F401
-    c = claim(kind=Action.UPDATE, attributes=("memory_size",), max_count=1,
-              attribute_values={"memory_size": 256})
-    empty = eff(worker("index-billing", 7, action=Action.UPDATE))
+    c = claim(kind=Action.UPDATE, type=TABLE, attributes=("read_capacity",), max_count=1,
+              attribute_values={"read_capacity": 256})
+    empty = eff(table_update("index-billing", 7, ()))
     v, _ = run(c, empty)
     assert v.outcome == Outcome.UNKNOWN
     assert v.credential_path == CredentialPath.NONE
     # near miss: the same update with a visible, claimed change passes
-    visible = eff(worker("index-billing", 7, action=Action.UPDATE,
-                         attrs=(AttributeChange("memory_size", 128, 256, False),)))
+    visible = eff(table_update("index-billing", 7, (AttributeChange("read_capacity", 128, 256, False),)))
     v2, _ = run(c, visible)
     assert v2.outcome == Outcome.PASS

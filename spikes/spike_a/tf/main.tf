@@ -48,6 +48,7 @@ resource "aws_dynamodb_table" "t" {
   name         = "bf-spike-a-table"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = var.table_hash_key
+  table_class  = var.table_class # the must-tier update step (update_table) changes it
   tags         = local.protected
 
   attribute {

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# delete and update apply under minted keys; create and replace must be refused by the builder.
+# delete and the table update apply under minted keys; the Lambda update (NEEDS-TWO), create and
+# replace must be refused by the runner.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 guard_not_root
-# Runs all four even if one fails (the update is predicted to fail on lambda:GetFunction), so every
-# result is recorded; exits non-zero if any failed.
+# Runs all five even if one fails, so every result is recorded; exits non-zero if any failed.
 bad=""
-for k in delete update create replace; do "$SPIKE_DIR/03_apply.sh" "$k" || bad="$bad $k"; done
-[ -z "$bad" ] || die "applies failed:$bad (see results/applies.json; append to FAILURES.md)"
-echo "delete and update applied under plan-derived keys; create and replace refused."
+for k in delete update update_table create replace; do "$SPIKE_DIR/03_apply.sh" "$k" || bad="$bad $k"; done
+[ -z "$bad" ] || die "steps failed:$bad (see results/applies.json; append to FAILURES.md)"
+echo "delete and table update applied under plan-derived keys; Lambda update, create and replace refused."

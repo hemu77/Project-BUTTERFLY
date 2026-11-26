@@ -198,21 +198,47 @@ def test_kind_mismatch_and_replace():
     assert decide(claim(kind=Action.REPLACE), eff(chg(0, action=Action.DELETE)), LookupResults()).outcome == Outcome.REFUSE
 
 
-def test_unnamed_attribute_refused_named_ok():
-    up = dict(action=Action.UPDATE)
+# Generic update rules run on DynamoDB: a Lambda update is NEEDS-TWO in v1 (FAILURES.md 2026-11-25).
+TABLE = "aws_dynamodb_table"
+
+
+def test_lambda_update_needs_two_even_when_it_matches_the_claim():
     a = AttributeChange("memory_size", 128, 256)
-    b = AttributeChange("timeout", 3, 9)
     c = claim(kind=Action.UPDATE, attributes=("memory_size",), attribute_values={"memory_size": 256})
+    v = decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults())
+    assert v.outcome == Outcome.NEEDS_TWO and v.credential_path == CredentialPath.NONE
+    assert [r.rule for r in v.reasons] == ["R6"] and "lambda:GetFunction" in v.reasons[0].detail
+    # the same update shape on a table passes; a Lambda delete is untouched
+    t = claim(kind=Action.UPDATE, type=TABLE, attributes=("read_capacity",), attribute_values={"read_capacity": 256})
+    ta = AttributeChange("read_capacity", 128, 256)
+    assert decide(t, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(ta,))),
+                  LookupResults()).outcome == Outcome.PASS
+    assert decide(claim(max_count=1), eff(chg(0)), LookupResults()).outcome == Outcome.PASS
+
+
+def test_lambda_update_that_is_also_wrong_is_refused_not_needs_two():
+    a = AttributeChange("memory_size", 128, 10240)
+    c = claim(kind=Action.UPDATE, attributes=("memory_size",), attribute_values={"memory_size": 256})
+    v = decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults())
+    assert v.outcome == Outcome.REFUSE and {"R3", "R6"} <= rules(v)
+
+
+def test_unnamed_attribute_refused_named_ok():
+    up = dict(action=Action.UPDATE, type=TABLE)
+    a = AttributeChange("read_capacity", 128, 256)
+    b = AttributeChange("write_capacity", 3, 9)
+    c = claim(kind=Action.UPDATE, type=TABLE, attributes=("read_capacity",), attribute_values={"read_capacity": 256})
     assert decide(c, eff(chg(0, changed_attributes=(a,), **up)), LookupResults()).outcome == Outcome.PASS
     v = decide(c, eff(chg(0, changed_attributes=(a, b), **up)), LookupResults())
     assert v.outcome == Outcome.REFUSE and "R3" in rules(v)
 
 
 def test_nested_path_uses_top_level_name():
-    c = claim(kind=Action.UPDATE, attributes=("environment",),
-              attribute_values={"environment[0].variables.X": 2})
-    a = AttributeChange("environment[0].variables.X", 1, 2)
-    assert decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults()).outcome == Outcome.PASS
+    c = claim(kind=Action.UPDATE, type=TABLE, attributes=("global_secondary_index",),
+              attribute_values={"global_secondary_index[0].read_capacity": 2})
+    a = AttributeChange("global_secondary_index[0].read_capacity", 1, 2)
+    assert decide(c, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(a,))),
+                  LookupResults()).outcome == Outcome.PASS
 
 
 # ---- R6 / tags ----
@@ -246,12 +272,13 @@ def test_protected_tag_key_by_key(key):
 
 
 def test_unprotected_tag_change_passes_and_leaf_path():
-    c = claim(kind=Action.UPDATE, attributes=("tags",), attribute_values={"tags": {"x": "2"}})
+    c = claim(kind=Action.UPDATE, type=TABLE, attributes=("tags",), attribute_values={"tags": {"x": "2"}})
     ok = AttributeChange("tags", {"x": "1"}, {"x": "2"})
-    assert decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(ok,))), LookupResults()).outcome == Outcome.PASS
+    assert decide(c, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(ok,))),
+                  LookupResults()).outcome == Outcome.PASS
     leaf = AttributeChange("tags.env", "test", "prod")
     leaf_claim = replace(c, attribute_values={"tags.env": "prod"})
-    assert decide(leaf_claim, eff(chg(0, action=Action.UPDATE, changed_attributes=(leaf,))),
+    assert decide(leaf_claim, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(leaf,))),
                   LookupResults()).outcome == Outcome.NEEDS_TWO
 
 
@@ -325,7 +352,9 @@ def _top(p):
 def near_pass(draw):
     n = draw(st.integers(1, 12))
     kind = draw(st.sampled_from([Action.DELETE, Action.UPDATE]))
-    c = Claim("b" * 64, kind, "aws_lambda_function", "g1", draw(st.integers(1, 12)), ("test",),
+    # a Lambda update is NEEDS-TWO in v1 (FAILURES.md 2026-11-25), so updates also draw a table
+    rtype = draw(st.sampled_from(["aws_lambda_function", "aws_dynamodb_table"]))
+    c = Claim("b" * 64, kind, rtype, "g1", draw(st.integers(1, 12)), ("test",),
               tuple(draw(st.lists(st.sampled_from(["memory_size", "tags", "tags.owner"]), min_size=1,
                                   max_size=2, unique=True))), confirmed_by_author=True)
     chs = []
@@ -335,7 +364,7 @@ def near_pass(draw):
             attrs = tuple(draw(st.lists(st.builds(AttributeChange, path=st.sampled_from(["memory_size", "timeout", "tags", "tags.owner",
                                                                        "tags.owner.cost", "tags.owner[1]"]),
                                                   before=st.just(1), after=st.just(2)), max_size=2)))
-        chs.append(chg(i, action=draw(st.sampled_from([kind, kind, Action.CREATE])), changed_attributes=attrs,
+        chs.append(chg(i, type=rtype, action=draw(st.sampled_from([kind, kind, Action.CREATE])), changed_attributes=attrs,
                        env=draw(st.sampled_from(["test", "test", "prod"]))))
     if kind is Action.UPDATE:
         c = replace(c, attribute_values={attr.path: 2 for ch in chs for attr in ch.changed_attributes
@@ -431,10 +460,10 @@ def test_non_create_pass_paths_are_exercised():
     delete_claim = claim(max_count=2)
     delete_effect = eff(*n_changes(2))
     assert decide(delete_claim, delete_effect, LookupResults()).outcome == Outcome.PASS
-    update_claim = claim(kind=Action.UPDATE, max_count=1, attributes=("memory_size",),
-                         attribute_values={"memory_size": 256})
-    update_effect = eff(chg(0, action=Action.UPDATE,
-                            changed_attributes=(AttributeChange("memory_size", 128, 256),)))
+    update_claim = claim(kind=Action.UPDATE, type=TABLE, max_count=1, attributes=("read_capacity",),
+                         attribute_values={"read_capacity": 256})
+    update_effect = eff(chg(0, type=TABLE, action=Action.UPDATE,
+                            changed_attributes=(AttributeChange("read_capacity", 128, 256),)))
     assert decide(update_claim, update_effect, LookupResults()).outcome == Outcome.PASS
 
     # Hypothesis search over the PASS-biased strategy. PASS is dense there, so the find does not
