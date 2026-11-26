@@ -81,7 +81,7 @@ can be proposed and only the author's confirmation stops it (attack A02,
 for each replay's fix plan, each attack control's minted key, Spike A's delete, table update and
 20-function per-change role policy (plus its trust policy), and the infra policies rendered with
 `terraform plan -refresh=false` and fake credentials (boundary, deploy, plan, developer, minter,
-backend, trust policies) plus the SCPs. All account IDs in them are placeholders. Without `--live`
+backend, trust policies) and the estate Lambda execution role trust policy from `infra/envs/sandbox/iam`, plus the SCPs. All account IDs in them are placeholders. Without `--live`
 it makes no AWS call.
 
 With `--live` it calls `accessanalyzer ValidatePolicy` (read-only, no charge) once per document:
@@ -94,7 +94,7 @@ In AWS CloudShell (us-east-1, any identity allowed `access-analyzer:ValidatePoli
 the venv from `spikes/spike_a/01_setup.sh`), from the repository root:
 ```bash
 source ~/.butterfly-venv/bin/activate
-python scripts/validate_policies.py                      # offline render, lists 22 documents
+python scripts/validate_policies.py                      # offline render, lists 23 documents
 I_APPROVE=validate-policies python scripts/validate_policies.py --live
 ```
 
