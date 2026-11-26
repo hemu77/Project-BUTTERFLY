@@ -47,7 +47,11 @@ write_claim() {
   local values=""
   case "$1" in
     delete) kind=delete type=aws_lambda_function attrs='[]' ;;
-    update) kind=update type=aws_lambda_function attrs='["timeout"]' values=',"attribute_values":{"timeout":5}' ;;
+    # Lambda update: must be REFUSED (NEEDS-TWO; the provider's read-back needs lambda:GetFunction).
+    # FN0_TARGET / TABLE_CLASS_TARGET come from live_state; the offline preview (02) uses the fixture values.
+    update) kind=update type=aws_lambda_function attrs='["timeout"]' values=",\"attribute_values\":{\"timeout\":${FN0_TARGET:-5}}" ;;
+    update_table) kind=update type=aws_dynamodb_table attrs='["table_class"]'
+      values=",\"attribute_values\":{\"table_class\":\"${TABLE_CLASS_TARGET:-STANDARD_INFREQUENT_ACCESS}\"}" ;;
     create) kind=create type=aws_dynamodb_table attrs='[]' ;;
     replace) kind=replace type=aws_dynamodb_table attrs='["hash_key","attribute"]' ;;
     bulk) kind=delete type=aws_lambda_function attrs='[]' max=20 ;;
@@ -113,15 +117,36 @@ load_ids() {
 # Cumulative Terraform variables. v1 must tier is delete and update only: the create and replace
 # plans are built only to prove the policy builder REFUSES them; they are never applied, so later
 # steps do not include them.
+# Lambda updates are NEEDS-TWO in v1 (FAILURES.md 2026-11-25): the update step is planned only to
+# prove the runner refuses it, so fn-0 keeps whatever timeout it has live (5 if the 2026-11-22
+# update landed, 3 on a fresh estate). The must-tier update toggles the spike table's class
+# (DynamoDB allows two class changes per table in 30 days). Read with your own credentials, like
+# the plan. Call at top level (not in $(...)) so a failed read stops the script.
+live_state() {
+  FN0_LIVE=$(aws lambda get-function-configuration --function-name bf-spike-a-fn-0 --region "$REGION" \
+    --query Timeout --output text) || die "cannot read fn-0's timeout"
+  [[ "$FN0_LIVE" =~ ^[0-9]+$ ]] || die "unexpected fn-0 timeout: $FN0_LIVE"
+  if [ "$FN0_LIVE" = 7 ]; then FN0_TARGET=5; else FN0_TARGET=7; fi
+  local c
+  c=$(aws dynamodb describe-table --table-name "$TABLE" --region "$REGION" \
+    --query Table.TableClassSummary.TableClass --output text) || die "cannot read the table class"
+  case "$c" in
+    STANDARD_INFREQUENT_ACCESS) TABLE_CLASS_TARGET=STANDARD ;;
+    STANDARD | None) TABLE_CLASS_TARGET=STANDARD_INFREQUENT_ACCESS ;;
+    *) die "unexpected table class: $c" ;;
+  esac
+}
+
 kind_vars() { # KIND
   local base="-var account_id=$ACCOUNT -var exec_role_arn=$EXEC_ROLE_ARN"
   case "$1" in
     initial) echo "$base -var fn_count=4" ;;
     delete) echo "$base -var fn_count=3" ;;
-    update) echo "$base -var fn_count=3 -var fn0_timeout=5" ;;
-    create) echo "$base -var fn_count=3 -var fn0_timeout=5 -var create_table2=true" ;;
-    replace) echo "$base -var fn_count=3 -var fn0_timeout=5 -var table_hash_key=pk" ;;
-    bulk) echo "$base -var fn_count=3 -var fn0_timeout=5 -var bulk_count=0" ;;
+    update) echo "$base -var fn_count=3 -var fn0_timeout=${FN0_TARGET:?live_state}" ;;
+    update_table) echo "$base -var fn_count=3 -var fn0_timeout=${FN0_LIVE:?live_state} -var table_class=${TABLE_CLASS_TARGET:?live_state}" ;;
+    create) echo "$base -var fn_count=3 -var fn0_timeout=${FN0_LIVE:?live_state} -var create_table2=true" ;;
+    replace) echo "$base -var fn_count=3 -var fn0_timeout=${FN0_LIVE:?live_state} -var table_hash_key=pk" ;;
+    bulk) echo "$base -var fn_count=3 -var fn0_timeout=${FN0_LIVE:?live_state} -var bulk_count=0" ;;
     *) die "unknown kind $1" ;;
   esac
 }
