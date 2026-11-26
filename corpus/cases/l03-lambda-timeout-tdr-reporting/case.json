@@ -6,9 +6,9 @@
   "title": "[TDRD-1978] Bump reporting lambda timeout to 180 seconds",
   "merged_at": "2026-10-29T10:02:16Z"
  },
- "modelling": "One function. timeout_seconds 120 to 180 in the module call, modelled as timeout on the function.",
+ "modelling": "One function. timeout_seconds 120 to 180 in the module call, modelled as timeout on the function. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

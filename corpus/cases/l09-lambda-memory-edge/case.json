@@ -6,9 +6,9 @@
   "title": "fix(lambda@edge): decrease memory since it's not needed",
   "merged_at": "2024-05-15T00:03:59Z"
  },
- "modelling": "The Lambda@Edge function (us-east-1), memory default 1769 to 885 as in the diff.",
+ "modelling": "The Lambda@Edge function (us-east-1), memory default 1769 to 885 as in the diff. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

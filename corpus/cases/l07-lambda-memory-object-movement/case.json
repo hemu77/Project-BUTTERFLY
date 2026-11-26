@@ -6,9 +6,9 @@
   "title": "Trimmed lambda memory use after observing live behaviour",
   "merged_at": "2026-06-15T13:27:16Z"
  },
- "modelling": "The two functions whose memory_size the diff lowers from 512 to 256.",
+ "modelling": "The two functions whose memory_size the diff lowers from 512 to 256. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

@@ -6,9 +6,9 @@
   "title": "CSM-6197: Increased the lambda timeout time and decreased batch-size",
   "merged_at": "2022-12-15T21:14:06Z"
  },
- "modelling": "Timeout 3 (the Lambda default the diff relied on) to 10. The batch_size change is on aws_lambda_event_source_mapping, an unsupported type, and is not modelled; a separate ticket would cover it.",
+ "modelling": "Timeout 3 (the Lambda default the diff relied on) to 10. The batch_size change is on aws_lambda_event_source_mapping, an unsupported type, and is not modelled; a separate ticket would cover it. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

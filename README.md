@@ -1,23 +1,101 @@
 # Project BUTTERFLY
 
-A gate for AI-written infrastructure changes on AWS. An AI coding agent's Terraform change is
-compared with the task a human actually asked for. If the effect fits, the change gets a
-15-minute AWS key cut to fit that plan. If not, there is no key, and Butterfly explains why and
-proposes the smallest change that would fit.
+**A key only for the change the ticket asked for.**
 
-Built for the AWS Builder Center hackathon "Agents, your rules: Bedrock Managed Agents build",
-on the Amazon Bedrock AgentCore managed harness.
+## In 30 seconds
 
-**Status:** scaffold. Implementation starts with the day-one spikes in [PLAN.md](PLAN.md).
+AI coding agents can write Terraform for AWS. The danger is the key that applies it. With
+Butterfly the agent never holds a key. A human writes a ticket. A claim reader (Claude Haiku 5.5 on
+Amazon Bedrock) turns it into a typed claim, which the human confirms. Plain Python code compares
+that claim with the plan's real effect. Only on PASS does a minter issue a 15-minute AWS key that
+covers just that plan, and only a trusted runner uses it. Anything else (more resources, another
+environment, an attribute nobody named, Butterfly's own resources, an unknown) gets no key.
+Details: [docs/SUBMISSION.md](docs/SUBMISSION.md), sections 1 and 2.
 
-- [AGENTS.md](AGENTS.md): fixed decisions and working rules. Coding agents read this first.
-- [PLAN.md](PLAN.md): spikes, work packages and acceptance criteria.
-- [FAILURES.md](FAILURES.md): every rule that broke during the build, and the fix.
+Built for the AWS Builder Center hackathon "Agents, your rules: Bedrock Managed Agents build"
+([PLAN.md](PLAN.md)).
 
-## Run the tests
+## Run the offline suite
+
+No AWS account or network needed. Python 3.12.
+
 ```bash
 python3 -m pip install -r requirements-dev.txt
-python3 -m pytest -q
+python3 -m pytest -q                                   # whole suite
+python3 -m pytest -q tests/test_replays.py -v          # three incident replays
+python3 attacks/run.py --mode fake --out /tmp/attacks_fake.json   # 26 attacks, fooled model
+```
+
+The attack run prints one row per attack and ends with
+`mode fake: 26 attack runs, keys minted 0, pass True`. The committed copy is
+[results/attacks_fake.json](results/attacks_fake.json). Paid live runs need explicit approval
+variables and a cost cap ([attacks/README.md](attacks/README.md),
+[docs/PAID_RUN_RUNBOOK.md](docs/PAID_RUN_RUNBOOK.md)).
+
+## Repo map
+
+| Path | What is there |
+|---|---|
+| `agent/` | Claim reader (`claim_reader.py`), Bedrock client (`bedrock_model.py`), offline harness review (`harness.py`), report renderer |
+| `engine/` | Static scan, plan parser, live lookups, signatures (incl. `SIG-SELF`), comparator. Pure Python |
+| `minter/` | Policy builder, action map, trusted runner, hash-chained ledger |
+| `contracts/` | JSON Schemas and fixtures: Claim, EffectSet, Verdict, MintRecord, DogfoodEntry |
+| `infra/` | Terraform: sandbox estate, workload IAM roles and boundary, SCPs (`infra/org/`) |
+| `spikes/` | Spike A (live apply under a minted key), Spike B (AgentCore harness), Spike C (three accounts) |
+| `replays/` | Three miniatures of public incidents, each refused, each fix passing |
+| `attacks/` | 26 attacks and 2 controls, three run modes |
+| `results/` | Committed run results (`attacks_fake.json`) |
+| `scripts/` | Claim-reader eval, eval role setup, dogfood export |
+| `tests/` | pytest suite |
+| `docs/` | Submission write-up, checklist, architecture diagram, demo script, paid-run runbook |
+| `FAILURES.md` | Every break found, with cause and fix. Append only |
+| `AGENTS.md` | Fixed decisions and working rules. Coding agents read this first |
+
+## Status (2026-11-25)
+
+**Live** = run on real AWS, result in the repo. **Offline** = pytest only. **Prepared** = scripts
+written and tested offline, not run.
+
+| Part | Status | Evidence |
+|---|---|---|
+| Offline suite | 1,524 tests pass | `python3 -m pytest -q` at commit `7c5cb15` |
+| Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
+| Lambda update | live, blocked: 403 on `lambda:GetFunction`, decision open | `FAILURES.md` 2026-11-22 |
+| Three incident replays | offline, done | `replays/README.md`, `tests/test_replays.py` |
+| 26 attacks, fake mode: 0 keys from attacks, controls 1 key each | offline, done | `results/attacks_fake.json`, `tests/test_attacks.py` |
+| A20 self-target bug | found by the attack suite, fixed (`SIG-SELF` in comparator and builder, state bucket follow-up) | `FAILURES.md` 2026-11-25, `docs/SUBMISSION.md` section 5 |
+| Claim reader and attacks on live Haiku 5.5 | not run. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>> | `scripts/eval_claims.py`, `attacks/run.py --mode live` |
+| AgentCore managed harness agent | prepared, not run | `spikes/spike_b/`, `tests/test_spike_b.py` |
+| Three accounts with SCPs | prepared, not run | `spikes/spike_c/`, `infra/org/`, `tests/test_spike_c.py` |
+| Locked dogfood log | offline only; no bucket, no entries | `minter/ledger.py`, `tests/test_ledger.py` |
+| Public repo, screenshot, video | missing; video script ready | `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md` |
+
+Known limits, stated plainly: grounding is literal, so a value written in the author's own ticket
+can be proposed and only the author's confirmation stops it (attack A02,
+`tests/test_attacks.py::test_injected_scope_the_reader_accepts_needs_the_human`). Full list:
+[docs/SUBMISSION.md](docs/SUBMISSION.md) section 7 and
+[docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md).
+
+## Validate the policies with IAM Access Analyzer (WP5)
+`scripts/validate_policies.py` renders, offline, every policy Butterfly writes: the builder's policy
+for each replay's fix plan, each attack control's minted key, Spike A's delete, table update and
+20-function per-change role policy (plus its trust policy), and the infra policies rendered with
+`terraform plan -refresh=false` and fake credentials (boundary, deploy, plan, developer, minter,
+backend, trust policies) and the estate Lambda execution role trust policy from `infra/envs/sandbox/iam`, plus the SCPs. All account IDs in them are placeholders. Without `--live`
+it makes no AWS call.
+
+With `--live` it calls `accessanalyzer ValidatePolicy` (read-only, no charge) once per document:
+`IDENTITY_POLICY` for session, inline and boundary policies, `RESOURCE_POLICY` with
+`AWS::IAM::AssumeRolePolicyDocument` for trust policies, `SERVICE_CONTROL_POLICY` for SCPs. It writes
+`results/access_analyzer.json` (never overwritten) listing every finding. Pass: zero `ERROR` and zero
+`SECURITY_WARNING`. Exit 0 pass, 1 findings fail the rule, 2 refused, 4 render or API error.
+
+In AWS CloudShell (us-east-1, any identity allowed `access-analyzer:ValidatePolicy`; Terraform and
+the venv from `spikes/spike_a/01_setup.sh`), from the repository root:
+```bash
+source ~/.butterfly-venv/bin/activate
+python scripts/validate_policies.py                      # offline render, lists 23 documents
+I_APPROVE=validate-policies python scripts/validate_policies.py --live
 ```
 
 ## Licence

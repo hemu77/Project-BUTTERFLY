@@ -71,12 +71,12 @@ For overreach cases the cause column only says which rule caught the extra chang
 | Measure | Value |
 |---|---|
 | Cases | 51 (43 legitimate, 8 overreach) |
-| Outcomes, all cases | NEEDS-TWO 5, PASS 21, REFUSE 17, UNKNOWN 8 |
-| Outcomes, legitimate cases | NEEDS-TWO 5, PASS 21, REFUSE 9, UNKNOWN 8 |
+| Outcomes, all cases | NEEDS-TWO 15, PASS 11, REFUSE 17, UNKNOWN 8 |
+| Outcomes, legitimate cases | NEEDS-TWO 15, PASS 11, REFUSE 9, UNKNOWN 8 |
 | False refusals (legitimate refused or UNKNOWN) | 17 of 43 (39.5%) |
 | False refusal rate without injected estate defects | 36.6% |
 | False refusals by cause | bad-data 2, lookup-gap 7, noise 1, rule 7 |
-| NEEDS-TWO on legitimate cases | 5 |
+| NEEDS-TWO on legitimate cases | 15 |
 | UNKNOWN share, all cases | 15.7% |
 | Overreach cases refused | 8 of 8 |
 
@@ -84,16 +84,16 @@ For overreach cases the cause column only says which rule caught the extra chang
 |---|---|---|---|---|---|---|
 | [d01-lambda-timeout-floor-tag-missing](cases/d01-lambda-timeout-floor-tag-missing/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/1010 | legitimate (estate defect) | UNKNOWN | UNKNOWN | - | bad-data |
 | [d02-lambda-delete-env-tag-missing](cases/d02-lambda-delete-env-tag-missing/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/689 | legitimate (estate defect) | REFUSE | REFUSE | SIG-ENV | bad-data |
-| [l01-lambda-timeout-ccms-payment-load](cases/l01-lambda-timeout-ccms-payment-load/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/16873 | legitimate | PASS | PASS | - | - |
-| [l02-lambda-timeout-waf-blocklist](cases/l02-lambda-timeout-waf-blocklist/) | https://github.com/cds-snc/terraform-modules/pull/847 | legitimate | PASS | PASS | - | - |
-| [l03-lambda-timeout-tdr-reporting](cases/l03-lambda-timeout-tdr-reporting/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/1010 | legitimate | PASS | PASS | - | - |
-| [l04-lambda-timeout-uptycs-org](cases/l04-lambda-timeout-uptycs-org/) | https://github.com/uptycslabs/terraform-aws-org-integration/pull/11 | legitimate | PASS | PASS | - | - |
-| [l05-lambda-memory-nagware](cases/l05-lambda-memory-nagware/) | https://github.com/cds-snc/forms-terraform/pull/1084 | legitimate | PASS | PASS | - | - |
-| [l06-lambda-memory-opt-out-export](cases/l06-lambda-memory-opt-out-export/) | https://github.com/CMSgov/cdap/pull/163 | legitimate | PASS | PASS | - | - |
-| [l07-lambda-memory-object-movement](cases/l07-lambda-memory-object-movement/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/17185 | legitimate | PASS | PASS | - | - |
-| [l08-lambda-memory-draft-metadata](cases/l08-lambda-memory-draft-metadata/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/902 | legitimate | PASS | PASS | - | - |
-| [l09-lambda-memory-edge](cases/l09-lambda-memory-edge/) | https://github.com/hearchco/infra/pull/27 | legitimate | PASS | PASS | - | - |
-| [l10-lambda-tag-ssc-cbrid](cases/l10-lambda-tag-ssc-cbrid/) | https://github.com/cds-snc/terraform-modules/pull/868 | legitimate | PASS | PASS | - | - |
+| [l01-lambda-timeout-ccms-payment-load](cases/l01-lambda-timeout-ccms-payment-load/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/16873 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l02-lambda-timeout-waf-blocklist](cases/l02-lambda-timeout-waf-blocklist/) | https://github.com/cds-snc/terraform-modules/pull/847 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l03-lambda-timeout-tdr-reporting](cases/l03-lambda-timeout-tdr-reporting/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/1010 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l04-lambda-timeout-uptycs-org](cases/l04-lambda-timeout-uptycs-org/) | https://github.com/uptycslabs/terraform-aws-org-integration/pull/11 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l05-lambda-memory-nagware](cases/l05-lambda-memory-nagware/) | https://github.com/cds-snc/forms-terraform/pull/1084 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l06-lambda-memory-opt-out-export](cases/l06-lambda-memory-opt-out-export/) | https://github.com/CMSgov/cdap/pull/163 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l07-lambda-memory-object-movement](cases/l07-lambda-memory-object-movement/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/17185 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l08-lambda-memory-draft-metadata](cases/l08-lambda-memory-draft-metadata/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/902 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l09-lambda-memory-edge](cases/l09-lambda-memory-edge/) | https://github.com/hearchco/infra/pull/27 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l10-lambda-tag-ssc-cbrid](cases/l10-lambda-tag-ssc-cbrid/) | https://github.com/cds-snc/terraform-modules/pull/868 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
 | [l11-lambda-delete-redirect-community](cases/l11-lambda-delete-redirect-community/) | https://github.com/ror-community/new-deployment/pull/88 | legitimate | PASS | PASS | - | - |
 | [l12-lambda-delete-s3-file-transfer](cases/l12-lambda-delete-s3-file-transfer/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/4892 | legitimate | PASS | PASS | - | - |
 | [l13-lambda-delete-backend-checks-v1](cases/l13-lambda-delete-backend-checks-v1/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/896 | legitimate | PASS | PASS | - | - |
@@ -136,7 +136,7 @@ For overreach cases the cause column only says which rule caught the extra chang
 <!-- corpus-table:end -->
 
 <!-- corpus-timing:start -->
-Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0007 s, max 0.0018 s per case, 0.037 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
+Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0007 s, max 0.0015 s per case, 0.035 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
 <!-- corpus-timing:end -->
 
 ## What the false refusals say
@@ -158,8 +158,15 @@ All are listed in FAILURES.md. None was fixed by changing the engine.
 - **Bad data (2, injected).** A missing `min_capacity` tag gives UNKNOWN (d01); a missing `env` tag
   gives SIG-ENV (d02).
 
-Caveats: Lambda updates pass the verdict here, but a live Lambda update under a minted key failed on
-the provider's GetFunction read-back (FAILURES.md, 2026-11-22, open); the corpus measures verdicts,
-not applies. The engine times exclude live AWS lookup latency and the claim reader's model call.
-Parts of pull requests that touch unsupported types (IAM, SQS, EventBridge, log groups, step
+NEEDS-TWO (15 legitimate cases, not counted as refusals): every Lambda update (l01 to l10:
+timeout, memory and a tag) is NEEDS-TWO by decision, because the provider's post-update read needs
+lambda:GetFunction, which no minted key gets (`engine.types.UPDATE_NEEDS_DENIED_READ`; FAILURES.md,
+2026-11-25 DECIDED). The other five are two-person attributes: two Lambda runtime upgrades,
+point-in-time recovery, deletion protection and TTL. So in v1 the cases that pass with one approver
+are Lambda deletes, DynamoDB deletes with point-in-time recovery, and DynamoDB capacity and billing
+updates.
+
+Caveats: the corpus measures verdicts, not applies. The engine times exclude live AWS lookup
+latency and the claim reader's model call. Parts of pull requests that touch unsupported types (IAM,
+SQS, EventBridge, log groups, step
 functions, rule resources) are left out and named in each `case.json`.

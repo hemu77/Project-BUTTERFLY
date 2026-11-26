@@ -6,9 +6,9 @@
   "title": "TDRD-1461: increase memory metadata checks lambda",
   "merged_at": "2026-05-22T14:27:15Z"
  },
- "modelling": "One function, memory 1024 to 2048.",
+ "modelling": "One function, memory 1024 to 2048. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

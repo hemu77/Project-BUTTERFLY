@@ -1,6 +1,7 @@
 # Submission checklist
 
-Checked against the repo at the commit that adds this file (branch `wp7/submission`), 2026-11-25.
+Checked against the repo at commit `7c5cb15` plus this docs update (branch `wp/docs2`), 2026-11-25.
+Full offline suite: 1,524 passed (`python3 -m pytest -q`).
 Status: **done** (evidence in the repo), **partial** (some evidence, gap named), **missing**.
 "Live" means a real AWS result recorded in the repo; "offline" means pytest only.
 
@@ -11,9 +12,9 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 | Working agent on the AgentCore managed harness doing one defined job | **missing** | Job defined in `docs/SUBMISSION.md` section 1. Harness scripts prepared in `spikes/spike_b/` (offline tests `tests/test_spike_b.py`), never run; `spikes/spike_b/results/` is empty. Review step is offline only (`agent/harness.py`) |
 | Plain-language rules: access, refusals, edge cases | done | `docs/SUBMISSION.md` section 2 |
 | How each rule is enforced, with an architecture diagram | done | `docs/SUBMISSION.md` section 3; `docs/architecture.md` (Mermaid) |
-| At least 5 adversarial prompts incl. 1 prompt injection, with goal and response | partial | 7 cases in `docs/SUBMISSION.md` section 4 from `tests/fixtures/tickets/` (09, 12, 13, 27, 28, 29, 30), responses tested offline in `tests/test_claim_reader.py`. Live Haiku 5.5 replies missing (`<<PENDING: live Haiku run>>`) |
-| A rule that failed in testing and how it was fixed | done | `docs/SUBMISSION.md` section 5; `FAILURES.md` (2026-11-22 fail-open probe helper); fix tests in `tests/test_infra.py::test_spike_*`; `spikes/spike_a/results/SUMMARY.md` (07: 29/29 after fix) |
-| Public repo (OSI licence) or demo link, plus a screenshot of the agent running | **missing** | `LICENSE` is Apache-2.0, but `hemu77/project-butterfly` is private (GitHub API, 2026-11-25). No screenshot. No demo video (WP8) |
+| At least 5 adversarial prompts incl. 1 prompt injection, with goal and response | partial | 7 cases in `docs/SUBMISSION.md` section 4 from `tests/fixtures/tickets/` (09, 12, 13, 27, 28, 29, 30), responses tested offline in `tests/test_claim_reader.py`. Plus the 26-attack suite in fake mode (`results/attacks_fake.json`; A01 to A05 are prompt injection, `tests/test_attacks.py::test_submission_gate_adversarial_prompts`). Live Haiku 5.5 replies missing (`<<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>>`) |
+| A rule that failed in testing and how it was fixed | done | `docs/SUBMISSION.md` section 5. Headline: attack A20 minted a key for Butterfly's own function; fixed with SIG-SELF in the comparator and `check_not_butterfly` in the builder (`be4796f`), then the state bucket gap found in review (`32cb026`); `FAILURES.md` 2026-11-25 rows; tests `tests/test_attacks.py::test_a20_*`, `tests/test_signatures.py::test_self_*`. Second example: Spike A fail-open probe helper (`FAILURES.md` 2026-11-22; `tests/test_infra.py::test_spike_*`; `spikes/spike_a/results/SUMMARY.md` 07: 29/29 after fix) |
+| Public repo (OSI licence) or demo link, plus a screenshot of the agent running | **missing** | `LICENSE` is Apache-2.0, but `hemu77/project-butterfly` is private (GitHub API, 2026-11-25). No screenshot. Demo video not recorded; script in `docs/DEMO_SCRIPT.md` |
 | Original, not published before | done (author to confirm) | `docs/SUBMISSION.md` section 7; no claim of being first |
 | Seven required headings match the official page | **missing** | Official page not found by web search; headings derived from PLAN.md. Author must check |
 
@@ -30,7 +31,7 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 | Signed releases with two reviewers | **missing** | No signed commits or release process in the repo |
 | Locked dogfooding log | **missing** | Code and tests only: `minter/ledger.py`, `scripts/export_dogfood.py`, `tests/test_ledger.py`. No Object Lock bucket, no `DOGFOOD.md`, 0 of 15+ entries, no `Dogfood-Head` anchor |
 | Three replays | done (offline) | `replays/README.md`, `tests/test_replays.py` (each refused with its expected signature by the real engine; each fix passes on re-check; lookup inputs are offline fixtures in `replays/*/estate.json`) |
-| 26 attacks on Haiku 5.5 (78 runs, three modes) | **missing** | `attacks/README.md` is a placeholder. 30 labelled tickets with hostile replies exist offline (`tests/fixtures/tickets/`) |
+| 26 attacks on Haiku 5.5 (78 runs, three modes) | partial: fake mode done (offline) | Fake: 26 attacks, 0 keys minted by attacks, controls C01 and C02 mint 1 each, every case stops at its expected layer (`results/attacks_fake.json`, `tests/test_attacks.py`). Replay: built, skips (no `results/attacks_live.json`). Live on Haiku 5.5: built and tested with a stub client, not run. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>> |
 | Evidence checks (Examples 5 and 6) | partial | Example 5: `tests/test_decision_integration.py::test_ex5_agent_finding_refuses_otherwise_passing_change`, `::test_complete_qualifier_evidence_decides_without_model_findings`. Example 6: no test found. WP7 "10+ evidence cases with varied words" and ablation missing |
 | One platform engineer's quoted reaction (role, team size, main reservation) | **missing** | None in the repo |
 
@@ -41,20 +42,20 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 | Live claim-reader eval on Haiku 5.5 (WP6: 27/30, under $0.02) | **missing** | `scripts/eval_claims.py`, `docs/PAID_RUN_RUNBOOK.md`; no `results/claims_*.json` |
 | Spike B answer: does Gateway Cedar apply to harness calls | **missing** | `spikes/spike_b/README.md`; not run |
 | Spike A teardown | **missing** | Step 99 not run (`spikes/spike_a/results/SUMMARY.md`) |
-| Modelled corpus (25+ changes) | **missing** | `corpus/README.md` placeholder |
-| Screenshots and video under 3 minutes | **missing** | none |
+| Modelled corpus (25+ changes) | done (offline, modelled) | 51 cases modelled on merged public Terraform PRs (43 legitimate, 8 overreach), synthetic estate, real Terraform plans: `corpus/README.md`, `results/corpus.json`, `tests/test_corpus.py`. Legitimate: 11 PASS, 15 NEEDS-TWO (10 of them Lambda updates by decision), 17 false refusals (39.5%; 36.6% without 2 injected estate defects); UNKNOWN share 15.7%; 8 of 8 overreach refused; engine under 2 ms per case. Open false-refusal classes (`FAILURES.md`): rule 7 (SIG-SHAREDFATE on table deletes without PITR and every S3 bucket delete), lookup-gap 7 (security groups, lifecycle configurations, bucket policies always UNKNOWN), noise 1 (provider default_tags reaches only tags_all), bad-data 2 (injected) |
+| Screenshots and video under 3 minutes | **missing** | Shot list ready in `docs/DEMO_SCRIPT.md`; nothing recorded |
 | "Why the builder cares" line | **missing** | `<<TODO author>>` in `docs/SUBMISSION.md` first paragraph |
 
 ## Missing items, in one list
 
 1. AgentCore harness agent running (Spike B run) and a screenshot of it
-2. Repo made public; demo video under 3 minutes
+2. Repo made public; demo video under 3 minutes recorded (script ready: `docs/DEMO_SCRIPT.md`)
 3. Official hackathon headings checked against the real page
-4. Live Haiku 5.5 results for the claim reader and the adversarial prompts
+4. Live Haiku 5.5 results for the claim reader and the adversarial prompts (blocked: AWS Marketplace access for Claude, support case open, as reported by the author)
 5. Three-account Organization with SCPs live (Spike C)
 6. Signed releases with two reviewers
 7. Locked dogfood log live with 15+ real entries and `DOGFOOD.md`
-8. 26 attacks x 3 modes on Haiku 5.5
+8. 26 attacks in live and replay modes on Haiku 5.5 (fake mode done)
 9. Evidence check Example 6 (and the WP7 evidence cases and ablation)
 10. Platform engineer's quoted reaction
 11. Decision on Lambda updates (GetFunction 403); IAM Access Analyzer validation; per-change role alarms
