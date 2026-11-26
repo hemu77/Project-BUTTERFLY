@@ -221,3 +221,33 @@ def test_readme_says_the_estate_is_favourable_and_the_mapping_is_ours():
 def test_needs_two_reasons_are_not_refusal_causes(detail, two):
     assert corpus_run._needs_two_reason("R6", detail) is two
     assert corpus_run._needs_two_reason("R3", detail) is False
+
+
+# ---- review fix (Fable, a0f8716): injected estate conditions come from an explicit flag ----------
+INJECTED = sorted(n for n in NAMES if load(n, "case.json").get("injected_estate_condition") is True)
+
+
+def test_injected_estate_conditions_are_flagged_in_case_json():
+    assert INJECTED == ["d01-lambda-timeout-floor-tag-missing", "d02-lambda-delete-env-tag-missing",
+                        "l42-lambda-delete-s3-file-transfer-floor"]
+    for n in NAMES:
+        assert "estate_defect" not in load(n, "case.json")
+    src = (ROOT / "corpus" / "run.py").read_text()
+    assert not any(n in src or n[:3] + "-" in src for n in INJECTED)  # no hard-coded ids
+
+
+def test_rate_without_injected_estate_conditions_uses_the_flag(result):
+    rows = [r for r in result["cases"] if r["label"] == "legitimate" and r["id"] not in INJECTED]
+    refused = [r for r in rows if r["outcome"] in ("REFUSE", "UNKNOWN")]
+    s = result["summary"]
+    assert s["injected_estate_conditions"] == INJECTED
+    assert s["false_refusal_rate_without_injected_estate_conditions"] == round(len(refused) / len(rows), 4)
+    assert (len(refused), len(rows)) == (16, 41)
+    assert "without injected estate conditions (d01, d02, l42)" in corpus_run.render_table(result)
+
+
+def test_l42_names_a_sibling_the_pull_request_keeps():
+    case = load("l42-lambda-delete-s3-file-transfer-floor", "case.json")
+    assert "step-function-notification" not in case["modelling"]
+    assert "domain-builder" in case["modelling"]
+    assert "bf-dpr-domain-builder" in (CASES / "l42-lambda-delete-s3-file-transfer-floor" / "after.tf").read_text()
