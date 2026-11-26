@@ -6,9 +6,9 @@
   "title": "chore: increase WAF IP Blocklist Lambda function timeout to 15 minutes",
   "merged_at": "2026-05-14T12:52:15Z"
  },
- "modelling": "The module's one function, in one prod caller. Timeout 300 to 900 as in the diff.",
+ "modelling": "The module's one function, in one prod caller. Timeout 300 to 900 as in the diff. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

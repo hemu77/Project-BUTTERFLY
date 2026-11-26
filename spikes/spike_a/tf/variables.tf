@@ -31,6 +31,12 @@ variable "fn0_timeout" {
   default     = 3
 }
 
+variable "table_class" {
+  description = "Table class of the spike table. null keeps the current class; the update_table step sets it."
+  type        = string
+  default     = null
+}
+
 variable "table_hash_key" {
   description = "Changing this forces table replacement (planned only to prove the builder refuses it)."
   type        = string

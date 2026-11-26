@@ -7,14 +7,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 guard_not_root
 load_ids
 O="$RESULTS/data_reads.json"
-[ -f "$STATE/update.tfplan" ] || die "run 03_apply.sh update first"
+[ -f "$STATE/update_table.tfplan" ] || die "run 03_apply.sh update_table first"
 
-# The deploy key is issued by the trusted runner for the UPDATE saved plan.
+# The deploy key is issued by the trusted runner for the update_table saved plan (Lambda updates
+# are NEEDS-TWO in v1 and get no key: FAILURES.md 2026-11-25).
 probe_script "$STATE/probe_reads.sh" ACCOUNT BUCKET TABLE O <<'PROBE'
 run_data_read_checks "$O" "deploy-key" ENV "$GATE_IDENTITY"
 finish
 PROBE
-gate reads "$STATE/update.claim.json" "$STATE/update.tfplan" "$RESULTS/gate.json" "$STATE/probe_reads.sh" || FAILED=1
+gate reads "$STATE/update_table.claim.json" "$STATE/update_table.tfplan" "$RESULTS/gate.json" "$STATE/probe_reads.sh" || FAILED=1
 for r in plan developer; do
   arn="arn:aws:iam::${ACCOUNT}:role/butterfly-$r"
   assume "$arn" "spike-$r" "$STATE/reads_$r.creds" || die "cannot assume $arn"

@@ -6,9 +6,9 @@
   "title": "chore: increase Nagware lambda max memory size to 512 MB",
   "merged_at": "2025-08-27T19:17:14Z"
  },
- "modelling": "One function, memory 128 to 512 as the body states.",
+ "modelling": "One function, memory 128 to 512 as the body states. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

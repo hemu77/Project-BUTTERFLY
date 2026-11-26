@@ -6,9 +6,9 @@
   "title": "Adding core services tags for Lambda module",
   "merged_at": "2026-06-05T14:11:09Z"
  },
- "modelling": "One function using the module; the module's common_tags gains ssc_cbrid = 22DH (its default value).",
+ "modelling": "One function using the module; the module's common_tags gains ssc_cbrid = 22DH (its default value). Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }

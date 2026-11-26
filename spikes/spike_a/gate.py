@@ -45,6 +45,7 @@ from engine.pipeline import effect_from_plan  # noqa: E402
 from engine.signatures import butterfly_arn_patterns, own_resource_patterns  # noqa: E402
 from engine.types import Action, Claim, CredentialPath  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
+from minter.policy import change_role_trust_policy  # noqa: E402
 from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow  # noqa: E402
 
 REGION = "us-east-1"
@@ -146,6 +147,11 @@ def main() -> int:
     if ":assumed-role/" in caller_arn:
         role_name = caller_arn.split("/")[1]
         principal = boto3.client("iam").get_role(RoleName=role_name)["Role"]["Arn"]
+    try:  # refuse an unusable caller up front, before any change role could be created
+        change_role_trust_policy(principal)
+    except ValueError as e:
+        print(f"REFUSING: caller cannot be trusted by a change role: {e}", file=sys.stderr)
+        return 2
 
     plan_hash = sha256(plan.read_bytes()).hexdigest()
     claim = _claim(json.loads(Path(a.claim).read_text()))
@@ -185,8 +191,7 @@ def main() -> int:
         iam = boto3.client("iam", aws_access_key_id=m["AccessKeyId"], aws_secret_access_key=m["SecretAccessKey"],
                            aws_session_token=m["SessionToken"])
         name = f"butterfly-chg-spike-{int(time.time())}"
-        trust = {"Version": "2012-10-17", "Statement": [
-            {"Effect": "Allow", "Principal": {"AWS": principal}, "Action": "sts:AssumeRole"}]}
+        trust = change_role_trust_policy(principal)
         t0 = time.time()
         arn = iam.create_role(RoleName=name, AssumeRolePolicyDocument=json.dumps(trust),
                               PermissionsBoundary=f"arn:aws:iam::{account}:policy/butterfly-chg-boundary",

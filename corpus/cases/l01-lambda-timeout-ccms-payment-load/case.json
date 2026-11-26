@@ -6,9 +6,9 @@
   "title": "Increase ccms-ebs payment-load Lambda timeout to 15 minutes",
   "merged_at": "2026-05-26T15:20:55Z"
  },
- "modelling": "One function (the prod workspace's copy). Timeout 120 to 900 as in the diff.",
+ "modelling": "One function (the prod workspace's copy). Timeout 120 to 900 as in the diff. Lambda updates are NEEDS-TWO in v1 (UPDATE_NEEDS_DENIED_READ; FAILURES.md, 2026-11-25 DECIDED).",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "NEEDS-TWO",
   "signatures": []
  }
 }
