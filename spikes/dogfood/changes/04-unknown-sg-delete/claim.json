@@ -1,0 +1,11 @@
+{
+  "kind": "delete",
+  "type": "aws_security_group",
+  "selector": "dogfood-sg",
+  "max_count": 1,
+  "env": [
+    "test"
+  ],
+  "attributes": [],
+  "confirmed_by_author": true
+}

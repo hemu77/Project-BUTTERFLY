@@ -9,15 +9,29 @@ It wires minter.runner.Runner to live AWS for one saved plan:
   issue     session path: sts:AssumeRole on butterfly-deploy with the plan-derived session policy
             role path: butterfly-minter-iam creates butterfly-chg-spike-* with the boundary and
             the plan-derived inline policy; the role is deleted when the context closes
-  apply     `terraform apply SNAPSHOT` under the key, or --probe SCRIPT (spike only) to test
-            what the same key is denied
+  apply     `terraform apply SNAPSHOT` under the key (optionally after --before-apply SCRIPT under
+            the same key), or --probe SCRIPT (spike only) to test what the same key is denied.
+            A probe is not handed the snapshot; the key still permits in-plan actions, so probe scripts must not mutate.
+
+  dogfood   --dogfood: every authorize outcome appends one entry to the locked log, and every
+            apply under a key one more (APPLIED or APPLY-FAILED)
+            (minter.ledger.DogfoodLog over S3ObjectLockStore, bucket
+            engine.signatures.dogfood_bucket_name(account)), written with the caller's own
+            identity (the minter stand-in), never with a minted key. A PASS entry is written before
+            the single-use authorization exists. --no-dogfood (lib.sh DOGFOOD=off, printed as a
+            warning): probe runs only; --probe with --dogfood is refused.
 
 Exit 0: applied (or probe ran). Exit 4: apply or probe failed.
 Exit 5: the verdict was not PASS. Exit 6: the policy builder refused the action (Unsupported).
+Exit 7: the dogfood log write failed. Before a PASS: no authorization, no key. After an apply:
+        the change happened but is not counted as applied (no APPLIED entry).
+Exit 8: --expect-refusal and the verdict was PASS: nothing applied, no key minted (the unused
+        authorization expires); the PASS entry stays in the log.
 Exit 3: any other runner refusal, including adapter errors (never counted as an expected refusal).
 Usage (from lib.sh `gate`):
   gate.py --label L --claim CLAIM.json --saved-plan P.tfplan --tf-dir TF --state-dir S
-          --record OUT.json [--probe SCRIPT]
+          --record OUT.json (--dogfood | --no-dogfood)
+          [--probe SCRIPT | --expect-refusal | --before-apply SCRIPT]
 """
 from __future__ import annotations
 
@@ -42,11 +56,14 @@ import boto3  # noqa: E402
 from engine.comparator import decide  # noqa: E402
 from engine.lookups import Boto3Estate, run_mandatory  # noqa: E402
 from engine.pipeline import effect_from_plan  # noqa: E402
-from engine.signatures import butterfly_arn_patterns, own_resource_patterns  # noqa: E402
+from engine.signatures import butterfly_arn_patterns, dogfood_bucket_name, own_resource_patterns  # noqa: E402
 from engine.types import Action, Claim, CredentialPath  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
 from minter.policy import change_role_trust_policy  # noqa: E402
-from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow  # noqa: E402
+from minter.ledger import APPLY_OUTCOMES, DogfoodLog, S3ObjectLockStore  # noqa: E402
+from minter.runner import (  # noqa: E402
+    DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow,
+)
 
 REGION = "us-east-1"
 TAG = {"Key": "butterfly-spike", "Value": "a"}
@@ -115,6 +132,8 @@ def _explain(terraform: Path, tf_dir: Path, plan: Path, claim: Claim, estate,
 
 
 def _refusal_code(e: RunRefused) -> int:
+    if str(e) == DOGFOOD_WRITE_FAILED:
+        return 7
     if str(e).startswith("saved plan verdict is "):
         return 5
     if isinstance(e.__context__, Unsupported):  # runner re-raises `from None`; context is kept
@@ -122,12 +141,70 @@ def _refusal_code(e: RunRefused) -> int:
     return 3
 
 
+def _run_under_key(snapshot: Path, creds: dict, *, terraform: Path, tf_dir: Path, probe: str | None,
+                   before_apply: str | None, facts: dict, run=None) -> int:
+    """Everything that runs under the minted key. A probe (bash script) tests what the key may and may
+    not do and is not handed the snapshot; the key still permits in-plan actions, so probe scripts must not mutate (04's control call is an idempotent no-op). Otherwise `terraform apply SNAPSHOT`,
+    optionally after a --before-apply script under the same key (e.g. wait for a per-change role's
+    policy to propagate); if that script fails, nothing is applied and its exit code is the result."""
+    run = run or (lambda cmd, env: subprocess.run(cmd, env=env))
+    env = _key_env(creds)
+    t0 = time.time()
+    if probe:
+        rc = run(["bash", probe], env).returncode
+        facts.update(mode="probe", exit_code=rc, seconds=round(time.time() - t0, 1))
+        return rc
+    facts["mode"] = "apply"
+    if before_apply:
+        brc = run(["bash", before_apply], env).returncode
+        facts["before_apply_exit"] = brc
+        if brc != 0:
+            facts.update(exit_code=brc, applied=False, seconds=round(time.time() - t0, 1))
+            return brc
+    rc = run([str(terraform), f"-chdir={tf_dir}", "apply", "-input=false", "-auto-approve", str(snapshot)],
+             env).returncode
+    facts.update(exit_code=rc, applied=True, seconds=round(time.time() - t0, 1))
+    return rc
+
+
+def _dogfood_log(s3_client, account: str) -> DogfoodLog:
+    """The locked log, written with the caller's (minter's) own S3 client. Never a minted key."""
+    return DogfoodLog(S3ObjectLockStore(s3_client, dogfood_bucket_name(account)))
+
+
+def _dogfood_facts(facts: dict, entry: dict | None, enabled: bool) -> None:
+    if not enabled:
+        facts["dogfood"] = "off"
+    elif entry is None:
+        facts["dogfood"] = "no entry"
+    else:
+        facts.update(dogfood="written", dogfood_seq=entry["seq"], dogfood_outcome=entry["outcome"],
+                     dogfood_entry_hash=entry["entry_hash"])
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     for name in ("--label", "--claim", "--saved-plan", "--tf-dir", "--state-dir", "--record"):
         p.add_argument(name, required=True)
     p.add_argument("--probe", help="spike only: run this bash script under the key instead of applying")
+    p.add_argument("--before-apply",
+                   help="bash script run under the key before the normal (logged) apply; nonzero = not applied")
+    p.add_argument("--expect-refusal", action="store_true",
+                   help="a deliberate refusal: never apply, even if the verdict is PASS (exit 8)")
+    log_choice = p.add_mutually_exclusive_group(required=True)
+    log_choice.add_argument("--dogfood", action="store_true",
+                            help="append every authorize outcome to the locked dogfood log")
+    log_choice.add_argument("--no-dogfood", action="store_true", help="Spike A pre-dogfood steps only")
     a = p.parse_args()
+    if a.expect_refusal and a.probe:
+        p.error("--expect-refusal and --probe are exclusive")
+    if a.before_apply and (a.probe or a.expect_refusal):
+        p.error("--before-apply goes with a real apply: not with --probe or --expect-refusal")
+    if a.probe and a.dogfood:
+        p.error("--probe tests a key and is not a change; it cannot be logged as one (set DOGFOOD=off)")
+    if a.no_dogfood:
+        print(f"WARNING: --no-dogfood: gate run {a.label} is NOT written to the locked dogfood log",
+              file=sys.stderr)
 
     state = Path(a.state_dir).resolve()
     tf_dir = Path(a.tf_dir).resolve()
@@ -168,7 +245,8 @@ def main() -> int:
     bucket = f"bf-spike-a-{account}"
     target = dict(account_id=account, region=REGION, state_bucket=bucket, state_key="spike-a/no-remote-state",
                   butterfly_arns=butterfly_arn_patterns(account, REGION))
-    facts: dict = {"label": a.label, "plan_hash": plan_hash}
+    facts: dict = {"label": a.label, "plan_hash": plan_hash, "ticket_hash": claim.ticket_hash}
+    dogfood = _dogfood_log(boto3.client("s3", region_name=REGION), account) if a.dogfood else None
 
     @contextmanager
     def issue(policy: str, path: CredentialPath, expires_at: datetime):
@@ -216,24 +294,31 @@ def main() -> int:
             facts["role_age_at_delete_s"] = round(time.time() - t0, 1)
 
     def apply(snapshot: Path, creds: dict) -> int:
-        cmd = (["bash", a.probe] if a.probe else
-               [str(terraform), f"-chdir={tf_dir}", "apply", "-input=false", "-auto-approve", str(snapshot)])
-        t0 = time.time()
-        env = _key_env(creds)
-        env["BUTTERFLY_SNAPSHOT"] = str(snapshot)  # a probe may apply the runner's own snapshot
-        rc = subprocess.run(cmd, env=env).returncode
-        facts.update(mode="probe" if a.probe else "apply", exit_code=rc, seconds=round(time.time() - t0, 1))
-        return rc
+        return _run_under_key(snapshot, creds, terraform=terraform, tf_dir=tf_dir, probe=a.probe,
+                              before_apply=a.before_apply, facts=facts)
 
     runner = Runner(store=AuthorizationStore(state / "authorizations.sqlite"), staging=staging,
                     confirm=lambda cid: confirmation if cid == confirmation.confirmation_id else None,
                     show=TerraformShow(terraform, tf_dir), issue=issue, apply=apply, estate=estate,
                     provider_schema=schema, policy_target=target,
                     author_daily_used=lambda _author: 0,  # spike: one operator, no ledger yet
-                    findings=lambda _plan, _ticket: ())  # spike: no agent yet (WP6)
+                    findings=lambda _plan, _ticket: (),  # spike: no agent yet (WP6)
+                    dogfood=dogfood, apply_succeeded=lambda rc: rc == 0)
     try:
-        nonce = runner.authorize(plan, plan_hash, confirmation.confirmation_id)
-        rc = runner.apply(nonce, plan)
+        try:
+            nonce = runner.authorize(plan, plan_hash, confirmation.confirmation_id)
+        finally:
+            _dogfood_facts(facts, runner.last_dogfood_entry, a.dogfood)
+        if a.expect_refusal:  # never reaches issue(): no key exists for this plan
+            _record(out, **facts, status="unexpected_pass_not_applied", exit=8)
+            print(f"UNEXPECTED PASS {a.label}: expected a refusal; not applied, no key minted", file=sys.stderr)
+            return 8
+        try:
+            rc = runner.apply(nonce, plan)
+        finally:
+            if a.dogfood and runner.last_dogfood_entry and runner.last_dogfood_entry["outcome"] in APPLY_OUTCOMES:
+                facts.update(dogfood_apply_seq=runner.last_dogfood_entry["seq"],
+                             dogfood_apply_outcome=runner.last_dogfood_entry["outcome"])
     except RunRefused as e:
         code = _refusal_code(e)
         if code == 5:  # operator diagnostics only: the runner stays silent about why

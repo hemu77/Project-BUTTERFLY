@@ -45,6 +45,8 @@ class Scenario:
         self.on_issue = lambda: None
         self.budget = 0
         self.findings = ()
+        self.dogfood = None
+        self.apply_succeeded = lambda result: result == "applied"
         self.path = tmp / "authorization.sqlite"
         self.staging = tmp / "private"
         self.staging.mkdir()
@@ -86,7 +88,8 @@ class Scenario:
             estate=FakeEstate({"groups": self.groups, "usage_evidence": self.usage}),
             provider_schema=json.loads((ROOT / "engine/fixtures_aws_schema_subset.json").read_bytes()),
             policy_target=self.target, author_daily_used=lambda _: self.budget,
-            findings=self.read_findings, clock=lambda: self.now,
+            findings=self.read_findings, clock=lambda: self.now, dogfood=self.dogfood,
+            apply_succeeded=self.apply_succeeded,
         )
 
     def read_findings(self, plan_hash, ticket_hash):

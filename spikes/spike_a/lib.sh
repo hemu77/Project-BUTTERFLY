@@ -65,13 +65,33 @@ JSON
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-# gate LABEL CLAIM_JSON SAVED_PLAN RECORD_JSON [PROBE_SCRIPT]
+# gate [--before-apply SCRIPT] LABEL CLAIM_JSON SAVED_PLAN RECORD_JSON [PROBE_SCRIPT]
+# --before-apply: SCRIPT runs under the key, then the normal apply (logged as a change).
+# PROBE_SCRIPT: tests the key instead of applying; never sees the snapshot.
 # The only way a spike script gets a plan-derived key: minter.runner.Runner via gate.py.
 # Returns 0 applied/probed, 3 other runner refusal or adapter error, 4 apply or probe failed,
-# 5 verdict not PASS, 6 policy builder refused (Unsupported). 2: caller is root.
+# 5 verdict not PASS, 6 policy builder refused (Unsupported), 7 dogfood log write failed,
+# 8 expected refusal but PASS (not applied). 2: caller is root.
 gate() {
-  local args=(--label "$1" --claim "$2" --saved-plan "$3" --tf-dir "$TF_DIR" --state-dir "$STATE" --record "$4")
+  local before=()
+  if [ "${1:-}" = --before-apply ]; then
+    before=(--before-apply "$2")
+    shift 2
+  fi
+  local args=("${before[@]}" --label "$1" --claim "$2" --saved-plan "$3" --tf-dir "$TF_DIR" --state-dir "$STATE" --record "$4")
   [ -n "${5:-}" ] && args+=(--probe "$5")
+  # The locked dogfood log is ON unless DOGFOOD=off is set explicitly; an opt-out is printed loudly.
+  # Probe runs (04, 05) test a key rather than make a change, so those scripts set DOGFOOD=off.
+  case "${DOGFOOD:-on}" in
+    on) args+=(--dogfood) ;;
+    off)
+      echo "WARNING: DOGFOOD=off: gate run '$1' is NOT written to the locked dogfood log" >&2
+      args+=(--no-dogfood)
+      ;;
+    *) die "DOGFOOD must be on or off (got '${DOGFOOD}')" ;;
+  esac
+  # GATE_EXPECT_REFUSAL=1: a deliberate refusal; the saved plan is never applied (exit 8 on PASS).
+  if [ "${GATE_EXPECT_REFUSAL:-0}" = 1 ]; then args+=(--expect-refusal); fi
   python3 "$SPIKE_DIR/gate.py" "${args[@]}"
 }
 

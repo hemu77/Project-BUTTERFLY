@@ -1,0 +1,16 @@
+{
+  "kind": "update",
+  "type": "aws_dynamodb_table",
+  "selector": "dogfood-tbl",
+  "max_count": 1,
+  "env": [
+    "test"
+  ],
+  "attributes": [
+    "tags.note"
+  ],
+  "attribute_values": {
+    "tags.note": "v1"
+  },
+  "confirmed_by_author": true
+}
