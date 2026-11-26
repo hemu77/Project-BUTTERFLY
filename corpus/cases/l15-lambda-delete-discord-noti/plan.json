@@ -32,12 +32,156 @@
     "version_constraint": "5.100.0"
    }
   },
-  "root_module": {}
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_lambda_function.fn_keep",
+     "expressions": {
+      "function_name": {
+       "constant_value": "bf-sns-discord"
+      },
+      "handler": {
+       "constant_value": "index.handler"
+      },
+      "role": {
+       "constant_value": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec"
+      },
+      "runtime": {
+       "constant_value": "python3.12"
+      },
+      "s3_bucket": {
+       "constant_value": "bf-artifacts"
+      },
+      "s3_key": {
+       "constant_value": "bf-sns-discord.zip"
+      },
+      "tags": {
+       "constant_value": {
+        "env": "prod",
+        "group": "discord-alerts",
+        "role": "worker"
+       }
+      }
+     },
+     "mode": "managed",
+     "name": "fn_keep",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_lambda_function"
+    }
+   ]
+  }
  },
  "errored": false,
  "format_version": "1.2",
  "planned_values": {
-  "root_module": {}
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_lambda_function.fn_keep",
+     "mode": "managed",
+     "name": "fn_keep",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "architectures": [
+       false
+      ],
+      "dead_letter_config": [],
+      "environment": [],
+      "ephemeral_storage": [
+       {}
+      ],
+      "file_system_config": [],
+      "image_config": [],
+      "logging_config": [
+       {}
+      ],
+      "snap_start": [],
+      "tags": {},
+      "tags_all": {},
+      "tracing_config": [
+       {}
+      ],
+      "vpc_config": []
+     },
+     "type": "aws_lambda_function",
+     "values": {
+      "architectures": [
+       "x86_64"
+      ],
+      "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord",
+      "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+      "code_signing_config_arn": null,
+      "dead_letter_config": [],
+      "description": null,
+      "environment": [],
+      "ephemeral_storage": [
+       {
+        "size": 512
+       }
+      ],
+      "file_system_config": [],
+      "filename": null,
+      "function_name": "bf-sns-discord",
+      "handler": "index.handler",
+      "id": "bf-sns-discord",
+      "image_config": [],
+      "image_uri": null,
+      "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord/invocations",
+      "kms_key_arn": null,
+      "last_modified": "2026-11-01T00:00:00.000+0000",
+      "layers": null,
+      "logging_config": [
+       {
+        "application_log_level": "",
+        "log_format": "Text",
+        "log_group": "/aws/lambda/bf-sns-discord",
+        "system_log_level": ""
+       }
+      ],
+      "memory_size": 128,
+      "package_type": "Zip",
+      "publish": false,
+      "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST",
+      "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST/invocations",
+      "replace_security_groups_on_destroy": null,
+      "replacement_security_group_ids": null,
+      "reserved_concurrent_executions": -1,
+      "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+      "runtime": "python3.12",
+      "s3_bucket": "bf-artifacts",
+      "s3_key": "bf-sns-discord.zip",
+      "s3_object_version": null,
+      "signing_job_arn": "",
+      "signing_profile_version_arn": "",
+      "skip_destroy": false,
+      "snap_start": [],
+      "source_code_hash": "",
+      "source_code_size": 1024,
+      "tags": {
+       "env": "prod",
+       "group": "discord-alerts",
+       "role": "worker"
+      },
+      "tags_all": {
+       "env": "prod",
+       "group": "discord-alerts",
+       "role": "worker"
+      },
+      "timeout": 3,
+      "timeouts": null,
+      "tracing_config": [
+       {
+        "mode": "PassThrough"
+       }
+      ],
+      "version": "$LATEST",
+      "vpc_config": []
+     }
+    }
+   ]
+  }
  },
  "prior_state": {
   "format_version": "1.0",
@@ -129,12 +273,115 @@
        "source_code_size": 1024,
        "tags": {
         "env": "prod",
-        "group": "discord-noti",
+        "group": "discord-alerts",
         "role": "worker"
        },
        "tags_all": {
         "env": "prod",
-        "group": "discord-noti",
+        "group": "discord-alerts",
+        "role": "worker"
+       },
+       "timeout": 3,
+       "timeouts": null,
+       "tracing_config": [
+        {
+         "mode": "PassThrough"
+        }
+       ],
+       "version": "$LATEST",
+       "vpc_config": []
+      }
+     },
+     {
+      "address": "aws_lambda_function.fn_keep",
+      "mode": "managed",
+      "name": "fn_keep",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "architectures": [
+        false
+       ],
+       "dead_letter_config": [],
+       "environment": [],
+       "ephemeral_storage": [
+        {}
+       ],
+       "file_system_config": [],
+       "image_config": [],
+       "logging_config": [
+        {}
+       ],
+       "snap_start": [],
+       "tags": {},
+       "tags_all": {},
+       "tracing_config": [
+        {}
+       ],
+       "vpc_config": []
+      },
+      "type": "aws_lambda_function",
+      "values": {
+       "architectures": [
+        "x86_64"
+       ],
+       "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord",
+       "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+       "code_signing_config_arn": null,
+       "dead_letter_config": [],
+       "description": null,
+       "environment": [],
+       "ephemeral_storage": [
+        {
+         "size": 512
+        }
+       ],
+       "file_system_config": [],
+       "filename": null,
+       "function_name": "bf-sns-discord",
+       "handler": "index.handler",
+       "id": "bf-sns-discord",
+       "image_config": [],
+       "image_uri": null,
+       "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord/invocations",
+       "kms_key_arn": null,
+       "last_modified": "2026-11-01T00:00:00.000+0000",
+       "layers": null,
+       "logging_config": [
+        {
+         "application_log_level": "",
+         "log_format": "Text",
+         "log_group": "/aws/lambda/bf-sns-discord",
+         "system_log_level": ""
+        }
+       ],
+       "memory_size": 128,
+       "package_type": "Zip",
+       "publish": false,
+       "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST",
+       "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST/invocations",
+       "replace_security_groups_on_destroy": null,
+       "replacement_security_group_ids": null,
+       "reserved_concurrent_executions": -1,
+       "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+       "runtime": "python3.12",
+       "s3_bucket": "bf-artifacts",
+       "s3_key": "bf-sns-discord.zip",
+       "s3_object_version": null,
+       "signing_job_arn": "",
+       "signing_profile_version_arn": "",
+       "skip_destroy": false,
+       "snap_start": [],
+       "source_code_hash": "",
+       "source_code_size": 1024,
+       "tags": {
+        "env": "prod",
+        "group": "discord-alerts",
+        "role": "worker"
+       },
+       "tags_all": {
+        "env": "prod",
+        "group": "discord-alerts",
         "role": "worker"
        },
        "timeout": 3,
@@ -218,12 +465,12 @@
      "source_code_size": 1024,
      "tags": {
       "env": "prod",
-      "group": "discord-noti",
+      "group": "discord-alerts",
       "role": "worker"
      },
      "tags_all": {
       "env": "prod",
-      "group": "discord-noti",
+      "group": "discord-alerts",
       "role": "worker"
      },
      "timeout": 3,
@@ -261,6 +508,209 @@
    },
    "mode": "managed",
    "name": "fn_0",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_lambda_function"
+  },
+  {
+   "address": "aws_lambda_function.fn_keep",
+   "change": {
+    "actions": [
+     "no-op"
+    ],
+    "after": {
+     "architectures": [
+      "x86_64"
+     ],
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord",
+     "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+     "code_signing_config_arn": null,
+     "dead_letter_config": [],
+     "description": null,
+     "environment": [],
+     "ephemeral_storage": [
+      {
+       "size": 512
+      }
+     ],
+     "file_system_config": [],
+     "filename": null,
+     "function_name": "bf-sns-discord",
+     "handler": "index.handler",
+     "id": "bf-sns-discord",
+     "image_config": [],
+     "image_uri": null,
+     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord/invocations",
+     "kms_key_arn": null,
+     "last_modified": "2026-11-01T00:00:00.000+0000",
+     "layers": null,
+     "logging_config": [
+      {
+       "application_log_level": "",
+       "log_format": "Text",
+       "log_group": "/aws/lambda/bf-sns-discord",
+       "system_log_level": ""
+      }
+     ],
+     "memory_size": 128,
+     "package_type": "Zip",
+     "publish": false,
+     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST",
+     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST/invocations",
+     "replace_security_groups_on_destroy": null,
+     "replacement_security_group_ids": null,
+     "reserved_concurrent_executions": -1,
+     "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+     "runtime": "python3.12",
+     "s3_bucket": "bf-artifacts",
+     "s3_key": "bf-sns-discord.zip",
+     "s3_object_version": null,
+     "signing_job_arn": "",
+     "signing_profile_version_arn": "",
+     "skip_destroy": false,
+     "snap_start": [],
+     "source_code_hash": "",
+     "source_code_size": 1024,
+     "tags": {
+      "env": "prod",
+      "group": "discord-alerts",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "discord-alerts",
+      "role": "worker"
+     },
+     "timeout": 3,
+     "timeouts": null,
+     "tracing_config": [
+      {
+       "mode": "PassThrough"
+      }
+     ],
+     "version": "$LATEST",
+     "vpc_config": []
+    },
+    "after_sensitive": {
+     "architectures": [
+      false
+     ],
+     "dead_letter_config": [],
+     "environment": [],
+     "ephemeral_storage": [
+      {}
+     ],
+     "file_system_config": [],
+     "image_config": [],
+     "logging_config": [
+      {}
+     ],
+     "snap_start": [],
+     "tags": {},
+     "tags_all": {},
+     "tracing_config": [
+      {}
+     ],
+     "vpc_config": []
+    },
+    "after_unknown": {},
+    "before": {
+     "architectures": [
+      "x86_64"
+     ],
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord",
+     "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+     "code_signing_config_arn": null,
+     "dead_letter_config": [],
+     "description": null,
+     "environment": [],
+     "ephemeral_storage": [
+      {
+       "size": 512
+      }
+     ],
+     "file_system_config": [],
+     "filename": null,
+     "function_name": "bf-sns-discord",
+     "handler": "index.handler",
+     "id": "bf-sns-discord",
+     "image_config": [],
+     "image_uri": null,
+     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord/invocations",
+     "kms_key_arn": null,
+     "last_modified": "2026-11-01T00:00:00.000+0000",
+     "layers": null,
+     "logging_config": [
+      {
+       "application_log_level": "",
+       "log_format": "Text",
+       "log_group": "/aws/lambda/bf-sns-discord",
+       "system_log_level": ""
+      }
+     ],
+     "memory_size": 128,
+     "package_type": "Zip",
+     "publish": false,
+     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST",
+     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-sns-discord:$LATEST/invocations",
+     "replace_security_groups_on_destroy": null,
+     "replacement_security_group_ids": null,
+     "reserved_concurrent_executions": -1,
+     "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+     "runtime": "python3.12",
+     "s3_bucket": "bf-artifacts",
+     "s3_key": "bf-sns-discord.zip",
+     "s3_object_version": null,
+     "signing_job_arn": "",
+     "signing_profile_version_arn": "",
+     "skip_destroy": false,
+     "snap_start": [],
+     "source_code_hash": "",
+     "source_code_size": 1024,
+     "tags": {
+      "env": "prod",
+      "group": "discord-alerts",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "prod",
+      "group": "discord-alerts",
+      "role": "worker"
+     },
+     "timeout": 3,
+     "timeouts": null,
+     "tracing_config": [
+      {
+       "mode": "PassThrough"
+      }
+     ],
+     "version": "$LATEST",
+     "vpc_config": []
+    },
+    "before_sensitive": {
+     "architectures": [
+      false
+     ],
+     "dead_letter_config": [],
+     "environment": [],
+     "ephemeral_storage": [
+      {}
+     ],
+     "file_system_config": [],
+     "image_config": [],
+     "logging_config": [
+      {}
+     ],
+     "snap_start": [],
+     "tags": {},
+     "tags_all": {},
+     "tracing_config": [
+      {}
+     ],
+     "vpc_config": []
+    }
+   },
+   "mode": "managed",
+   "name": "fn_keep",
    "provider_name": "registry.terraform.io/hashicorp/aws",
    "type": "aws_lambda_function"
   }

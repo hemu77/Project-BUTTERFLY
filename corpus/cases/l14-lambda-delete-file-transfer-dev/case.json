@@ -6,9 +6,9 @@
   "title": "chore: remove unused file transfer Lambda resources",
   "merged_at": "2026-07-10T13:49:09Z"
  },
- "modelling": "The two functions. EventBridge rules and SQS queues the PR also removes are unsupported types and are not modelled.",
+ "modelling": "The two functions. In the PR each is fed by an SQS queue through an event source mapping (event_source_mapping in the deleted module calls); the estate lists those queues as dependents. The PR deletes the queues and EventBridge rules too, but SQS and EventBridge are unsupported types, so they cannot be in this plan.",
  "expected": {
-  "outcome": "PASS",
+  "outcome": "REFUSE",
   "signatures": []
  }
 }

@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "dpr-pipeline": {
+   "count": 2,
+   "min_capacity": 2
+  }
+ }
+}

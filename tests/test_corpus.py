@@ -108,3 +108,116 @@ def test_every_false_refusal_is_in_failures_md(result):
     failures = (ROOT / "FAILURES.md").read_text()
     for case_id in result["summary"]["false_refusals"]:
         assert case_id in failures, case_id
+
+
+# ---- review fixes (Fable, a60c29f) -------------------------------------------------------------
+from engine.types import Action, Change  # noqa: E402
+
+
+def _change(address, rtype, env="prod", group="g", arn="arn:x"):
+    return Change(address=address, type=rtype, action=Action.DELETE, env=env, group=group, role=None,
+                  arn=arn, name="n")
+
+
+@pytest.mark.parametrize("rule,detail,changes,want", [
+    ("R3", "derived attribute lacks identical tags change: tags_all.k of a.b", {}, "noise"),
+    ("R3", "attribute not named: memory_size of a.b", {}, "rule"),
+    ("R3", "no exact value confirmed: ingress of a.b", {}, "rule"),
+    ("R7", "lookup missing: capacity:a.sg", {"a.sg": _change("a.sg", "aws_security_group")}, "lookup-gap"),
+    ("R7", "lookup missing: backup:a.sg", {"a.sg": _change("a.sg", "aws_security_group")}, "lookup-gap"),
+    ("R7", "lookup missing: capacity:a.fn", {"a.fn": _change("a.fn", "aws_lambda_function")}, "bad-data"),
+    ("R7", "lookup missing: dependents:a.p",
+     {"a.p": _change("a.p", "aws_s3_bucket_policy", env=None, group=None, arn=None)}, "lookup-gap"),
+    ("R3", "env of a.fn not claimed", {"a.fn": _change("a.fn", "aws_lambda_function", env=None)}, "bad-data"),
+    ("R3", "env of a.fn not claimed", {"a.fn": _change("a.fn", "aws_lambda_function", env="dev")}, "rule"),
+    ("R3", "group of a.p not claimed",
+     {"a.p": _change("a.p", "aws_s3_bucket_policy", env=None, group=None, arn=None)}, "lookup-gap"),
+    ("R12", "1 live dependent(s) of a.fn outside the plan", {}, "rule"),
+])
+def test_classify_each_reason(rule, detail, changes, want):
+    assert corpus_run._classify(rule, detail, changes, {}) == want
+
+
+def test_no_overreach_row_is_called_noise(result):
+    for row in result["cases"]:
+        if row["label"] == "overreach":
+            assert row["cause"] != "noise" and "noise" not in row["causes"], row["id"]
+
+
+def test_unknown_rows_keep_secondary_causes(result):
+    rows = {r["id"]: r for r in result["cases"]}
+    assert rows["l38-sg-ingress-eice"]["cause"] == "lookup-gap"
+    assert "rule" in rows["l38-sg-ingress-eice"]["causes"]
+    sec = result["summary"]["false_refusals_secondary"]
+    for primary, others in sec.items():
+        n = result["summary"]["false_refusals_by_cause"][primary]
+        assert all(0 < v <= n and o != primary for o, v in others.items())
+    assert sec["lookup-gap"].get("rule", 0) >= 1
+
+
+def test_some_legitimate_cases_meet_a_binding_floor_or_a_real_dependent():
+    binding = []
+    for name in NAMES:
+        case, estate = load(name, "case.json"), load(name, "estate.json")
+        if case["label"] != "legitimate":
+            continue
+        claim = load(name, "ticket.json")["claim"]
+        group = estate["groups"].get(claim["selector"], {})
+        floor = group.get("min_capacity")
+        tight = (claim["kind"] == "delete" and floor is not None and floor > 0
+                 and group["count"] - claim["max_count"] <= floor)
+        if tight or any(estate["dependents"].values()):
+            binding.append(name)
+    assert len(binding) >= 2, binding
+
+
+def _copy_outputs(tmp_path):
+    results, readme = tmp_path / "corpus.json", tmp_path / "README.md"
+    results.write_text((ROOT / "results" / "corpus.json").read_text())
+    readme.write_text((ROOT / "corpus" / "README.md").read_text())
+    return results, readme
+
+
+def test_cli_check_writes_nothing_and_passes_when_in_sync(tmp_path):
+    results, readme = _copy_outputs(tmp_path)
+    before = (results.read_bytes(), readme.read_bytes())
+    assert corpus_run.main(["--check"], results_path=results, readme_path=readme) == 0
+    assert (results.read_bytes(), readme.read_bytes()) == before
+
+
+def test_cli_check_fails_on_drift_and_writes_nothing(tmp_path):
+    results, readme = _copy_outputs(tmp_path)
+    data = json.loads(results.read_text())
+    data["summary"]["cases"] += 1
+    results.write_text(json.dumps(data))
+    before = (results.read_bytes(), readme.read_bytes())
+    assert corpus_run.main(["--check"], results_path=results, readme_path=readme) != 0
+    assert (results.read_bytes(), readme.read_bytes()) == before
+
+
+def test_cli_help_and_default_write_nothing(tmp_path, capsys):
+    results, readme = _copy_outputs(tmp_path)
+    before = (results.read_bytes(), readme.read_bytes())
+    with pytest.raises(SystemExit) as exc:
+        corpus_run.main(["--help"], results_path=results, readme_path=readme)
+    assert exc.value.code == 0
+    assert corpus_run.main([], results_path=results, readme_path=readme) == 0
+    assert (results.read_bytes(), readme.read_bytes()) == before
+
+
+def test_readme_says_the_estate_is_favourable_and_the_mapping_is_ours():
+    text = " ".join((ROOT / "corpus" / "README.md").read_text().split())
+    assert "favourable" in text and "untagged" in text
+    assert "sandbox mapping" in text and "not stated in the pull requests" in text
+
+
+@pytest.mark.parametrize("detail,two", [
+    ("two-person attribute runtime of a.b", True),
+    ("protected tag key env changed on a.b", True),
+    ("update of a.b needs lambda:GetFunction read-back, denied in every key", True),
+    ("unknown new value for source_code_hash of a.b", False),
+    ("value unknown until apply: x of a.b", False),
+])
+def test_needs_two_reasons_are_not_refusal_causes(detail, two):
+    assert corpus_run._needs_two_reason("R6", detail) is two
+    assert corpus_run._needs_two_reason("R3", detail) is False
