@@ -1,0 +1,19 @@
+{
+ "title": "Raise the payment-load Lambda timeout to 15 minutes",
+ "body": "The payment-load function needs up to 15 minutes to finish a run; 120 seconds is too short.\n\nSet timeout to 900 on 1 Lambda function in group payment-load in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "payment-load",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "timeout"
+  ],
+  "attribute_values": {
+   "timeout": 900
+  }
+ }
+}

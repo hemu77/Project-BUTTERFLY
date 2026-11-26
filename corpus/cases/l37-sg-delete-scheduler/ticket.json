@@ -1,0 +1,14 @@
+{
+ "title": "Remove the scheduler security group",
+ "body": "The standalone scheduler service is gone; the cron scheduler runs inside the drain.\n\nDelete 1 security group in group scheduler in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_security_group",
+  "selector": "scheduler",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

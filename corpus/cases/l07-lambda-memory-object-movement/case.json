@@ -1,0 +1,14 @@
+{
+ "id": "l07-lambda-memory-object-movement",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/17185",
+  "title": "Trimmed lambda memory use after observing live behaviour",
+  "merged_at": "2026-06-15T13:27:16Z"
+ },
+ "modelling": "The two functions whose memory_size the diff lowers from 512 to 256.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "www-origin": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "nagware": {
+   "count": 1,
+   "min_capacity": 1
+  }
+ }
+}

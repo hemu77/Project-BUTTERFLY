@@ -1,0 +1,14 @@
+{
+ "title": "Delete the empty digger state bucket",
+ "body": "It holds no objects, versions or delete markers.\n\nDelete 1 S3 bucket in group digger in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_s3_bucket",
+  "selector": "digger",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "l36-sg-delete-kpmg-ithc",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/20155",
+  "title": "SRE-173: Remove KPMG ITHC security groups from ccms-ebs",
+  "merged_at": "2026-11-05T12:16:04Z"
+ },
+ "modelling": "The three security groups; preproduction modelled as staging. Ingress rule resources are unsupported and not modelled.",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "l39-lifecycle-retention-90-days",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/fabricetriboix/eurus-aws/pull/197",
+  "title": "fix(bootstrap): Fix bug in S3 lifecycle rules",
+  "merged_at": "2026-11-25T21:04:05Z"
+ },
+ "modelling": "The two lifecycle configurations, 365 to 90 days. The PR's removal of filter = {} is a module input fix and is not modelled. Lifecycle configurations carry no tags.",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ }
+}

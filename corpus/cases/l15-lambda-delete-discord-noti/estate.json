@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "discord-noti": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

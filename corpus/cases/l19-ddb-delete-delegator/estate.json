@@ -1,0 +1,17 @@
+{
+ "backups": {
+  "bf-fc-delegator-allow-list": {
+   "pitr": true
+  },
+  "bf-fc-delegator-provider-info": {
+   "pitr": true
+  }
+ },
+ "dependents": {},
+ "groups": {
+  "delegator": {
+   "count": 2,
+   "min_capacity": 0
+  }
+ }
+}

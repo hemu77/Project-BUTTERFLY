@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "file-transfer": {
+   "count": 2,
+   "min_capacity": 0
+  }
+ }
+}

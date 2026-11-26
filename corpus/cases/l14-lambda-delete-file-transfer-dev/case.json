@@ -1,0 +1,14 @@
+{
+ "id": "l14-lambda-delete-file-transfer-dev",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/17727",
+  "title": "chore: remove unused file transfer Lambda resources",
+  "merged_at": "2026-07-10T13:49:09Z"
+ },
+ "modelling": "The two functions. EventBridge rules and SQS queues the PR also removes are unsupported types and are not modelled.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

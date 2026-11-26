@@ -1,0 +1,14 @@
+{
+ "title": "Remove the KPMG ITHC security groups",
+ "body": "ITHC testing is complete, so the scanner access is no longer needed.\n\nDelete 3 security groups in group kpmg-ithc in staging.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_security_group",
+  "selector": "kpmg-ithc",
+  "max_count": 3,
+  "env": [
+   "staging"
+  ],
+  "attributes": []
+ }
+}

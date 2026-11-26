@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "song-order": {
+   "count": 2,
+   "min_capacity": 2
+  }
+ }
+}

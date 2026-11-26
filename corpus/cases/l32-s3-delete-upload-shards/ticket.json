@@ -1,0 +1,14 @@
+{
+ "title": "Remove the unused upload-shards bucket",
+ "body": "Nothing has written shards here since the upload store was removed.\n\nDelete 1 S3 bucket in group upload-shards in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_s3_bucket",
+  "selector": "upload-shards",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

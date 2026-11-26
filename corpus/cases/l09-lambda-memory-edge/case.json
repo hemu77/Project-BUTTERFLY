@@ -1,0 +1,14 @@
+{
+ "id": "l09-lambda-memory-edge",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/hearchco/infra/pull/27",
+  "title": "fix(lambda@edge): decrease memory since it's not needed",
+  "merged_at": "2024-05-15T00:03:59Z"
+ },
+ "modelling": "The Lambda@Edge function (us-east-1), memory default 1769 to 885 as in the diff.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "id": "l38-sg-ingress-eice",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/braintrustdata/terraform-aws-braintrust-data-plane/pull/322",
+  "title": "Remove ineffective open port 22 ingress on EICE security group",
+  "merged_at": "2026-08-12T04:12:06Z"
+ },
+ "modelling": "One security group, ingress = [] as in the diff. An empty list cannot be grounded as a typed value, so the claim names the attribute without a value.",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ }
+}

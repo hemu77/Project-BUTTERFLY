@@ -1,0 +1,14 @@
+{
+ "id": "l10-lambda-tag-ssc-cbrid",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/cds-snc/terraform-modules/pull/868",
+  "title": "Adding core services tags for Lambda module",
+  "merged_at": "2026-06-05T14:11:09Z"
+ },
+ "modelling": "One function using the module; the module's common_tags gains ssc_cbrid = 22DH (its default value).",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}
