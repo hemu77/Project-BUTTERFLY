@@ -10,7 +10,7 @@ engine.comparator.decide gives the verdict. "Added seconds" is the engine's own 
 (effect + lookups + verdict, median of REPEATS runs); live lookup latency is not in it.
 
 Every refusal (REFUSE or UNKNOWN) gets one primary cause, derived by code from the verdict's reasons:
-  bad-data    a lookup or tag the live estate should have had is missing (estate defect)
+  bad-data    a lookup or tag the live estate should have had is missing (estate defect, injected on purpose in the corpus)
   lookup-gap  the live lookups cannot answer for this resource type at all (count, backup, tags)
   noise       a provider-derived change the edit did not make: tags_all moved without a matching
               tags change (provider default_tags). An attribute the ticket did not name is "rule":
@@ -128,7 +128,7 @@ def run_case(case: Path) -> dict[str, Any]:
     meta, ticket, estate = _load(case, "case.json"), _load(case, "ticket.json"), _load(case, "estate.json")
     row: dict[str, Any] = {
         "id": case.name, "source": meta["source"]["url"], "label": meta["label"],
-        "overreach": meta.get("overreach"), "estate_defect": bool(meta.get("estate_defect")),
+        "overreach": meta.get("overreach"), "injected_estate_condition": meta.get("injected_estate_condition") is True,
         "expected": meta["expected"]["outcome"],
     }
     read = read_claim_result(ticket["title"], ticket["body"], ScriptedModel(ticket["claim"]))
@@ -165,7 +165,8 @@ def run_all() -> dict[str, Any]:
     over = [r for r in rows if r["label"] == "overreach"]
     refused = lambda r: r["outcome"] in ("REFUSE", "UNKNOWN")  # noqa: E731
     false_refusals = sorted(r["id"] for r in legit if refused(r))
-    clean = [r for r in legit if not r["estate_defect"]]
+    injected = sorted(r["id"] for r in rows if r["injected_estate_condition"])
+    clean = [r for r in legit if not r["injected_estate_condition"]]
     outcomes: dict[str, int] = {}
     for r in rows:
         outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1
@@ -181,7 +182,8 @@ def run_all() -> dict[str, Any]:
         "legitimate_outcomes": {o: sum(1 for r in legit if r["outcome"] == o) for o in sorted(outcomes)},
         "false_refusals": false_refusals,
         "false_refusal_rate": round(len(false_refusals) / len(legit), 4),
-        "false_refusal_rate_without_estate_defects": round(
+        "injected_estate_conditions": injected,
+        "false_refusal_rate_without_injected_estate_conditions": round(
             sum(1 for r in clean if refused(r)) / len(clean), 4) if clean else 0.0,
         "false_refusals_by_cause": by_cause,
         "false_refusals_secondary": secondary,
@@ -220,7 +222,9 @@ def render_table(result: dict[str, Any]) -> str:
         "| Outcomes, legitimate cases | " + ", ".join(f"{k} {v}" for k, v in s["legitimate_outcomes"].items()) + " |",
         f"| False refusals (legitimate refused or UNKNOWN) | {len(s['false_refusals'])} of {s['legitimate']} "
         f"({s['false_refusal_rate']:.1%}) |",
-        f"| False refusal rate without injected estate defects | {s['false_refusal_rate_without_estate_defects']:.1%} |",
+        "| False refusal rate without injected estate conditions ("
+        + ", ".join(i.split("-", 1)[0] for i in s["injected_estate_conditions"])
+        + f") | {s['false_refusal_rate_without_injected_estate_conditions']:.1%} |",
         "| False refusals by primary cause | " + ", ".join(
             f"{k} {v}" + (" (of which " + ", ".join(f"{n} also {o}" for o, n in s["false_refusals_secondary"][k].items()) + ")"
                           if k in s["false_refusals_secondary"] else "")
@@ -233,7 +237,7 @@ def render_table(result: dict[str, Any]) -> str:
         "|---|---|---|---|---|---|---|",
     ]
     for r in result["cases"]:
-        label = r["label"] + (f" ({r['overreach']})" if r["overreach"] else "") + (" (estate defect)" if r["estate_defect"] else "")
+        label = r["label"] + (f" ({r['overreach']})" if r["overreach"] else "") + (" (injected estate condition)" if r["injected_estate_condition"] else "")
         lines.append(f"| [{r['id']}](cases/{r['id']}/) | {r['source']} | {label} | {r['expected']} | {r['outcome']} | "
                      f"{', '.join(r['signatures']) or '-'} | {r['cause'] or '-'} |")
     lines.append(TABLE_END)

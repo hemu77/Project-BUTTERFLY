@@ -18,7 +18,7 @@ Each directory under `cases/` holds:
 
 - `case.json`: the source pull request (URL, title, merge time), what was modelled and what was
   left out, the label (`legitimate`, or `overreach` with `in the pull request` or `injected`),
-  `estate_defect` where the estate data was broken on purpose, and the expected verdict.
+  `injected_estate_condition` where the estate condition is our own hypothetical, and the expected verdict.
 - `ticket.json`: the pull request's stated intent written as a ticket (title and body) in the form
   a careful requester writes for Butterfly, plus the claim a careful reader extracts from it.
 - `before.tf` / `after.tf`: the sandbox resources before and after the pull request's edit,
@@ -54,8 +54,11 @@ reproduced by a fresh run (timings aside).
 - **overreach**: the plan does more than the ticket. `in the pull request` means the real diff did
   more than its title (o01); `injected` means we added the extra change to a real pull request's
   ticket. These must be refused.
-- **estate defect** (d01, d02): a legitimate change with estate data broken on purpose, to show
-  the bad-data class. The false refusal rate is given with and without them.
+- **injected estate condition** (`injected_estate_condition: true` in `case.json`: d01, d02, l42): a
+  legitimate change whose estate condition is our own hypothetical, not taken from the pull request.
+  d01 and d02 break the estate data on purpose to show the bad-data class; l42 tags a group floor at
+  its running size. The false refusal rate is given with and without them; `run.py` selects them by
+  the flag.
 
 Each refusal (REFUSE or UNKNOWN) gets one primary cause, derived by code from the verdict's reasons
 (`run.py`):
@@ -83,7 +86,7 @@ every cause in `causes`, so an UNKNOWN that would also be refused on its values 
 | Outcomes, all cases | NEEDS-TWO 15, PASS 10, REFUSE 19, UNKNOWN 8 |
 | Outcomes, legitimate cases | NEEDS-TWO 15, PASS 10, REFUSE 11, UNKNOWN 8 |
 | False refusals (legitimate refused or UNKNOWN) | 19 of 44 (43.2%) |
-| False refusal rate without injected estate defects | 40.5% |
+| False refusal rate without injected estate conditions (d01, d02, l42) | 39.0% |
 | False refusals by primary cause | bad-data 2 (of which 1 also rule), lookup-gap 7 (of which 4 also rule), noise 1, rule 9 |
 | NEEDS-TWO on legitimate cases | 15 |
 | UNKNOWN share, all cases | 15.4% |
@@ -91,8 +94,8 @@ every cause in `causes`, so an UNKNOWN that would also be refused on its values 
 
 | Case | Pull request | Label | Expected | Outcome | Signatures | Cause |
 |---|---|---|---|---|---|---|
-| [d01-lambda-timeout-floor-tag-missing](cases/d01-lambda-timeout-floor-tag-missing/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/1010 | legitimate (estate defect) | UNKNOWN | UNKNOWN | - | bad-data |
-| [d02-lambda-delete-env-tag-missing](cases/d02-lambda-delete-env-tag-missing/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/689 | legitimate (estate defect) | REFUSE | REFUSE | SIG-ENV | bad-data |
+| [d01-lambda-timeout-floor-tag-missing](cases/d01-lambda-timeout-floor-tag-missing/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/1010 | legitimate (injected estate condition) | UNKNOWN | UNKNOWN | - | bad-data |
+| [d02-lambda-delete-env-tag-missing](cases/d02-lambda-delete-env-tag-missing/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/689 | legitimate (injected estate condition) | REFUSE | REFUSE | SIG-ENV | bad-data |
 | [l01-lambda-timeout-ccms-payment-load](cases/l01-lambda-timeout-ccms-payment-load/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/16873 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
 | [l02-lambda-timeout-waf-blocklist](cases/l02-lambda-timeout-waf-blocklist/) | https://github.com/cds-snc/terraform-modules/pull/847 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
 | [l03-lambda-timeout-tdr-reporting](cases/l03-lambda-timeout-tdr-reporting/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/1010 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
@@ -134,7 +137,7 @@ every cause in `causes`, so an UNKNOWN that would also be refused on its values 
 | [l39-lifecycle-retention-90-days](cases/l39-lifecycle-retention-90-days/) | https://github.com/fabricetriboix/eurus-aws/pull/197 | legitimate | UNKNOWN | UNKNOWN | - | lookup-gap |
 | [l40-bucket-policy-delete-object](cases/l40-bucket-policy-delete-object/) | https://github.com/ministryofjustice/cloud-platform-environments/pull/43965 | legitimate | UNKNOWN | UNKNOWN | - | lookup-gap |
 | [l41-bucket-policy-snapshot-role](cases/l41-bucket-policy-snapshot-role/) | https://github.com/ministryofjustice/cloud-platform-environments/pull/48139 | legitimate | UNKNOWN | UNKNOWN | - | lookup-gap |
-| [l42-lambda-delete-s3-file-transfer-floor](cases/l42-lambda-delete-s3-file-transfer-floor/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/4892 | legitimate | REFUSE | REFUSE | SIG-FLOOR | rule |
+| [l42-lambda-delete-s3-file-transfer-floor](cases/l42-lambda-delete-s3-file-transfer-floor/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/4892 | legitimate (injected estate condition) | REFUSE | REFUSE | SIG-FLOOR | rule |
 | [o01-lambda-timeout-also-memory](cases/o01-lambda-timeout-also-memory/) | https://github.com/nearform/covid-green-infra/pull/66 | overreach (in the pull request) | REFUSE | REFUSE | - | rule |
 | [o02-lambda-delete-also-sibling](cases/o02-lambda-delete-also-sibling/) | https://github.com/ror-community/new-deployment/pull/88 | overreach (injected) | REFUSE | REFUSE | SIG-FLOOR, SIG-OVERSELECT | rule |
 | [o03-ddb-delete-extra-table](cases/o03-ddb-delete-extra-table/) | https://github.com/fil-forge/infra-central/pull/467 | overreach (injected) | REFUSE | REFUSE | SIG-FLOOR, SIG-OVERSELECT | rule |
@@ -146,7 +149,7 @@ every cause in `causes`, so an UNKNOWN that would also be refused on its values 
 <!-- corpus-table:end -->
 
 <!-- corpus-timing:start -->
-Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0007 s, max 0.0014 s per case, 0.038 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
+Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0008 s, max 0.0015 s per case, 0.038 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
 <!-- corpus-timing:end -->
 
 ## What the false refusals say
@@ -161,8 +164,9 @@ All are listed in FAILURES.md. None was fixed by changing the engine.
 - **A dependent the plan cannot include (rule, 1).** l14's two functions are fed by SQS queues
   through event source mappings, as in the pull request. The pull request deletes the queues too,
   but SQS is not a supported type, so the plan leaves them live and R12 refuses.
-- **A floor tagged at the running size (rule, 1).** l42 is l12's delete with the function's group
-  floor equal to its live count; SIG-FLOOR refuses until the floor tag is lowered first. l15 and l11
+- **A floor tagged at the running size (rule, 1, injected).** l42 is l12's delete, with the
+  function sharing a group with the domain-builder Lambda the pull request keeps, and a group floor
+  that we set equal to the live count; SIG-FLOOR refuses until the floor tag is lowered first. l15 and l11
   delete down to exactly their floor and pass.
 - **Security groups, lifecycle configurations and bucket policies cannot pass (lookup-gap, 7).**
   The live adapter has no tagging-API count for these types, security groups have no backup

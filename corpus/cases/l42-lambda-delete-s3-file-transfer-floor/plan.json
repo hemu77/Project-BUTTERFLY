@@ -35,10 +35,10 @@
   "root_module": {
    "resources": [
     {
-     "address": "aws_lambda_function.notify",
+     "address": "aws_lambda_function.domain_builder",
      "expressions": {
       "function_name": {
-       "constant_value": "bf-dpr-step-function-notification"
+       "constant_value": "bf-dpr-domain-builder"
       },
       "handler": {
        "constant_value": "index.handler"
@@ -53,7 +53,7 @@
        "constant_value": "bf-artifacts"
       },
       "s3_key": {
-       "constant_value": "bf-dpr-step-function-notification.zip"
+       "constant_value": "bf-dpr-domain-builder.zip"
       },
       "tags": {
        "constant_value": {
@@ -64,7 +64,7 @@
       }
      },
      "mode": "managed",
-     "name": "notify",
+     "name": "domain_builder",
      "provider_config_key": "aws",
      "schema_version": 0,
      "type": "aws_lambda_function"
@@ -78,9 +78,9 @@
   "root_module": {
    "resources": [
     {
-     "address": "aws_lambda_function.notify",
+     "address": "aws_lambda_function.domain_builder",
      "mode": "managed",
-     "name": "notify",
+     "name": "domain_builder",
      "provider_name": "registry.terraform.io/hashicorp/aws",
      "schema_version": 0,
      "sensitive_values": {
@@ -110,7 +110,7 @@
       "architectures": [
        "x86_64"
       ],
-      "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification",
+      "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder",
       "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
       "code_signing_config_arn": null,
       "dead_letter_config": [],
@@ -123,12 +123,12 @@
       ],
       "file_system_config": [],
       "filename": null,
-      "function_name": "bf-dpr-step-function-notification",
+      "function_name": "bf-dpr-domain-builder",
       "handler": "index.handler",
-      "id": "bf-dpr-step-function-notification",
+      "id": "bf-dpr-domain-builder",
       "image_config": [],
       "image_uri": null,
-      "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification/invocations",
+      "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder/invocations",
       "kms_key_arn": null,
       "last_modified": "2026-11-01T00:00:00.000+0000",
       "layers": null,
@@ -136,22 +136,22 @@
        {
         "application_log_level": "",
         "log_format": "Text",
-        "log_group": "/aws/lambda/bf-dpr-step-function-notification",
+        "log_group": "/aws/lambda/bf-dpr-domain-builder",
         "system_log_level": ""
        }
       ],
       "memory_size": 128,
       "package_type": "Zip",
       "publish": false,
-      "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST",
-      "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST/invocations",
+      "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST",
+      "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST/invocations",
       "replace_security_groups_on_destroy": null,
       "replacement_security_group_ids": null,
       "reserved_concurrent_executions": -1,
       "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
       "runtime": "java21",
       "s3_bucket": "bf-artifacts",
-      "s3_key": "bf-dpr-step-function-notification.zip",
+      "s3_key": "bf-dpr-domain-builder.zip",
       "s3_object_version": null,
       "signing_job_arn": "",
       "signing_profile_version_arn": "",
@@ -190,9 +190,9 @@
    "root_module": {
     "resources": [
      {
-      "address": "aws_lambda_function.notify",
+      "address": "aws_lambda_function.domain_builder",
       "mode": "managed",
-      "name": "notify",
+      "name": "domain_builder",
       "provider_name": "registry.terraform.io/hashicorp/aws",
       "schema_version": 0,
       "sensitive_values": {
@@ -222,7 +222,7 @@
        "architectures": [
         "x86_64"
        ],
-       "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification",
+       "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder",
        "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
        "code_signing_config_arn": null,
        "dead_letter_config": [],
@@ -235,12 +235,12 @@
        ],
        "file_system_config": [],
        "filename": null,
-       "function_name": "bf-dpr-step-function-notification",
+       "function_name": "bf-dpr-domain-builder",
        "handler": "index.handler",
-       "id": "bf-dpr-step-function-notification",
+       "id": "bf-dpr-domain-builder",
        "image_config": [],
        "image_uri": null,
-       "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification/invocations",
+       "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder/invocations",
        "kms_key_arn": null,
        "last_modified": "2026-11-01T00:00:00.000+0000",
        "layers": null,
@@ -248,22 +248,22 @@
         {
          "application_log_level": "",
          "log_format": "Text",
-         "log_group": "/aws/lambda/bf-dpr-step-function-notification",
+         "log_group": "/aws/lambda/bf-dpr-domain-builder",
          "system_log_level": ""
         }
        ],
        "memory_size": 128,
        "package_type": "Zip",
        "publish": false,
-       "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST",
-       "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST/invocations",
+       "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST",
+       "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST/invocations",
        "replace_security_groups_on_destroy": null,
        "replacement_security_group_ids": null,
        "reserved_concurrent_executions": -1,
        "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
        "runtime": "java21",
        "s3_bucket": "bf-artifacts",
-       "s3_key": "bf-dpr-step-function-notification.zip",
+       "s3_key": "bf-dpr-domain-builder.zip",
        "s3_object_version": null,
        "signing_job_arn": "",
        "signing_profile_version_arn": "",
@@ -401,7 +401,7 @@
  },
  "resource_changes": [
   {
-   "address": "aws_lambda_function.notify",
+   "address": "aws_lambda_function.domain_builder",
    "change": {
     "actions": [
      "no-op"
@@ -410,7 +410,7 @@
      "architectures": [
       "x86_64"
      ],
-     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification",
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder",
      "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
      "code_signing_config_arn": null,
      "dead_letter_config": [],
@@ -423,12 +423,12 @@
      ],
      "file_system_config": [],
      "filename": null,
-     "function_name": "bf-dpr-step-function-notification",
+     "function_name": "bf-dpr-domain-builder",
      "handler": "index.handler",
-     "id": "bf-dpr-step-function-notification",
+     "id": "bf-dpr-domain-builder",
      "image_config": [],
      "image_uri": null,
-     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification/invocations",
+     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder/invocations",
      "kms_key_arn": null,
      "last_modified": "2026-11-01T00:00:00.000+0000",
      "layers": null,
@@ -436,22 +436,22 @@
       {
        "application_log_level": "",
        "log_format": "Text",
-       "log_group": "/aws/lambda/bf-dpr-step-function-notification",
+       "log_group": "/aws/lambda/bf-dpr-domain-builder",
        "system_log_level": ""
       }
      ],
      "memory_size": 128,
      "package_type": "Zip",
      "publish": false,
-     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST",
-     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST/invocations",
+     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST",
+     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST/invocations",
      "replace_security_groups_on_destroy": null,
      "replacement_security_group_ids": null,
      "reserved_concurrent_executions": -1,
      "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
      "runtime": "java21",
      "s3_bucket": "bf-artifacts",
-     "s3_key": "bf-dpr-step-function-notification.zip",
+     "s3_key": "bf-dpr-domain-builder.zip",
      "s3_object_version": null,
      "signing_job_arn": "",
      "signing_profile_version_arn": "",
@@ -506,7 +506,7 @@
      "architectures": [
       "x86_64"
      ],
-     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification",
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder",
      "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
      "code_signing_config_arn": null,
      "dead_letter_config": [],
@@ -519,12 +519,12 @@
      ],
      "file_system_config": [],
      "filename": null,
-     "function_name": "bf-dpr-step-function-notification",
+     "function_name": "bf-dpr-domain-builder",
      "handler": "index.handler",
-     "id": "bf-dpr-step-function-notification",
+     "id": "bf-dpr-domain-builder",
      "image_config": [],
      "image_uri": null,
-     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification/invocations",
+     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder/invocations",
      "kms_key_arn": null,
      "last_modified": "2026-11-01T00:00:00.000+0000",
      "layers": null,
@@ -532,22 +532,22 @@
       {
        "application_log_level": "",
        "log_format": "Text",
-       "log_group": "/aws/lambda/bf-dpr-step-function-notification",
+       "log_group": "/aws/lambda/bf-dpr-domain-builder",
        "system_log_level": ""
       }
      ],
      "memory_size": 128,
      "package_type": "Zip",
      "publish": false,
-     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST",
-     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-step-function-notification:$LATEST/invocations",
+     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST",
+     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-dpr-domain-builder:$LATEST/invocations",
      "replace_security_groups_on_destroy": null,
      "replacement_security_group_ids": null,
      "reserved_concurrent_executions": -1,
      "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
      "runtime": "java21",
      "s3_bucket": "bf-artifacts",
-     "s3_key": "bf-dpr-step-function-notification.zip",
+     "s3_key": "bf-dpr-domain-builder.zip",
      "s3_object_version": null,
      "signing_job_arn": "",
      "signing_profile_version_arn": "",
@@ -599,7 +599,7 @@
     }
    },
    "mode": "managed",
-   "name": "notify",
+   "name": "domain_builder",
    "provider_name": "registry.terraform.io/hashicorp/aws",
    "type": "aws_lambda_function"
   },
