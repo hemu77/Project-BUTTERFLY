@@ -30,7 +30,7 @@ from engine.signatures import (
 )
 from engine.types import Action, BackupStatus, Change, Claim, Outcome
 from minter.ledger import APPLY_OUTCOMES, RETENTION, DogfoodLog, MemoryStore, verify_markdown
-from minter.runner import DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner
+from minter.runner import DOGFOOD_PASS_MISSING, DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner
 from tests.test_runner import CONFIRMATION, HASH, Scenario
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +64,9 @@ class CountingLog:
         if self.fail:
             raise ConnectionError("S3 unavailable")
         return self.log.append(ticket_hash, plan_hash, outcome, now)
+
+    def entries(self):
+        return self.log.entries()
 
 
 @pytest.fixture
@@ -227,6 +230,25 @@ def test_apply_refused_before_the_key_writes_no_apply_entry(scenario):
     with pytest.raises(RunRefused):
         scenario.runner().apply(nonce, scenario.source)
     assert [c[2] for c in scenario.dogfood.calls] == ["PASS"]
+
+
+@pytest.mark.parametrize("damage", ["overwrite_seq0", "delete_pass", "log_emptied", "pass_superseded"])
+def test_apply_rechecks_the_chain_and_its_pass_entry_before_the_key(scenario, damage):
+    nonce = scenario.authorize()
+    if damage == "overwrite_seq0":
+        scenario.dogfood.store.simulate_overwrite("dogfood/00000000.json", b'{"seq":0}')
+    elif damage == "delete_pass":
+        scenario.dogfood.store.simulate_delete_marker("dogfood/00000000.json")
+    elif damage == "log_emptied":  # a verifying chain that no longer holds this PASS
+        scenario.dogfood.store = MemoryStore()
+        scenario.dogfood.log = DogfoodLog(scenario.dogfood.store)
+    else:  # the newest entry for this ticket and plan is no longer the PASS
+        scenario.dogfood.log.append("a" * 64, HASH, "APPLIED", scenario.now)
+    calls = list(scenario.dogfood.calls)
+    with pytest.raises(RunRefused, match=f"^{DOGFOOD_PASS_MISSING}$"):
+        scenario.runner().apply(nonce, scenario.source)
+    assert scenario.issued == scenario.applied == []
+    assert scenario.dogfood.calls == calls  # nothing appended to a log that no longer holds the PASS
 
 
 def test_runner_requires_an_explicit_dogfood_choice(scenario):
