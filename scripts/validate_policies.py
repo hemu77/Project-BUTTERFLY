@@ -1,7 +1,7 @@
-"""WP5: validate every policy Butterfly writes with IAM Access Analyzer ValidatePolicy.
+"""WP5: validate representative gate policies with IAM Access Analyzer ValidatePolicy.
 
-Offline by default: renders, with no AWS call, every policy document the builder and the infra produce
-and prints one line per document. Sources:
+Offline by default. Prints one line per document for the inventory below. The separate dogfood bucket policy
+and policies created by other spike setup scripts are outside this inventory. Sources:
   replay      each replay's fix plan (replays/*/fix.plan.json) through the real verdict, then
               minter.policy.build_policy (session policy)
   attack      each WP7 positive control (attacks.cases.CONTROLS) through attacks.run.run_case, i.e. the
@@ -276,13 +276,18 @@ def validate_one(client: Any, entry: dict) -> list[dict]:
     findings, token, pages = [], None, 0
     while True:
         resp = client.validate_policy(**kw, **({"nextToken": token} if token else {}))
-        for f in resp.get("findings", []):
+        page = resp["findings"]  # required, including when no findings were returned
+        if not isinstance(page, list):
+            raise ValueError("ValidatePolicy findings must be a list")
+        for f in page:
             findings.append({k: f.get(k) for k in ("findingType", "issueCode", "findingDetails", "learnMoreLink",
                                                    "locations")})
         token = resp.get("nextToken")
         pages += 1
-        if not token:
+        if "nextToken" not in resp:
             return findings
+        if not isinstance(token, str) or not token:
+            raise ValueError("invalid ValidatePolicy nextToken")
         if pages >= 100:
             raise RuntimeError("ValidatePolicy pagination did not end")
 
@@ -305,7 +310,8 @@ def validate_all(client: Any, entries: list[dict]) -> dict:
             t = f.get("findingType")
             t = t if isinstance(t, str) and t else "MISSING_OR_INVALID"
             counts[t] = counts.get(t, 0) + 1
-    failing = [r["id"] for r in rows if any(f.get("findingType") not in PASSING_TYPES for f in r["findings"] or ())]
+    failing = [r["id"] for r in rows if any(not isinstance(f["findingType"], str) or
+                                            f["findingType"] not in PASSING_TYPES for f in r["findings"] or ())]
     return {"rule": "pass when every finding of every document is WARNING or SUGGESTION (so zero ERROR, zero "
                     "SECURITY_WARNING and no missing or unrecognised findingType) and no call fails",
             "documents": len(rows), "finding_counts": counts, "failing_documents": failing,
@@ -378,7 +384,7 @@ def main(argv: list[str] | None = None, *, client_factory: Callable[[], Any] | N
     _write_new(out, result)
     for r in result["policies"]:
         for f in r["findings"] or ():
-            print(f"{f['findingType']:<16} {f['issueCode']:<40} {r['id']}")
+            print(f"{str(f['findingType']):<16} {str(f['issueCode']):<40} {r['id']}")
         if r.get("error"):
             print(f"{'CALL FAILED':<16} {r['error']:<40} {r['id']}")
     print(f"findings {result['finding_counts']}; pass {result['pass']} -> {out}")

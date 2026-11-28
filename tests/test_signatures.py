@@ -351,6 +351,30 @@ def test_comparator_refuses_the_state_bucket_with_sig_self():
     assert v.outcome is Outcome.REFUSE and Signature.SELF in v.signatures
 
 
+def test_configured_state_bucket_matches_name_only_s3_effects():
+    from dataclasses import replace
+    from engine.signatures import is_butterfly_resource, own_resource_patterns
+
+    protected = own_resource_patterns((), "fixture-state")
+    for kind in ("aws_s3_bucket", "aws_s3_bucket_policy", "aws_s3_bucket_lifecycle_configuration"):
+        change = Change("fixture.bucket", kind, Action.CREATE, "test", "pool", None, None, "fixture-state")
+        assert is_butterfly_resource(change, protected)
+        assert not is_butterfly_resource(replace(change, name="fixture-state-copy"), protected)
+
+
+def test_every_mapped_s3_type_matches_the_state_bucket_by_physical_name():
+    from minter import action_map
+    from engine.signatures import is_butterfly_resource, own_resource_patterns
+
+    mapped = {key for value in vars(action_map).values() if isinstance(value, dict)
+              for key in value if isinstance(key, str) and key.startswith("aws_s3_")}
+    assert {"aws_s3_bucket", "aws_s3_bucket_policy", "aws_s3_bucket_lifecycle_configuration"} <= mapped
+    protected = own_resource_patterns((), "fixture-state")
+    for kind in sorted(mapped):
+        change = Change("fixture.bucket", kind, Action.UPDATE, "test", "pool", None, None, "fixture-state")
+        assert is_butterfly_resource(change, protected), kind
+
+
 def test_sig_self_beats_unknown_and_has_one_reason_per_change():
     from engine.comparator import decide
     from engine.types import Outcome

@@ -12,6 +12,8 @@ jobs:
       AWS_ENDPOINT_URL: http://127.0.0.1:9
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Verify every published Dogfood-Head trailer.
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

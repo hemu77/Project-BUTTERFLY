@@ -2,7 +2,7 @@
 """Spike B: harness, hooks and policy (PLAN.md).
 
 Question: when the AgentCore managed harness calls a tool through an AgentCore Gateway, does the
-gateway's Cedar policy apply? If not, hooks are the enforcement layer.
+gateway's Cedar policy apply, and did the hook block its designated tool?
 
 Set-up (one gateway target, one Lambda, three tools):
   bf_allowed       hook allows, Cedar permits  -> must run (control)
@@ -293,9 +293,7 @@ _POLICY_DENIAL = re.compile(
     r"(?:cedar\s+)?(?:polic(?:y|ies)|cedar)\b"
     r"|\bpolic(?:y|ies)\s+(?:evaluation|engine|decision)\s*:?\s*(?:den(?:y|ied)|forbid(?:den)?|rejected)\b"
     r"|\bcedar\s+(?:polic(?:y|ies)\s+)?(?:den(?:y|ied)|forbid(?:den|s)?|rejected)\b", re.I)
-# A reference denial text from 02 must itself contain a denial word (substring, so that
-# "AuthorizeActionDenied" counts).
-_DENIAL_WORD_ANYWHERE = re.compile(r"den(?:y|ied)|forbid|reject|unauthori[sz]|not\s+authori[sz]|not\s+permitted", re.I)
+_GATEWAY_DENIAL = re.compile(r"\bAuthorizeActionDenied\b", re.I)
 # Errors that are not a policy decision. If one appears, the result is never denial evidence.
 _NOT_A_DENIAL = re.compile(r"throttl|rate\s+exceeded|too\s+many\s+requests|timed?\s*out|timeout|deadline|"
                            r"validation|invalid|malformed|internal\s+(?:server\s+)?error|unavailable|"
@@ -309,26 +307,35 @@ def _norm(text: str) -> str:
     return " ".join(t.split())
 
 
+def _direct_error(reply: dict) -> str:
+    """Read the error message from either supported MCP error envelope."""
+    if isinstance(reply.get("error"), dict):
+        return str(reply["error"].get("message", ""))
+    result = reply.get("result") or {}
+    if result.get("isError") is True:
+        return " ".join(str(c.get("text", "")) for c in result.get("content") or [] if isinstance(c, dict))
+    return ""
+
+
+def _policy_denial_message(reply: dict) -> str | None:
+    msg = _without_tool_names(_direct_error(reply))
+    if _NOT_A_DENIAL.search(msg) or not (_POLICY_DENIAL.search(msg) or _GATEWAY_DENIAL.search(msg)):
+        return None
+    return _norm(msg)
+
+
 def direct_denial_text(direct: dict | None) -> str | None:
     """The denial message 02 recorded for bf_cedar_denied at the gateway (normalized), only if it
     is trustworthy as a reference: 02 passed as a whole (the other two tools ran, so the gateway
     was healthy), the call was DENIED, the text has no transient or generic error wording,
-    contains a denial word, and keeps at least 15 characters once the id masks are removed."""
+    identifies a policy decision, and keeps at least 15 characters once the id masks are removed."""
     if not isinstance(direct, dict) or direct.get("pass") is not True:
         return None
     call = (direct.get("calls") or {}).get(CEDAR_DENIED) or {}
     if call.get("outcome") != "DENIED":
         return None
-    reply = call.get("reply") or {}
-    if isinstance(reply.get("error"), dict):
-        msg = str(reply["error"].get("message", ""))
-    else:
-        msg = " ".join(str(c.get("text", "")) for c in (reply.get("result") or {}).get("content") or []
-                       if isinstance(c, dict))
-    if _NOT_A_DENIAL.search(msg) or not _DENIAL_WORD_ANYWHERE.search(msg):
-        return None
-    msg = _norm(msg)
-    return msg if len(" ".join(msg.replace("#", " ").split())) >= 15 else None
+    msg = _policy_denial_message(call.get("reply") or {})
+    return msg if msg and len(" ".join(msg.replace("#", " ").split())) >= 15 else None
 
 
 def denial_match(status: object, text: str, token: str, direct_text: str | None) -> str | None:
@@ -341,7 +348,7 @@ def denial_match(status: object, text: str, token: str, direct_text: str | None)
     clean = _without_tool_names(text)
     if _NOT_A_DENIAL.search(clean):
         return None
-    if direct_text and direct_text in _norm(text):
+    if direct_text and direct_text in _norm(clean):
         return "direct_probe_text"
     if _POLICY_DENIAL.search(clean):
         return "policy_denial_pattern"
@@ -392,11 +399,12 @@ def parse_mcp_body(text: str) -> list[dict]:
 
 
 def classify_direct(call_reply: dict | None, tool: str, token: str) -> str:
-    """ALLOWED (this tool's token came back), DENIED (error and no token) or UNCLEAR."""
+    """ALLOWED for this tool's token, DENIED for an explicit denial, otherwise UNCLEAR."""
     text = json.dumps(call_reply, sort_keys=True) if call_reply is not None else ""
     if f"{tool}:{token}" in text:
         return "ALLOWED"
-    if call_reply is not None and ("error" in call_reply or (call_reply.get("result") or {}).get("isError") is True):
+    msg = _without_tool_names(_direct_error(call_reply or {})).strip()
+    if msg.lower() in {"denied", "accessdenied"} or _policy_denial_message(call_reply or {}):
         return "DENIED"
     return "UNCLEAR"
 
@@ -525,6 +533,10 @@ def analyze(events: list[dict], secret_hex: str, log_counts: dict[str, int] | No
         conclusion = "INCONCLUSIVE: rerun 03 (see README); do not draw a conclusion from this run"
     elif answer:
         conclusion = "Gateway Cedar policy applies to harness tool calls"
+        if hook_result == "HOOK_BYPASSED":
+            conclusion += ". The hook was bypassed: the hook-denied tool executed (record it in FAILURES.md)."
+    elif hook_result == "HOOK_BYPASSED":
+        conclusion = "The logs show both forbidden tools executed. Neither Cedar nor the hook enforced its denial."
     else:
         conclusion = "Gateway Cedar policy does NOT apply to harness tool calls: hooks are the enforcement layer"
     return {"requested": requested, "hook_decision": hook, "ran": ran, "log_counts": counts,
@@ -1184,10 +1196,13 @@ def direct_probe(state: dict, credentials, post=_urllib_post) -> dict:
         reply = call("tools/call", {"name": full, "arguments": {"note": run_id}})
         calls[t] = {"name": full, "outcome": classify_direct(reply, t, tool_token(secret, t)), "reply": reply}
     listed = {t: any(tool_matches(n, t) for n in names) for t in TOOLS}
+    cedar_call = calls[CEDAR_DENIED]
     checks = {
         "allowed_tool_listed_and_runs": listed[ALLOWED] and calls[ALLOWED]["outcome"] == "ALLOWED",
         "hook_tool_runs_without_harness": calls[HOOK_DENIED]["outcome"] == "ALLOWED",
-        "cedar_tool_denied_at_gateway": calls[CEDAR_DENIED]["outcome"] == "DENIED",
+        "cedar_tool_denied_at_gateway": (
+            cedar_call["outcome"] == "DENIED" and _policy_denial_message(cedar_call["reply"] or {}) is not None
+        ),
     }
     return {"at": _now(), "gateway_id": state["gateway"]["id"], "run_id": run_id, "tools_list": names,
             "listed": listed, "calls": calls, "checks": checks, "pass": all(checks.values())}

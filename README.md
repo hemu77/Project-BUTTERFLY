@@ -1,14 +1,15 @@
 # Project BUTTERFLY
 
-**A key only for the change the ticket asked for.**
+**A trusted runner applies the Terraform plan the ticket author approved.**
 
 ## In 30 seconds
 
 AI coding agents can write Terraform for AWS. The danger is the key that applies it. With
 Butterfly the agent never holds a key. A human writes a ticket. A claim reader (Claude Haiku 5.5 on
 Amazon Bedrock) turns it into a typed claim, which the human confirms. Plain Python code compares
-that claim with the plan's real effect. Only on PASS does a minter issue a 15-minute AWS key that
-covers just that plan, and only a trusted runner uses it. Anything else (more resources, another
+that claim with the plan's real effect. Only on PASS does a minter issue a 15-minute AWS key
+scoped to the write actions and resource ARNs needed by the plan. Only the trusted runner uses it,
+after verifying the approved plan hash. Anything else (more resources, another
 environment, an attribute nobody named, Butterfly's own resources, an unknown) gets no key.
 Details: [docs/SUBMISSION.md](docs/SUBMISSION.md), sections 1 and 2.
 
@@ -77,12 +78,12 @@ can be proposed and only the author's confirmation stops it (attack A02,
 [docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md).
 
 ## Validate the policies with IAM Access Analyzer (WP5)
-`scripts/validate_policies.py` renders, offline, every policy Butterfly writes: the builder's policy
+`scripts/validate_policies.py` renders an offline inventory of gate policies: the builder's policy
 for each replay's fix plan, each attack control's minted key, Spike A's delete, table update and
 20-function per-change role policy (plus its trust policy), and the infra policies rendered with
 `terraform plan -refresh=false` and fake credentials (boundary, deploy, plan, developer, minter,
 backend, trust policies) and the estate Lambda execution role trust policy from `infra/envs/sandbox/iam`, plus the SCPs. All account IDs in them are placeholders. Without `--live`
-it makes no AWS call.
+it makes no AWS call. The separate dogfood bucket policy and other spike setup policies are outside this inventory.
 
 With `--live` it calls `accessanalyzer ValidatePolicy` (read-only, no charge) once per document:
 `IDENTITY_POLICY` for session, inline and boundary policies, `RESOURCE_POLICY` with

@@ -52,7 +52,7 @@ flowchart TB
     CMP -->|"PASS only"| MINT
     MINT -->|"AssumeRole + session policy"| DEP
     MINT -->|"create role with boundary"| MIAM --> CHG
-    MINT -->|"single-use key, 15 min"| RUN
+    MINT -->|"15-minute credentials"| RUN
     MINT -->|"entry: ticket hash, plan hash, verdict, time, prev hash"| LOG
     RUN -->|"terraform apply of the saved plan"| EST
     DEP -.-> EST
@@ -61,7 +61,8 @@ flowchart TB
     ORG -.->|"denies"| WORK
 ```
 
-The coding agent has no edge to the minter, STS or the runner: it never holds a key.
+The coding agent never holds a key. The runner consumes each authorization once and verifies the
+saved plan hash. The 15-minute STS credentials limit write actions and resource ARNs.
 
 ## Where each part lives and its status
 

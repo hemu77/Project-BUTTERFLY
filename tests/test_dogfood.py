@@ -30,7 +30,7 @@ from engine.signatures import (
 )
 from engine.types import Action, BackupStatus, Change, Claim, Outcome
 from minter.ledger import APPLY_OUTCOMES, RETENTION, DogfoodLog, MemoryStore, verify_markdown
-from minter.runner import DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner
+from minter.runner import DOGFOOD_PASS_MISSING, DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner
 from tests.test_runner import CONFIRMATION, HASH, Scenario
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +64,9 @@ class CountingLog:
         if self.fail:
             raise ConnectionError("S3 unavailable")
         return self.log.append(ticket_hash, plan_hash, outcome, now)
+
+    def entries(self):
+        return self.log.entries()
 
 
 @pytest.fixture
@@ -227,6 +230,25 @@ def test_apply_refused_before_the_key_writes_no_apply_entry(scenario):
     with pytest.raises(RunRefused):
         scenario.runner().apply(nonce, scenario.source)
     assert [c[2] for c in scenario.dogfood.calls] == ["PASS"]
+
+
+@pytest.mark.parametrize("damage", ["overwrite_seq0", "delete_pass", "log_emptied", "pass_superseded"])
+def test_apply_rechecks_the_chain_and_its_pass_entry_before_the_key(scenario, damage):
+    nonce = scenario.authorize()
+    if damage == "overwrite_seq0":
+        scenario.dogfood.store.simulate_overwrite("dogfood/00000000.json", b'{"seq":0}')
+    elif damage == "delete_pass":
+        scenario.dogfood.store.simulate_delete_marker("dogfood/00000000.json")
+    elif damage == "log_emptied":  # a verifying chain that no longer holds this PASS
+        scenario.dogfood.store = MemoryStore()
+        scenario.dogfood.log = DogfoodLog(scenario.dogfood.store)
+    else:  # the newest entry for this ticket and plan is no longer the PASS
+        scenario.dogfood.log.append("a" * 64, HASH, "APPLIED", scenario.now)
+    calls = list(scenario.dogfood.calls)
+    with pytest.raises(RunRefused, match=f"^{DOGFOOD_PASS_MISSING}$"):
+        scenario.runner().apply(nonce, scenario.source)
+    assert scenario.issued == scenario.applied == []
+    assert scenario.dogfood.calls == calls  # nothing appended to a log that no longer holds the PASS
 
 
 def test_runner_requires_an_explicit_dogfood_choice(scenario):
@@ -529,6 +551,16 @@ def test_head_file_anchors_later_exports(tmp_path, capsys):
     assert _export(tmp_path, store, "--verify-only", "--head-file", str(head)) == 3
     assert head.read_text() == before
     assert not out.exists() or out.unlink() is None
+
+
+@pytest.mark.parametrize("first_run", [False, True])
+def test_head_file_in_a_missing_directory_is_a_clean_refusal(tmp_path, capsys, first_run):
+    store, _, _ = _applied_log()
+    head = tmp_path / "no-such-dir" / "head"
+    args = ["--verify-only", "--head-file", str(head)] + (["--first-run"] if first_run else [])
+    assert _export(tmp_path, store, *args) == 5
+    assert "no-such-dir" in capsys.readouterr().err
+    assert not head.parent.exists()
 
 
 def test_export_needs_a_bucket_or_a_file():
@@ -944,22 +976,27 @@ def test_verify_markdown_docstring_does_not_overclaim():
 
 
 def _git_anchors() -> list[str]:
-    try:
-        r = subprocess.run(["git", "log", "--format=%B"], cwd=ROOT, capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    if r.returncode != 0:
-        return []
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                              timeout=30, check=True).stdout
+
+    if git("rev-parse", "--is-shallow-repository").strip() != "false":
+        raise RuntimeError("complete git history required to verify published Dogfood-Head trailers")
+    history = git("log", "--format=%B")
     return sorted({m.group(1) + ":" + m.group(2) for m in
-                   re.finditer(r"^Dogfood-Head: (\d+) ([a-f0-9]{64})$", r.stdout, re.M)})
+                   re.finditer(r"^Dogfood-Head: (\d+) ([a-f0-9]{64})$", history, re.M)})
 
 
-@pytest.mark.skipif(not (ROOT / "DOGFOOD.md").exists(), reason="no DOGFOOD.md committed yet")
 def test_committed_dogfood_md_verifies_against_every_published_anchor():
-    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
     anchors = _git_anchors()
-    args = ["--verify-file", str(ROOT / "DOGFOOD.md")]
-    args += [x for a in anchors for x in ("--expect-head", a)] or ["--no-anchor"]
+    path = ROOT / "DOGFOOD.md"
+    if not path.is_file():
+        assert not anchors, "published Dogfood-Head requires DOGFOOD.md"
+        pytest.skip("no DOGFOOD.md committed yet")
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    args = ["--verify-file", str(path)]
+    assert anchors, "committed DOGFOOD.md requires a published Dogfood-Head trailer"
+    args += [x for a in anchors for x in ("--expect-head", a)]
     assert export.main(args) == 0
 
 
@@ -1040,3 +1077,97 @@ def test_lib_gate_passes_before_apply(fake_python):
     args = log.read_text().split()
     assert args[args.index("--before-apply") + 1] == "/w.sh" and args[args.index("--label") + 1] == "L"
     assert "--dogfood" in args
+
+
+def test_export_uses_one_verified_snapshot(tmp_path, capsys, monkeypatch):
+    store, log, _ = _applied_log()
+    expected = log.head()
+    orig = store.list_keys
+    reads = []
+
+    def list_once(prefix):
+        reads.append(prefix)
+        if len(reads) > 1:
+            raise OSError("a later read cannot describe the same snapshot")
+        return orig(prefix)
+
+    monkeypatch.setattr(store, "list_keys", list_once)
+    head, out = tmp_path / "head", tmp_path / "DOGFOOD.md"
+    assert _export(tmp_path, store, "--head-file", str(head), "--first-run", "--out", str(out)) == 0
+    assert reads == ["dogfood/"]
+    assert head.read_text().strip() == "{}:{}".format(*expected)
+    trailer = "Dogfood-Head: {} {}".format(*expected)
+    assert out.read_text().splitlines()[-1] == capsys.readouterr().out.splitlines()[-1] == trailer
+
+
+def test_verify_file_enforces_applied_threshold(exported):
+    out, log = exported
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    args = ["--verify-file", str(out), "--expect-head", "{}:{}".format(*log.head()), "--min-applied"]
+    assert export.main([*args, "2"]) == 4
+    assert export.main([*args, "1"]) == 0
+
+
+def test_file_attestation_requires_terminal_anchor(exported):
+    out, log = exported
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    earlier = (1, log.entries()[0]["entry_hash"])
+    assert verify_markdown(out.read_text(), expect_head=earlier)[0] is False
+    args = ["--verify-file", str(out), "--expect-head", "{}:{}".format(*earlier)]
+    assert export.main(args) == 3
+    assert export.main([*args, "--expect-head", "{}:{}".format(*log.head())]) == 0
+
+
+def test_overlapping_exports_cannot_roll_back_stored_head(tmp_path, monkeypatch):
+    store, log, add = _applied_log()
+    head = tmp_path / "head"
+    head.write_text("{}:{}\n".format(*log.head()))
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    write_atomic = export._write_atomic
+    args = ["--bucket", "b", "--verify-only", "--head-file", str(head)]
+    nested = []
+
+    def overlap(path, text):
+        if not nested:
+            nested.append(None)
+            add("b", "2", "REFUSE")
+            nested[0] = export.main(args, store=store)
+        write_atomic(path, text)
+
+    monkeypatch.setattr(export, "_write_atomic", overlap)
+    assert export.main(args, store=store) == 0
+    assert nested == [5]  # overlapping exporter retries instead of superseding a pending write
+    assert export.main(args, store=store) == 0
+    assert head.read_text().strip() == "{}:{}".format(*log.head())
+
+
+@pytest.mark.parametrize("shallow", [True, False])
+def test_anchor_discovery_fails_closed_on_incomplete_history(shallow, monkeypatch):
+    def git(cmd, **kw):
+        if "--is-shallow-repository" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, "true\n" if shallow else "false\n", "")
+        if shallow:
+            return subprocess.CompletedProcess(cmd, 0, "a commit without a visible anchor\n", "")
+        raise subprocess.TimeoutExpired(cmd, 1)
+
+    monkeypatch.setattr(subprocess, "run", git)
+    with pytest.raises((RuntimeError, subprocess.SubprocessError)):
+        _git_anchors()
+
+def test_published_anchor_requires_the_export_even_after_file_removal(tmp_path):
+    """Run the committed-evidence check as pytest collects it, including any skip markers."""
+    import shutil
+    import sys
+
+    checkout = tmp_path / "checkout"
+    subprocess.run(["git", "clone", "--quiet", "--local", str(ROOT), str(checkout)], check=True)
+    shutil.copyfile(__file__, checkout / "tests/test_dogfood.py")
+    (checkout / "DOGFOOD.md").unlink(missing_ok=True)
+    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm",
+                    "Publish fixture head", "-m", "Dogfood-Head: 1 " + "a" * 64], cwd=checkout, check=True)
+    check = "tests/test_dogfood.py::test_committed_dogfood_md_verifies_against_every_published_anchor"
+    result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", check],
+                            cwd=checkout, text=True, capture_output=True, timeout=60)
+    assert result.returncode == 1
+    assert "published Dogfood-Head requires DOGFOOD.md" in result.stdout

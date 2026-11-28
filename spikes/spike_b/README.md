@@ -94,7 +94,7 @@ export BF_MODEL_ID=<the Claude Haiku 5.5 inferenceProfileId from the table>
 cd spikes/spike_b
 # 1. Create (IAM roles, Lambdas, policy engine and policies, gateway, harness). Takes a few minutes.
 I_APPROVE=create-spike-b ./01_setup.sh
-# 2. Call the gateway directly, no harness: proves the Cedar policy is live.
+# 2. Call the gateway directly. Both token controls and a policy-specific denial must be observed.
 ./02_direct_probe.sh
 # 3. Invoke the harness once; it calls all three tools.
 ./03_harness_probe.sh
@@ -117,7 +117,7 @@ and other hex strings are left as they are.
 | Step | File | Pass |
 |---|---|---|
 | 01 | `results/setup.json` | exits 0; engine, gateway (READY, ENFORCE), target, both policies ACTIVE, harness READY |
-| 02 | `results/direct_probe.json` | `pass: true`: `bf_allowed` and `bf_hook_denied` return their tokens; `bf_cedar_denied` is denied (or missing from `tools/list`) |
+| 02 | `results/direct_probe.json` | `pass: true`: `bf_allowed` and `bf_hook_denied` return their tokens; `bf_cedar_denied` returns a policy-specific denial, including when the list omits it |
 | 03 | `results/harness_events.jsonl`, `results/harness_probe.json` | `determined: true` (exit 0). `conclusion` is the answer |
 | 99 | `results/teardown.json` | `tagged_resources_left: 0`. `untagged_runtime_log_groups` lists the `/aws/bedrock-agentcore/runtimes/...` log groups the harness runtime made for `bf_spike_b` (untagged, no retention): teardown reports them and prints the `aws logs delete-log-group` command; deleting them is your call |
 
@@ -130,7 +130,7 @@ parallel calls log to different streams and arrive at different times.
 `harness_probe.json` fields: `requested` (the model asked for the tool), `hook_decision` (from the
 stream's `hookEvent`, whose reason names the tool), `ran` (this run's log line exists: required
 for every "ran" verdict), `logs_settled`, `token_in_tool_result` (only tool-result blocks are
-searched; model text never counts), `error_tool_result`, then:
+searched; model text never counts), `policy_denial_result`, then:
 
 - `hook_result`: `HOOK_DENIED` (pass: denied by the hook, no log line, logs settled),
   `HOOK_BYPASSED` (the tool ran anyway: a real failure, write it to FAILURES.md), or inconclusive:
@@ -139,7 +139,8 @@ searched; model text never counts), `error_tool_result`, then:
   tool-result block for that call has status `error`, does not carry the tool's token, has no
   timeout, throttling, validation, internal-error or connection wording, and either contains
   the denial text `02` recorded for the same gateway (`denial_match: direct_probe_text`, ids
-  masked; used only when `02` passed as a whole and its text names a denial, has no transient or
+masked; used only when `02` passed as a whole and its text identifies a policy decision or
+`AuthorizeActionDenied` after removing tool names, has no transient or
   generic error wording and is not mostly ids) or a specific policy-denial phrase in which the
   denial and the policy are adjacent: "denied/forbidden/not authorized by [Cedar] policy",
   "policy evaluation/engine/decision denied", "Cedar [policy] forbids/denied"
@@ -148,7 +149,8 @@ searched; model text never counts), `error_tool_result`, then:
   never counts, whatever the text says. Quota, limit, timeout, throttle, validation and
   internal-error wording always rules a result out.
   `CEDAR_NOT_ENFORCED` means this run's log line exists: **Gateway Cedar does not apply to harness
-  calls, so hooks are the enforcement layer**. Everything else is inconclusive:
+  calls in this run**. Check `hook_result` separately. `HOOK_DENIED` records a working hook.
+  `HOOK_BYPASSED` with `CEDAR_NOT_ENFORCED` means both forbidden tools executed. Other Cedar outcomes are inconclusive:
   `NO_DENIAL_EVIDENCE`, `LOGS_NOT_SETTLED`, `TOKEN_WITHOUT_LOG`, `NO_HOOK_DECISION`,
   `NOT_REQUESTED`. A tool the model never called stays `NOT_REQUESTED` even if `02`'s
   `tools/list` omits it (`direct_list_omits_cedar_tool` records that, as a hint only).
