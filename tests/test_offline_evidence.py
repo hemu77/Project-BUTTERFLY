@@ -99,6 +99,13 @@ def test_l10_matches_the_upstream_function_tag_example():
     assert json.loads((case / "ticket.json").read_text())["claim"]["attribute_values"] == {"tags.Language": "python"}
 
 
+def test_l10_states_that_the_tag_update_is_our_construction():
+    case, = (ROOT / "corpus/cases").glob("l10-*")
+    note = json.loads((case / "case.json").read_text())["modelling"]
+    assert "adds a module feature plus an example" in note
+    assert "before/after tag update on an existing function is our construction" in note
+
+
 def test_file_transfer_case_distinguishes_module_removal_from_unused_settings():
     case, = (ROOT / "corpus/cases").glob("l42-*/case.json")
     meta = json.loads(case.read_text())

@@ -6,7 +6,7 @@
   "title": "feat: Allows tags to be provided only to the function",
   "merged_at": "2023-10-27T17:08:59Z"
  },
- "modelling": "The merged examples/complete/main.tf opts into function_tags with Language = python. main.tf applies those tags to aws_lambda_function.this. Model one sandbox function using that example; names and estate are synthetic.",
+ "modelling": "The merged examples/complete/main.tf opts into function_tags with Language = python. main.tf applies those tags to aws_lambda_function.this. The upstream PR adds a module feature plus an example. The before/after tag update on an existing function is our construction: model one sandbox function gaining that example tag; names and estate are synthetic.",
  "expected": {
   "outcome": "NEEDS-TWO",
   "signatures": []
