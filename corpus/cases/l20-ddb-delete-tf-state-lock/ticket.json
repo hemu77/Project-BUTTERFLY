@@ -1,0 +1,14 @@
+{
+ "title": "Remove the unused Terraform state lock table",
+ "body": "Every backend uses S3 native locking; the table holds only leftover checksums.\n\nDelete 1 DynamoDB table in group tf-lock in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_dynamodb_table",
+  "selector": "tf-lock",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

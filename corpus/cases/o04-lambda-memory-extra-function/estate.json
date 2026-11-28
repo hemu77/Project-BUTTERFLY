@@ -1,0 +1,14 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "object-movement": {
+   "count": 2,
+   "min_capacity": 1
+  },
+  "payments-api": {
+   "count": 1,
+   "min_capacity": 1
+  }
+ }
+}

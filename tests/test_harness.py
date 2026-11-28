@@ -119,3 +119,12 @@ def test_review_response_cannot_replay_across_requests():
     assert run_offline_review(*case(), model).outcome is Outcome.PASS
     assert run_offline_review(*case(), model).outcome is Outcome.REFUSE
     assert responses[0]["request_id"] != responses[1]["request_id"]
+
+
+def test_review_uses_own_arns_like_the_runner():
+    claim, effect, lookups = case()
+    assert run_offline_review(claim, effect, lookups, no_finding).outcome is Outcome.PASS
+    own = ("arn:aws:lambda:us-east-1:111122223333:function:*",)
+    v = run_offline_review(claim, effect, lookups, no_finding, own_arns=own)
+    assert v.outcome is Outcome.REFUSE
+    assert "SIG-SELF" in {s.value for s in v.signatures}

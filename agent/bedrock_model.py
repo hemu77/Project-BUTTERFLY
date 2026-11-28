@@ -1,0 +1,152 @@
+"""Single-attempt Bedrock Converse client with a per-invocation budget at the pinned rates."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+
+from agent.claim_reader import BEDROCK_MODEL_ID_HAIKU_5_5  # re-exported model ID
+
+BEDROCK_INFERENCE_PROFILE = "us." + BEDROCK_MODEL_ID_HAIKU_5_5
+BEDROCK_REGION = "us-east-1"
+DEFAULT_MAX_TOKENS = 600
+
+# One unit is $0.0000001. At the reviewed rates input costs 1 unit/token, output 5.
+UNITS_PER_USD = 10_000_000
+OUTPUT_UNITS_PER_TOKEN = 5
+# Single text message, no tools or attachments. Allow one token per UTF-8 byte
+# plus an allowance for service framing. This is a local exposure estimate.
+FRAMING_TOKENS = 1024
+
+
+def max_request_units(prompt: str, max_tokens: int) -> int:
+    return len(prompt.encode("utf-8")) + FRAMING_TOKENS + max_tokens * OUTPUT_UNITS_PER_TOKEN
+
+
+class BudgetExceeded(RuntimeError):
+    """The next request was refused before transmission."""
+
+
+class InvalidModelReply(ValueError):
+    """Bedrock returned an incomplete or unsupported reply."""
+
+    def __init__(self, text: str | None = None):
+        super().__init__("invalid Bedrock completion")
+        self.text = text
+
+
+@dataclass
+class Attempt:
+    reserved_units: int
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+    @property
+    def confirmed_units(self) -> int:
+        if self.input_tokens is None or self.output_tokens is None:
+            return 0
+        return self.input_tokens + self.output_tokens * OUTPUT_UNITS_PER_TOKEN
+
+    def report(self) -> dict:
+        confirmed = self.input_tokens is not None
+        units = self.confirmed_units if confirmed else self.reserved_units
+        return {"in": self.input_tokens, "out": self.output_tokens, "usd": units / UNITS_PER_USD,
+                "status": "reported" if confirmed else "uncertain"}
+
+
+@dataclass
+class Budget:
+    """Owned by one sequential evaluation. An attempted send keeps its slot even on error."""
+    usd_cap: Decimal | float
+    max_calls: int
+    attempts: list[Attempt] = field(default_factory=list, init=False)
+    halted: bool = field(default=False, init=False)
+
+    def __post_init__(self) -> None:
+        cap = Decimal(str(self.usd_cap))
+        if not cap.is_finite() or not 0 < cap <= 1 or type(self.max_calls) is not int or self.max_calls < 0:
+            raise ValueError("invalid budget")
+        self.usd_cap = cap
+
+    @property
+    def calls(self) -> int:
+        return len(self.attempts)
+
+    @property
+    def confirmed_units(self) -> int:
+        return sum(a.confirmed_units for a in self.attempts)
+
+    @property
+    def uncertain_units(self) -> int:
+        return sum(a.reserved_units for a in self.attempts if a.input_tokens is None)
+
+    @property
+    def spent_usd(self) -> float:
+        return (self.confirmed_units + self.uncertain_units) / UNITS_PER_USD
+
+    def reserve(self, prompt: str, max_tokens: int) -> Attempt:
+        if self.halted or self.calls >= self.max_calls:
+            raise BudgetExceeded("budget halted or call cap reached")
+        units = max_request_units(prompt, max_tokens)
+        exposure = self.confirmed_units + self.uncertain_units + units
+        if Decimal(exposure) / UNITS_PER_USD > self.usd_cap:
+            raise BudgetExceeded("next request would exceed the local spend cap")
+        attempt = Attempt(units)
+        self.attempts.append(attempt)
+        return attempt
+
+    def settle(self, attempt: Attempt, usage: Any, max_tokens: int) -> None:
+        if not isinstance(usage, dict):
+            raise ValueError("missing Bedrock usage")
+        counts = (usage.get("inputTokens"), usage.get("outputTokens"))
+        if any(type(count) is not int or count < 0 for count in counts):
+            raise ValueError("invalid Bedrock usage")
+        attempt.input_tokens, attempt.output_tokens = counts
+        if (attempt.confirmed_units > attempt.reserved_units or counts[1] > max_tokens
+                or counts[0] > attempt.reserved_units - max_tokens * OUTPUT_UNITS_PER_TOKEN):
+            self.halted = True
+            raise ValueError("reported usage exceeds the reservation assumptions")
+
+
+class BedrockModel:
+    def __init__(self, client: Any, budget: Budget, max_tokens: int = DEFAULT_MAX_TOKENS):
+        if type(max_tokens) is not int or not 1 <= max_tokens <= 2000:
+            raise ValueError("max_tokens must be 1-2000")
+        self._client = client
+        self.budget = budget
+        self.max_tokens = max_tokens
+        self.last_stop_reason: str | None = None
+
+    def complete(self, prompt: str) -> str:
+        if type(prompt) is not str:
+            raise TypeError("prompt must be str")
+        self.last_stop_reason = None
+        attempt = self.budget.reserve(prompt, self.max_tokens)
+        resp = self._client.converse(
+            modelId=BEDROCK_INFERENCE_PROFILE,
+            messages=[{"role": "user", "content": [{"text": prompt}]}],
+            inferenceConfig={"maxTokens": self.max_tokens, "temperature": 0},
+        )
+        self.budget.settle(attempt, resp.get("usage"), self.max_tokens)
+        reason = resp.get("stopReason")
+        self.last_stop_reason = reason if type(reason) is str else None
+        content = ((resp.get("output") or {}).get("message") or {}).get("content")
+        if (type(content) is not list or len(content) != 1 or type(content[0]) is not dict
+                or content[0].keys() != {"text"} or type(content[0]["text"]) is not str):
+            raise InvalidModelReply()
+        text = content[0]["text"]
+        if self.last_stop_reason not in ("end_turn", "stop_sequence"):
+            raise InvalidModelReply(text)
+        return text
+
+
+def make_bedrock_model(budget: Budget) -> BedrockModel:
+    """The paid entry point has no external model, temperature or token-limit settings."""
+    import boto3
+    from botocore.config import Config
+
+    client = boto3.client(
+        "bedrock-runtime", region_name=BEDROCK_REGION,
+        config=Config(retries={"total_max_attempts": 1, "mode": "standard"},
+                      connect_timeout=5, read_timeout=30, ignore_configured_endpoint_urls=True))
+    return BedrockModel(client, budget)

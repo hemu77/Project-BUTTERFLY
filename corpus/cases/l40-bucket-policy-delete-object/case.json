@@ -1,0 +1,14 @@
+{
+ "id": "l40-bucket-policy-delete-object",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/cloud-platform-environments/pull/43965",
+  "title": "add s3 delete object perm to airflow role in bucket policy",
+  "merged_at": "2026-07-09T10:53:41Z"
+ },
+ "modelling": "The module's bucket policy, s3:DeleteObject appended as in the diff. Bucket policies carry no tags.",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ }
+}

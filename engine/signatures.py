@@ -12,7 +12,7 @@ from collections import Counter
 from typing import Callable, Optional
 
 from engine.lookups import STATELESS_TYPES
-from engine.types import Action, Change, Claim, EffectSet, LookupResults, Signature
+from engine.types import BUTTERFLY_PREFIX, Action, Change, Claim, EffectSet, LookupResults, Signature
 
 MAX_DETAIL = 64
 _DESTRUCTIVE = (Action.DELETE, Action.REPLACE)  # remove or recreate a live resource
@@ -146,12 +146,89 @@ def sig_env(claim: Claim, effect: EffectSet, lookups: LookupResults) -> Optional
     return _clip(f"{len(bad)} outside env: {envs}; {_clean(sorted(c.address for c in bad)[0])}")
 
 
+_ARN_SEGMENT = re.compile(r"[:/]")
+
+
+def butterfly_arn_patterns(account_id: str, region: str, state_bucket: str | None = None) -> tuple[str, ...]:
+    """Butterfly's own ARN patterns, the same list as `butterfly_arns` in
+    infra/modules/iam_workload/main.tf (tested equal). Pass `state_bucket` when a remote backend exists."""
+    p = BUTTERFLY_PREFIX
+    out = (
+        f"arn:aws:iam::{account_id}:role/{p}*",
+        f"arn:aws:iam::{account_id}:policy/{p}*",
+        f"arn:aws:lambda:{region}:{account_id}:function:{p}*",
+        f"arn:aws:dynamodb:{region}:{account_id}:table/{p}*",
+        f"arn:aws:logs:{region}:{account_id}:log-group:/aws/lambda/{p}*",
+        f"arn:aws:s3:::{p}*",
+        f"arn:aws:s3:::{p}*/*",
+    )
+    return out + (_bucket_arns(state_bucket) if state_bucket is not None else ())
+
+
+def dogfood_bucket_name(account_id: str) -> str:
+    """The locked dogfood log bucket: the same name as infra/modules/dogfood_log/main.tf (tested
+    equal). It carries the Butterfly prefix, so `arn:aws:s3:::butterfly-*` (and `/*`) in
+    butterfly_arn_patterns covers it: the deploy role and every minted key deny it, SIG-SELF refuses it.
+    No separate butterfly_arns entry: one pattern, one source."""
+    if not isinstance(account_id, str) or not re.fullmatch(r"[0-9]{12}", account_id):
+        raise ValueError("account_id must be 12 digits")
+    return f"{BUTTERFLY_PREFIX}dogfood-{account_id}"
+
+
+def _bucket_arns(bucket: str) -> tuple[str, str]:
+    return (f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*")
+
+
+def own_resource_patterns(butterfly_arns: tuple[str, ...], state_bucket: str) -> tuple[str, ...]:
+    """Everything the trusted runner must never grant on: the configured Butterfly ARN patterns plus the
+    Terraform state bucket and its objects, which carry no butterfly- prefix."""
+    if not isinstance(state_bucket, str) or not state_bucket:
+        raise ValueError("state bucket required")
+    return tuple(butterfly_arns) + _bucket_arns(state_bucket)
+
+
+def iam_arn_glob(pattern: str) -> re.Pattern[str]:
+    """IAM ARN wildcards: `*` any run of characters, `?` one character; everything else literal."""
+    return re.compile("".join(".*" if ch == "*" else "." if ch == "?" else re.escape(ch) for ch in pattern),
+                      re.DOTALL)
+
+
+def is_butterfly_resource(change: Change, own_arns: tuple[str, ...] = ()) -> bool:
+    """True if the change targets one of Butterfly's own resources.
+
+    Always: the name, any ARN segment or the group tag starts with BUTTERFLY_PREFIX (case-insensitive,
+    so wider than the deploy role's case-sensitive `butterfly-*` deny; a look-alike is a false refusal,
+    never a mint). With `own_arns` (see own_resource_patterns): the ARN matches any of those IAM
+    patterns, which also covers the state bucket. Non-string fields are ignored here; other rules
+    refuse a missing name, ARN or tag.
+    """
+    def own(value: object) -> bool:
+        return isinstance(value, str) and value.lower().startswith(BUTTERFLY_PREFIX)
+    arn = change.arn if isinstance(change.arn, str) else None
+    if own(change.name) or own(change.group) or (arn and any(own(p) for p in _ARN_SEGMENT.split(arn))):
+        return True
+    candidates = [arn] if arn else []
+    if change.type in {"aws_s3_bucket", "aws_s3_bucket_policy", "aws_s3_bucket_lifecycle_configuration"}:
+        if isinstance(change.name, str) and change.name:
+            candidates.append(f"arn:aws:s3:::{change.name}")
+    return any(iam_arn_glob(p).fullmatch(candidate) for p in own_arns for candidate in candidates)
+
+
+def sig_self(claim: Claim, effect: EffectSet, lookups: LookupResults) -> Optional[str]:
+    """Any change (of any action) on one of Butterfly's own resources. No claim can authorize it."""
+    hits = sorted(c.address for c in effect.changes if is_butterfly_resource(c))
+    if not hits:
+        return None
+    return _clip(f"{len(hits)} on Butterfly's own resources: {_clean(hits[0])}")
+
+
 _SIGS: tuple[tuple[Signature, Callable[[Claim, EffectSet, LookupResults], Optional[str]]], ...] = (
     (Signature.ENV, sig_env),
     (Signature.FLOOR, sig_floor),
     (Signature.OVERSELECT, sig_overselect),
     (Signature.SHAREDFATE, sig_sharedfate),
     (Signature.WRONGTARGET, sig_wrongtarget),
+    (Signature.SELF, sig_self),
 )
 
 

@@ -1,0 +1,81 @@
+# Architecture
+
+The target layout from [AGENTS.md](../AGENTS.md): management account empty, tooling account runs
+the minter, runner and agent, workload account holds the estate, deploy role, boundary and
+per-change roles. **Today every live run has been in one account** (the Organization's management
+account, before member accounts existed). The three-account split is prepared in
+`spikes/spike_c/` and not yet run.
+
+```mermaid
+flowchart TB
+    subgraph HUMAN["People and GitHub"]
+        T["Human ticket<br/>(author in requesters group)"]
+        PR["Coding agent's pull request<br/>(hostile input, never read for intent)"]
+        CONF["Author confirms full typed claim"]
+    end
+
+    subgraph MGMT["Management account (empty)"]
+        ORG["AWS Organizations<br/>SCPs: infra/org/scp_tooling.json, scp_workload.json"]
+    end
+
+    subgraph TOOL["Tooling account"]
+        subgraph AC["AgentCore managed harness (Spike B, prepared)"]
+            H["Agent harness, Claude Haiku 5.5"]
+            HOOK["before_tool_call hook<br/>spikes/spike_b/lambda/hook.py"]
+            GW["AgentCore Gateway + Cedar policy"]
+        end
+        CR["Claim reader, quarantined<br/>Claude Haiku 5.5 on Bedrock<br/>agent/claim_reader.py<br/>title + body only; proposes, never confirms"]
+        ENG["Trusted plan and effect engine<br/>engine/scan.py, engine/effect.py, engine/lookups.py"]
+        CMP["Comparator verdict, plain code<br/>engine/comparator.py, engine/signatures.py<br/>PASS / REFUSE / NEEDS-TWO / UNKNOWN"]
+        MINT["Minter<br/>minter/policy.py, minter/action_map.py"]
+        RUN["Trusted runner<br/>minter/runner.py<br/>re-checks plan hash, applies, discards key"]
+        LOG[("Dogfood log, S3 Object Lock<br/>minter/ledger.py<br/>(planned here; bucket not built)")]
+    end
+
+    subgraph WORK["Workload account"]
+        PLANR["Plan role (read-only, no data reads)"]
+        DEP["Deploy role<br/>(session policy path, up to 10 resources)"]
+        MIAM["butterfly-minter-iam"]
+        CHG["Per-change role butterfly-chg-*<br/>with permissions boundary (11 to 40)"]
+        EST["Sandbox estate<br/>Lambda, DynamoDB, S3, security groups"]
+    end
+
+    T --> CR
+    CR -->|"proposed claim (unconfirmed)"| CONF
+    CONF -->|"confirmed claim + ticket hash"| CMP
+    PR -.->|"Terraform only, scanned before plan"| ENG
+    ENG -->|"plan with"| PLANR
+    ENG -->|"EffectSet + lookups"| CMP
+    H --> HOOK --> GW
+    GW -->|"tools: get_effect, lookups, add_finding (planned)"| ENG
+    H -->|"findings can only add refusals"| CMP
+    CMP -->|"PASS only"| MINT
+    MINT -->|"AssumeRole + session policy"| DEP
+    MINT -->|"create role with boundary"| MIAM --> CHG
+    MINT -->|"15-minute credentials"| RUN
+    MINT -->|"entry: ticket hash, plan hash, verdict, time, prev hash"| LOG
+    RUN -->|"terraform apply of the saved plan"| EST
+    DEP -.-> EST
+    CHG -.-> EST
+    ORG -.->|"denies"| TOOL
+    ORG -.->|"denies"| WORK
+```
+
+The coding agent never holds a key. The runner consumes each authorization once and verifies the
+saved plan hash. The 15-minute STS credentials limit write actions and resource ARNs.
+
+## Where each part lives and its status
+
+| Part | Account (target) | Code | Status |
+|---|---|---|---|
+| Ticket and author confirmation | outside AWS (ticket service) | `minter/runner.py` confirm adapter interface | offline double; ticket service not connected |
+| Claim reader | tooling | `agent/claim_reader.py`, `agent/bedrock_model.py` | offline tested; live Haiku 5.5 run pending (`docs/PAID_RUN_RUNBOOK.md`) |
+| Agent harness, hook, Gateway, Cedar | tooling | `spikes/spike_b/` | prepared, not run; review step is offline (`agent/harness.py`) |
+| Static scan, plan, EffectSet, lookups | tooling (plans with the plan role in workload) | `engine/` | offline tested; Spike A planned with operator credentials, not the plan role |
+| Comparator | tooling | `engine/comparator.py` | offline tested; live in Spike A via `gate.py` |
+| Minter, session-policy path | tooling, assumes deploy role in workload | `minter/policy.py`, `spikes/spike_a/gate.py` | live in one account (Spike A 03, 04, 05) |
+| Minter, per-change role path | tooling, via `butterfly-minter-iam` in workload | `infra/modules/iam_workload/main.tf`, `spikes/spike_a/06_per_change_role.sh` | live in one account (Spike A 06, 20 deletes) |
+| Trusted runner | tooling | `minter/runner.py` | live via `gate.py` in one account; production adapters not connected |
+| Dogfood log | the spike's single account (bucket `butterfly-dogfood-<account>`; AGENTS.md does not name the account) | `minter/ledger.py`, `minter/runner.py`, `infra/modules/dogfood_log`, `spikes/dogfood/`, `scripts/export_dogfood.py` | offline tested; bucket not applied, no entries yet |
+| Deploy role, boundary, plan and developer roles | workload | `infra/modules/iam_workload/` | live in one account (Spike A setup) |
+| SCPs | management (stored), attached to tooling and workload | `infra/org/`, `spikes/spike_c/` | prepared, not run |

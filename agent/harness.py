@@ -95,9 +95,12 @@ def _finding(response: object, request_id: str, target_ids: frozenset[str]) -> s
 
 def run_offline_review(claim: Claim, effect: EffectSet, lookups: LookupResults,
                        review: Callable[[ReviewInput], object], *, now: datetime | None = None,
-                       author_daily_used: int = 0) -> Verdict:
-    """Review trusted inputs using one local adapter call and a refusal-only tool contract."""
-    base = decide(claim, effect, lookups, author_daily_used=author_daily_used, now=now)
+                       author_daily_used: int = 0, own_arns: tuple[str, ...] = ()) -> Verdict:
+    """Review trusted inputs using one local adapter call and a refusal-only tool contract.
+
+    `own_arns`: Butterfly's own resource patterns, passed through so the advisory verdict matches
+    the runner's (engine.signatures.own_resource_patterns)."""
+    base = decide(claim, effect, lookups, author_daily_used=author_daily_used, now=now, own_arns=own_arns)
     try:
         payload = _project(claim, effect, lookups, base, now)
         request_id = payload["request_id"]
@@ -107,4 +110,4 @@ def run_offline_review(claim: Claim, effect: EffectSet, lookups: LookupResults,
         finding = _INVALID_RESPONSE
     if finding is None:
         return base
-    return decide(claim, effect, lookups, (finding,), author_daily_used, now=now)
+    return decide(claim, effect, lookups, (finding,), author_daily_used, now=now, own_arns=own_arns)

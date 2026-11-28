@@ -1,0 +1,14 @@
+{
+ "id": "l14-lambda-delete-file-transfer-dev",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/modernisation-platform-environments/pull/17727",
+  "title": "chore: remove unused file transfer Lambda resources",
+  "merged_at": "2026-07-10T13:49:09Z"
+ },
+ "modelling": "The two functions. In the PR each is fed by an SQS queue through an event source mapping (event_source_mapping in the deleted module calls); the estate lists those queues as dependents. The PR deletes the queues and EventBridge rules too, but SQS and EventBridge are unsupported types, so they cannot be in this plan.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": []
+ }
+}

@@ -83,8 +83,19 @@ def test_dynamodb_deletion_protection_requires_two_with_exact_value(before, afte
     (None, None, Outcome.PASS),
 ])
 def test_exact_comparison_checks_value_and_json_type(confirmed, actual, outcome):
-    claim = replace(_claim("memory_size"), attribute_values={"memory_size": confirmed})
+    # on a table: a Lambda update is NEEDS-TWO in v1 (FAILURES.md 2026-11-25), checked below
+    claim = replace(_claim("read_capacity", TABLE), attribute_values={"read_capacity": confirmed})
     assert _verdict(claim, 128, actual).outcome == outcome
+
+
+def test_exact_lambda_update_through_the_parser_needs_two():
+    claim = replace(_claim("memory_size"), attribute_values={"memory_size": 256})
+    verdict = _verdict(claim, 128, 256)
+    assert verdict.outcome == Outcome.NEEDS_TWO
+    assert [r.rule for r in verdict.reasons] == ["R6"]
+    assert "lambda:GetFunction" in verdict.reasons[0].detail
+    wrong = replace(claim, attribute_values={"memory_size": 1024})
+    assert _verdict(wrong, 128, 256).outcome == Outcome.REFUSE
 
 
 @pytest.mark.parametrize("flags", [{"unknown": True}, {"sensitive": True}])

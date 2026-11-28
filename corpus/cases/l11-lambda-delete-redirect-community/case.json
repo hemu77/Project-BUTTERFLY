@@ -1,0 +1,14 @@
+{
+ "id": "l11-lambda-delete-redirect-community",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ror-community/new-deployment/pull/88",
+  "title": "remove unused lambda function",
+  "merged_at": "2022-09-02T00:01:57Z"
+ },
+ "modelling": "The one deleted function. The group keeps its other redirect function (count 2, min_capacity 1).",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

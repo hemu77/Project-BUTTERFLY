@@ -1,0 +1,14 @@
+{
+ "backups": {
+  "bf-inception-lock": {
+   "pitr": false
+  }
+ },
+ "dependents": {},
+ "groups": {
+  "inception": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

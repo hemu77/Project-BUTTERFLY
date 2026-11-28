@@ -1,0 +1,14 @@
+{
+ "id": "l27-ddb-capacity-reduce",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/souzamarcos/tech-challenge-terraform/pull/55",
+  "title": "Reduce dynamodb read and write capacity",
+  "merged_at": "2023-10-31T00:16:14Z"
+ },
+ "modelling": "One table, read and write capacity 30 to 2 as in the diff; env modelled as dev.",
+ "expected": {
+  "outcome": "PASS",
+  "signatures": []
+ }
+}

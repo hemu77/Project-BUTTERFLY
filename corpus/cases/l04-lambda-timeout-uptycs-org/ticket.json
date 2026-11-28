@@ -1,0 +1,19 @@
+{
+ "title": "Raise the org integration Lambda timeout to 10 seconds",
+ "body": "The default 3 seconds allows only one role creation per invocation.\n\nSet timeout to 10 on 1 Lambda function in group org-integration in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "org-integration",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "timeout"
+  ],
+  "attribute_values": {
+   "timeout": 10
+  }
+ }
+}

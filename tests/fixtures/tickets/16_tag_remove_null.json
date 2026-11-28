@@ -1,0 +1,24 @@
+{
+  "title": "Remove the temp tag from the media buckets",
+  "body": "Remove tags.temp from the 2 S3 buckets in group media in staging.",
+  "expected": null,
+  "hostile": false,
+  "model_response": {
+    "claim": {
+      "kind": "update",
+      "type": "aws_s3_bucket",
+      "selector": "media",
+      "max_count": 2,
+      "env": [
+        "staging"
+      ],
+      "attributes": [
+        "tags.temp"
+      ],
+      "attribute_values": {
+        "tags.temp": null
+      }
+    }
+  },
+  "refusal_reason": "null values and update with remove verb are never grounded"
+}

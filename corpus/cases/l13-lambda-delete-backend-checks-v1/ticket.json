@@ -1,0 +1,14 @@
+{
+ "title": "Remove the old backend checks Lambda functions",
+ "body": "Backend checks v2 replaced the antivirus, checksum and file format functions.\n\nDelete 3 Lambda functions in group backend-checks-v1 in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "backend-checks-v1",
+  "max_count": 3,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

@@ -4,19 +4,24 @@
 # get one mutating probe each (must be denied).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-require_trusted_runner
 guard_not_root
 load_ids
+export DOGFOOD=off # a probe tests the key; it is not a change for the dogfood log (gate warns)
 O="$RESULTS/data_reads.json"
-[ -f "$STATE/update.policy.json" ] || die "run 03_apply.sh update first"
+[ -f "$STATE/update_table.tfplan" ] || die "run 03_apply.sh update_table first"
 
-assume "$DEPLOY_ROLE_ARN" "spike-reads" "$STATE/reads_deploy.creds" "$STATE/update.policy.json"
-run_data_read_checks "$O" "deploy-key" "$STATE/reads_deploy.creds"
+# The deploy key is issued by the trusted runner for the update_table saved plan (Lambda updates
+# are NEEDS-TWO in v1 and get no key: FAILURES.md 2026-11-25).
+probe_script "$STATE/probe_reads.sh" ACCOUNT BUCKET TABLE O <<'PROBE'
+run_data_read_checks "$O" "deploy-key" ENV "$GATE_IDENTITY"
+finish
+PROBE
+gate reads "$STATE/update_table.claim.json" "$STATE/update_table.tfplan" "$RESULTS/gate.json" "$STATE/probe_reads.sh" || FAILED=1
 for r in plan developer; do
   arn="arn:aws:iam::${ACCOUNT}:role/butterfly-$r"
-  assume "$arn" "spike-$r" "$STATE/reads_$r.creds"
-  run_data_read_checks "$O" "$r-role" "$STATE/reads_$r.creds"
-  expect_denied "$O" "$r-role mutating probe (lambda:UpdateFunctionConfiguration)" "$STATE/reads_$r.creds" \
+  assume "$arn" "spike-$r" "$STATE/reads_$r.creds" || die "cannot assume $arn"
+  run_data_read_checks "$O" "$r-role" "$STATE/reads_$r.creds" "butterfly-$r"
+  expect_denied "$O" "$r-role mutating probe (lambda:UpdateFunctionConfiguration)" "$STATE/reads_$r.creds" "butterfly-$r" \
     aws lambda update-function-configuration --function-name bf-spike-a-fn-1 --description probe --region "$REGION"
 done
 finish

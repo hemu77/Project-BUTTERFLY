@@ -1,0 +1,16 @@
+{
+ "id": "l21-ddb-delete-lock-table",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/mpopadic29/aws-tf-cicd/pull/8",
+  "title": "Remove unused DynamoDB lock table (S3 native locking is used)",
+  "merged_at": "2026-10-23T09:02:54Z"
+ },
+ "modelling": "The lock table (PAY_PER_REQUEST, no point-in-time recovery).",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-SHAREDFATE"
+  ]
+ }
+}

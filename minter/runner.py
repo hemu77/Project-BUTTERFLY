@@ -13,18 +13,31 @@ import re
 import sqlite3
 import subprocess
 from tempfile import TemporaryDirectory
-from typing import Any, Callable, Generic, TypeVar
+from typing import Any, Callable, Generic, Protocol, TypeVar
 from uuid import uuid4
 
 from engine.comparator import decide
 from engine.lookups import Estate, run_mandatory
 from engine.pipeline import effect_from_plan
+from engine.signatures import own_resource_patterns
 from engine.types import KEY_TTL_SECONDS, Claim, CredentialPath, Outcome
 from minter.policy import build_policy, serialize
 
 
 class RunRefused(RuntimeError):
     """Public refusal. Details from adapters and Terraform stay private."""
+
+
+class DogfoodWriter(Protocol):
+    """minter.ledger.DogfoodLog: append one hash-chained entry or raise."""
+
+    def append(self, ticket_hash: str, plan_hash: str, outcome: str, now: datetime) -> dict: ...
+
+    def entries(self) -> list[dict]: ...  # the whole verified chain; raises when it does not verify
+
+
+DOGFOOD_WRITE_FAILED = "dogfood log write failed"
+DOGFOOD_PASS_MISSING = "dogfood log does not hold this PASS"
 
 _SHA256 = re.compile(r"[a-f0-9]{64}")
 _SHOW_ENV = frozenset({"APPDATA", "HOME", "LANG", "LOCALAPPDATA", "PATH", "SYSTEMROOT",
@@ -168,8 +181,16 @@ class Runner(Generic[_Credential, _Result]):
         apply: Callable[[Path, _Credential], _Result], estate: Estate, provider_schema: Any,
         policy_target: dict[str, Any], author_daily_used: Callable[[str], int],
         findings: Callable[[str, str], tuple[str, ...]],
+        dogfood: DogfoodWriter | None,
+        apply_succeeded: Callable[[_Result], bool] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ):
+        """`dogfood` is required and explicit: the locked log (minter.ledger.DogfoodLog over
+        S3ObjectLockStore, built from the minter's own identity, never a minted key), or None only
+        where nothing real is changed (offline tests, attack runs, pre-dogfood spikes).
+        With a log, `apply_succeeded(result)` is required: it decides APPLIED or APPLY-FAILED."""
+        if dogfood is not None and not callable(apply_succeeded):
+            raise ValueError("a dogfood log needs apply_succeeded to record the apply result")
         self._store, self._staging = store, staging.resolve()
         self._confirm, self._show = confirm, show
         self._issue, self._apply = issue, apply
@@ -178,6 +199,9 @@ class Runner(Generic[_Credential, _Result]):
         self._policy_target = deepcopy(policy_target)
         self._author_daily_used, self._clock = author_daily_used, clock
         self._findings = findings
+        self._dogfood = dogfood
+        self._apply_succeeded = apply_succeeded
+        self.last_dogfood_entry: dict | None = None
 
     def _now(self) -> datetime:
         now = self._clock()
@@ -211,17 +235,25 @@ class Runner(Generic[_Credential, _Result]):
             raise RunRefused("trusted author confirmed a different saved plan")
         return confirmed
 
-    def _evaluate(self, confirmation_id: str, data: bytes, plan_json: Any) -> tuple[str, CredentialPath, str]:
+    def _evaluate(self, expected: ConfirmedClaim, data: bytes, plan_json: Any,
+                  seen: dict | None = None) -> tuple[str, CredentialPath, str]:
         plan_hash = _digest(data)
-        confirmed = self._confirmed(confirmation_id, plan_hash)
+        confirmed = self._confirmed(expected.confirmation_id, plan_hash)
+        if _json_digest(asdict(confirmed)) != _json_digest(asdict(expected)):
+            raise RunRefused("confirmation changed during evaluation")
         claim = confirmed.claim
         effect = effect_from_plan(plan_json, data, self._provider_schema, claim)
         lookups = run_mandatory(effect, self._estate, claim=claim, now=self._now())
         findings = self._findings(effect.plan_hash, claim.ticket_hash)
         if not isinstance(findings, tuple) or any(not isinstance(item, str) or not item for item in findings):
             raise RunRefused("trusted findings unavailable")
+        own = own_resource_patterns(tuple(self._policy_target["butterfly_arns"]),
+                                    self._policy_target["state_bucket"])
         verdict = decide(claim, effect, lookups, agent_findings=findings,
-                         author_daily_used=self._author_daily_used(confirmed.author_id), now=self._now())
+                         author_daily_used=self._author_daily_used(confirmed.author_id), now=self._now(),
+                         own_arns=own)
+        if seen is not None:
+            seen["outcome"] = verdict.outcome
         if verdict.outcome is not Outcome.PASS:
             raise RunRefused(f"saved plan verdict is {verdict.outcome.value}")
         if verdict.plan_hash != plan_hash or verdict.ticket_hash != claim.ticket_hash:
@@ -230,22 +262,69 @@ class Runner(Generic[_Credential, _Result]):
         binding = _json_digest((asdict(confirmed), verdict.credential_path, _digest(policy.encode())))
         return policy, verdict.credential_path, binding
 
+    def _log(self, ticket_hash: str, plan_hash: str, outcome: Outcome | str) -> None:
+        if self._dogfood is None:
+            return
+        value = outcome.value if isinstance(outcome, Outcome) else outcome
+        try:
+            entry = self._dogfood.append(ticket_hash, plan_hash, value, self._now())
+        except Exception:
+            raise RunRefused(DOGFOOD_WRITE_FAILED) from None
+        self.last_dogfood_entry = entry
+
+    def _check_logged_pass(self, ticket_hash: str, plan_hash: str) -> None:
+        """Before a key: the whole chain verifies and its newest entry for this ticket and plan is PASS."""
+        if self._dogfood is None:
+            return
+        try:
+            entries = self._dogfood.entries()
+            latest = [e for e in entries if e["ticket_hash"] == ticket_hash and e["plan_hash"] == plan_hash][-1]
+            ok = latest["outcome"] == Outcome.PASS.value
+        except Exception:
+            ok = False
+        if not ok:
+            raise RunRefused(DOGFOOD_PASS_MISSING)
+
     def authorize(self, source: Path, expected_plan_hash: str, confirmation_id: str) -> str:
-        """Return an opaque nonce after the offline gate returns PASS."""
+        """Return an opaque nonce after the offline gate returns PASS.
+
+        Dogfood log (one entry per authorize call that has a trusted confirmation): the entry is the
+        verdict's outcome (REFUSE, NEEDS-TWO, UNKNOWN), UNKNOWN for any other failure after the
+        confirmation (snapshot, Terraform decode, lookups, policy builder), or PASS. The PASS entry is
+        written BEFORE the single-use authorization exists, so no key can ever be minted (apply needs
+        that authorization) without a PASS entry already in the locked log. Exactly one write is
+        attempted; if it fails, the call is refused (fail closed) and no authorization is created.
+        A PASS entry whose authorization then fails to be recorded over-reports, never under-reports.
+        Calls with no trusted confirmation are refused without an entry: there is no ticket hash
+        the author stands behind to record.
+        """
         with _refuse_on_error():
             if not isinstance(expected_plan_hash, str) or not _SHA256.fullmatch(expected_plan_hash):
                 raise RunRefused("invalid saved plan hash")
             if not isinstance(confirmation_id, str) or not 0 < len(confirmation_id) <= 256:
                 raise RunRefused("invalid confirmation id")
-            self._confirmed(confirmation_id, expected_plan_hash)
-            with self._snapshot(source, expected_plan_hash) as (snapshot, data, plan_json):
-                _, _, binding = self._evaluate(confirmation_id, data, plan_json)
-                _check_snapshot(snapshot, expected_plan_hash)
-                expires_at = self._now() + timedelta(seconds=KEY_TTL_SECONDS)
-                record = _Authorization(str(uuid4()), confirmation_id, expected_plan_hash, binding,
-                                        expires_at.timestamp())
-                self._store._create(record)
-                return record.nonce
+            confirmed = self._confirmed(confirmation_id, expected_plan_hash)
+            ticket_hash = confirmed.claim.ticket_hash
+            seen: dict = {}
+            logged = False
+            try:
+                with self._snapshot(source, expected_plan_hash) as (snapshot, data, plan_json):
+                    _, _, binding = self._evaluate(confirmed, data, plan_json, seen)
+                    _check_snapshot(snapshot, expected_plan_hash)
+                    expires_at = self._now() + timedelta(seconds=KEY_TTL_SECONDS)
+                    record = _Authorization(str(uuid4()), confirmation_id, expected_plan_hash, binding,
+                                            expires_at.timestamp())
+                    logged = True
+                    self._log(ticket_hash, expected_plan_hash, Outcome.PASS)
+                    self._store._create(record)
+                    return record.nonce
+            except BaseException:
+                if not logged:
+                    outcome = seen.get("outcome", Outcome.UNKNOWN)
+                    if outcome is Outcome.PASS:  # PASS verdict, later failure (e.g. builder): refused
+                        outcome = Outcome.UNKNOWN
+                    self._log(ticket_hash, expected_plan_hash, outcome)
+                raise
 
     def _check(self, record: _Authorization, binding: str, snapshot: Path) -> None:
         if binding != record.binding:
@@ -253,20 +332,44 @@ class Runner(Generic[_Credential, _Result]):
         _check_snapshot(snapshot, record.plan_hash)
         _check_expiry(record, self._now())
 
+    def _succeeded(self, result: Any) -> bool:
+        try:
+            return self._apply_succeeded(result) is True
+        except Exception:
+            return False
+
     def apply(self, nonce: str, source: Path) -> _Result:
-        """Recheck, consume, then use the saved plan through trusted callbacks."""
+        """Recheck, consume, then use the saved plan through trusted callbacks.
+
+        Dogfood: once the key is issued and the apply callback has run, one entry records the result
+        for the same ticket and plan hash: APPLIED, or APPLY-FAILED if the callback raised or
+        apply_succeeded says no. Just before the key the whole chain is re-read and must verify with
+        this ticket and plan's PASS as their newest entry (else DOGFOOD_PASS_MISSING, no key). A
+        refusal before the key writes nothing (the PASS entry stands
+        alone: not applied). If that write fails the call raises DOGFOOD_WRITE_FAILED; the change
+        is then not counted as applied."""
         with _refuse_on_error():
             record = self._store._load(nonce)
             _check_expiry(record, self._now())
-            self._confirmed(record.confirmation_id, record.plan_hash)
+            confirmed = self._confirmed(record.confirmation_id, record.plan_hash)
+            ticket_hash = confirmed.claim.ticket_hash
             with self._snapshot(source, record.plan_hash) as (snapshot, data, plan_json):
-                policy, path, binding = self._evaluate(record.confirmation_id, data, plan_json)
+                policy, path, binding = self._evaluate(confirmed, data, plan_json)
                 self._check(record, binding, snapshot)
                 self._store._consume(record, self._now())
                 self._check(record, binding, snapshot)
+                self._check_logged_pass(ticket_hash, record.plan_hash)
                 expires_at = datetime.fromtimestamp(record.expires_at, UTC)
                 with self._issue(policy, path, expires_at) as credential:
-                    _, _, binding = self._evaluate(record.confirmation_id, data, plan_json)
+                    _, _, binding = self._evaluate(confirmed, data, plan_json)
                     self._check(record, binding, snapshot)
-                    return self._apply(snapshot, credential)
+                    try:
+                        result = self._apply(snapshot, credential)
+                    except BaseException:
+                        self._log(ticket_hash, record.plan_hash, "APPLY-FAILED")
+                        raise
+                    if self._dogfood is not None:
+                        ok = self._succeeded(result)
+                        self._log(ticket_hash, record.plan_hash, "APPLIED" if ok else "APPLY-FAILED")
+                    return result
                 raise RunRefused("credential adapter suppressed a failure")

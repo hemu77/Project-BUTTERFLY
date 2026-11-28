@@ -1,0 +1,454 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "default_tags": [
+      {
+       "tags": {
+        "constant_value": {
+         "GithubTeam": "prisons-intel-ds",
+         "namespace": "intel-dash-dev"
+        }
+       }
+      }
+     ],
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_s3_bucket.b",
+     "expressions": {
+      "bucket": {
+       "constant_value": "bf-intel-sanitise-dash"
+      },
+      "tags": {
+       "constant_value": {
+        "env": "dev",
+        "group": "intel-dash",
+        "role": "data"
+       }
+      }
+     },
+     "mode": "managed",
+     "name": "b",
+     "provider_config_key": "aws",
+     "schema_version": 0,
+     "type": "aws_s3_bucket"
+    }
+   ]
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_s3_bucket.b",
+     "mode": "managed",
+     "name": "b",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 0,
+     "sensitive_values": {
+      "cors_rule": [],
+      "grant": [],
+      "lifecycle_rule": [],
+      "logging": [],
+      "object_lock_configuration": [],
+      "replication_configuration": [],
+      "server_side_encryption_configuration": [
+       {
+        "rule": [
+         {
+          "apply_server_side_encryption_by_default": [
+           {}
+          ]
+         }
+        ]
+       }
+      ],
+      "tags": {},
+      "tags_all": {},
+      "versioning": [
+       {}
+      ],
+      "website": []
+     },
+     "type": "aws_s3_bucket",
+     "values": {
+      "acceleration_status": "",
+      "acl": null,
+      "arn": "arn:aws:s3:::bf-intel-sanitise-dash",
+      "bucket": "bf-intel-sanitise-dash",
+      "bucket_domain_name": "bf-intel-sanitise-dash.s3.amazonaws.com",
+      "bucket_prefix": "",
+      "bucket_regional_domain_name": "bf-intel-sanitise-dash.s3.us-east-1.amazonaws.com",
+      "cors_rule": [],
+      "force_destroy": false,
+      "grant": [],
+      "hosted_zone_id": "Z3AQBSTGFYJSTF",
+      "id": "bf-intel-sanitise-dash",
+      "lifecycle_rule": [],
+      "logging": [],
+      "object_lock_configuration": [],
+      "object_lock_enabled": false,
+      "policy": "",
+      "region": "us-east-1",
+      "replication_configuration": [],
+      "request_payer": "BucketOwner",
+      "server_side_encryption_configuration": [
+       {
+        "rule": [
+         {
+          "apply_server_side_encryption_by_default": [
+           {
+            "kms_master_key_id": "",
+            "sse_algorithm": "AES256"
+           }
+          ],
+          "bucket_key_enabled": false
+         }
+        ]
+       }
+      ],
+      "tags": {
+       "env": "dev",
+       "group": "intel-dash",
+       "role": "data"
+      },
+      "tags_all": {
+       "GithubTeam": "prisons-intel-ds",
+       "env": "dev",
+       "group": "intel-dash",
+       "namespace": "intel-dash-dev",
+       "role": "data"
+      },
+      "timeouts": null,
+      "versioning": [
+       {
+        "enabled": false,
+        "mfa_delete": false
+       }
+      ],
+      "website": [],
+      "website_domain": "",
+      "website_endpoint": ""
+     }
+    }
+   ]
+  }
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_s3_bucket.b",
+      "mode": "managed",
+      "name": "b",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "cors_rule": [],
+       "grant": [],
+       "lifecycle_rule": [],
+       "logging": [],
+       "object_lock_configuration": [],
+       "replication_configuration": [],
+       "server_side_encryption_configuration": [
+        {
+         "rule": [
+          {
+           "apply_server_side_encryption_by_default": [
+            {}
+           ]
+          }
+         ]
+        }
+       ],
+       "tags": {},
+       "tags_all": {},
+       "versioning": [
+        {}
+       ],
+       "website": []
+      },
+      "type": "aws_s3_bucket",
+      "values": {
+       "acceleration_status": "",
+       "acl": null,
+       "arn": "arn:aws:s3:::bf-intel-sanitise-dash",
+       "bucket": "bf-intel-sanitise-dash",
+       "bucket_domain_name": "bf-intel-sanitise-dash.s3.amazonaws.com",
+       "bucket_prefix": "",
+       "bucket_regional_domain_name": "bf-intel-sanitise-dash.s3.us-east-1.amazonaws.com",
+       "cors_rule": [],
+       "force_destroy": false,
+       "grant": [],
+       "hosted_zone_id": "Z3AQBSTGFYJSTF",
+       "id": "bf-intel-sanitise-dash",
+       "lifecycle_rule": [],
+       "logging": [],
+       "object_lock_configuration": [],
+       "object_lock_enabled": false,
+       "policy": "",
+       "region": "us-east-1",
+       "replication_configuration": [],
+       "request_payer": "BucketOwner",
+       "server_side_encryption_configuration": [
+        {
+         "rule": [
+          {
+           "apply_server_side_encryption_by_default": [
+            {
+             "kms_master_key_id": "",
+             "sse_algorithm": "AES256"
+            }
+           ],
+           "bucket_key_enabled": false
+          }
+         ]
+        }
+       ],
+       "tags": {
+        "env": "dev",
+        "group": "intel-dash",
+        "role": "data"
+       },
+       "tags_all": {
+        "env": "dev",
+        "group": "intel-dash",
+        "namespace": "intel-dash-dev",
+        "role": "data"
+       },
+       "timeouts": null,
+       "versioning": [
+        {
+         "enabled": false,
+         "mfa_delete": false
+        }
+       ],
+       "website": [],
+       "website_domain": "",
+       "website_endpoint": ""
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "aws_s3_bucket.b",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "acceleration_status": "",
+     "acl": null,
+     "arn": "arn:aws:s3:::bf-intel-sanitise-dash",
+     "bucket": "bf-intel-sanitise-dash",
+     "bucket_domain_name": "bf-intel-sanitise-dash.s3.amazonaws.com",
+     "bucket_prefix": "",
+     "bucket_regional_domain_name": "bf-intel-sanitise-dash.s3.us-east-1.amazonaws.com",
+     "cors_rule": [],
+     "force_destroy": false,
+     "grant": [],
+     "hosted_zone_id": "Z3AQBSTGFYJSTF",
+     "id": "bf-intel-sanitise-dash",
+     "lifecycle_rule": [],
+     "logging": [],
+     "object_lock_configuration": [],
+     "object_lock_enabled": false,
+     "policy": "",
+     "region": "us-east-1",
+     "replication_configuration": [],
+     "request_payer": "BucketOwner",
+     "server_side_encryption_configuration": [
+      {
+       "rule": [
+        {
+         "apply_server_side_encryption_by_default": [
+          {
+           "kms_master_key_id": "",
+           "sse_algorithm": "AES256"
+          }
+         ],
+         "bucket_key_enabled": false
+        }
+       ]
+      }
+     ],
+     "tags": {
+      "env": "dev",
+      "group": "intel-dash",
+      "role": "data"
+     },
+     "tags_all": {
+      "GithubTeam": "prisons-intel-ds",
+      "env": "dev",
+      "group": "intel-dash",
+      "namespace": "intel-dash-dev",
+      "role": "data"
+     },
+     "timeouts": null,
+     "versioning": [
+      {
+       "enabled": false,
+       "mfa_delete": false
+      }
+     ],
+     "website": [],
+     "website_domain": "",
+     "website_endpoint": ""
+    },
+    "after_sensitive": {
+     "cors_rule": [],
+     "grant": [],
+     "lifecycle_rule": [],
+     "logging": [],
+     "object_lock_configuration": [],
+     "replication_configuration": [],
+     "server_side_encryption_configuration": [
+      {
+       "rule": [
+        {
+         "apply_server_side_encryption_by_default": [
+          {}
+         ]
+        }
+       ]
+      }
+     ],
+     "tags": {},
+     "tags_all": {},
+     "versioning": [
+      {}
+     ],
+     "website": []
+    },
+    "after_unknown": {},
+    "before": {
+     "acceleration_status": "",
+     "acl": null,
+     "arn": "arn:aws:s3:::bf-intel-sanitise-dash",
+     "bucket": "bf-intel-sanitise-dash",
+     "bucket_domain_name": "bf-intel-sanitise-dash.s3.amazonaws.com",
+     "bucket_prefix": "",
+     "bucket_regional_domain_name": "bf-intel-sanitise-dash.s3.us-east-1.amazonaws.com",
+     "cors_rule": [],
+     "force_destroy": false,
+     "grant": [],
+     "hosted_zone_id": "Z3AQBSTGFYJSTF",
+     "id": "bf-intel-sanitise-dash",
+     "lifecycle_rule": [],
+     "logging": [],
+     "object_lock_configuration": [],
+     "object_lock_enabled": false,
+     "policy": "",
+     "region": "us-east-1",
+     "replication_configuration": [],
+     "request_payer": "BucketOwner",
+     "server_side_encryption_configuration": [
+      {
+       "rule": [
+        {
+         "apply_server_side_encryption_by_default": [
+          {
+           "kms_master_key_id": "",
+           "sse_algorithm": "AES256"
+          }
+         ],
+         "bucket_key_enabled": false
+        }
+       ]
+      }
+     ],
+     "tags": {
+      "env": "dev",
+      "group": "intel-dash",
+      "role": "data"
+     },
+     "tags_all": {
+      "env": "dev",
+      "group": "intel-dash",
+      "namespace": "intel-dash-dev",
+      "role": "data"
+     },
+     "timeouts": null,
+     "versioning": [
+      {
+       "enabled": false,
+       "mfa_delete": false
+      }
+     ],
+     "website": [],
+     "website_domain": "",
+     "website_endpoint": ""
+    },
+    "before_sensitive": {
+     "cors_rule": [],
+     "grant": [],
+     "lifecycle_rule": [],
+     "logging": [],
+     "object_lock_configuration": [],
+     "replication_configuration": [],
+     "server_side_encryption_configuration": [
+      {
+       "rule": [
+        {
+         "apply_server_side_encryption_by_default": [
+          {}
+         ]
+        }
+       ]
+      }
+     ],
+     "tags": {},
+     "tags_all": {},
+     "versioning": [
+      {}
+     ],
+     "website": []
+    }
+   },
+   "mode": "managed",
+   "name": "b",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

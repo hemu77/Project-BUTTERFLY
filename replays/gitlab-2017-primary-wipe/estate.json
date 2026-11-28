@@ -1,0 +1,19 @@
+{
+  "groups": {
+    "pg": {
+      "count": 2,
+      "min_capacity": 1
+    }
+  },
+  "dependents": {},
+  "backups": {
+    "aws_dynamodb_table.db1": {
+      "exists": true,
+      "shares_fate": false
+    },
+    "aws_dynamodb_table.db2": {
+      "exists": true,
+      "shares_fate": false
+    }
+  }
+}

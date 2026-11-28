@@ -1,0 +1,19 @@
+{
+ "title": "Move the pingback Lambda to Python 3.12",
+ "body": "Python 3.9 is being deprecated by AWS Lambda.\n\nSet runtime to python3.12 on 1 Lambda function in group pingback in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "pingback",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "runtime"
+  ],
+  "attribute_values": {
+   "runtime": "python3.12"
+  }
+ }
+}

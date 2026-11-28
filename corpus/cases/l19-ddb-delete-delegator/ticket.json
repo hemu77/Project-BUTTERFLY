@@ -1,0 +1,14 @@
+{
+ "title": "Delete the delegator's DynamoDB tables",
+ "body": "The delegator service is gone; its allow-list and provider-info tables have no reader.\n\nDelete 2 DynamoDB tables in group delegator in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_dynamodb_table",
+  "selector": "delegator",
+  "max_count": 2,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}
