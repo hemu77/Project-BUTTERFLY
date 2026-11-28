@@ -9,7 +9,7 @@ load_ids
 O="$RESULTS/tag_deny.json"
 NAME="${CHG_PREFIX}tag-$(date +%s)"
 cat >"$STATE/tagpol.json" <<'JSON'
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["lambda:TagResource","lambda:UntagResource","dynamodb:TagResource","dynamodb:UntagResource","s3:PutBucketTagging","s3:DeleteBucketTagging","ec2:CreateTags","ec2:DeleteTags"],"Resource":"*"}]}
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["lambda:TagResource","lambda:UntagResource","dynamodb:TagResource","dynamodb:UntagResource","s3:PutBucketTagging","ec2:CreateTags","ec2:DeleteTags"],"Resource":"*"}]}
 JSON
 make_change_role "$NAME" "$STATE/tagpol.json"
 SG=$(aws ec2 describe-security-groups --region "$REGION" --filters Name=group-name,Values=bf-spike-a-sg --query 'SecurityGroups[0].GroupId' --output text)

@@ -116,7 +116,7 @@ def test_scp_workload_protections():
     acts, _ = _all_actions(doc, "DenyBoundaryRemovalOrSwapOnChangeRoles")
     assert acts == {"iam:DeleteRolePermissionsBoundary", "iam:PutRolePermissionsBoundary"}
     acts, s = _all_actions(doc, "DenyCreateChangeRoleWithoutBoundary")
-    assert acts == {"iam:CreateRole"} and "iam:PermissionsBoundary" in s["Condition"]["StringNotLike"]
+    assert acts == {"iam:CreateRole"} and s["Condition"] == {"ArnNotLike": {"iam:PermissionsBoundary": "arn:aws:iam::*:policy/butterfly-chg-boundary"}}
     acts, s = _all_actions(doc, "DenyAssumeChangeRoleUnlessRunner")
     assert "sts:AssumeRole" in acts and s["Resource"].endswith("role/butterfly-chg-*")
     assert s["Condition"]["ArnNotLike"]["aws:PrincipalArn"].endswith("role/butterfly-runner")
@@ -498,7 +498,8 @@ def test_rendered_deploy_role_trusts_only_minter(rendered):
 PROTECTED = {"group", "env", "role", "min_capacity"}
 TAG_ACTIONS = {"lambda:TagResource", "lambda:UntagResource", "dynamodb:TagResource", "dynamodb:UntagResource",
                "ec2:CreateTags", "ec2:DeleteTags"}
-WHOLE_SET_TAG_ACTIONS = {"s3:PutBucketTagging", "s3:DeleteBucketTagging"}
+# s3:PutBucketTagging authorizes both PutBucketTagging and DeleteBucketTagging (no s3:DeleteBucketTagging action).
+WHOLE_SET_TAG_ACTIONS = {"s3:PutBucketTagging"}
 
 
 @pytest.mark.parametrize("flag", [False, True])

@@ -95,6 +95,10 @@ variable "protected_tag_keys" {
 
 # Must cover every entry of minter/policy.py DENY_DATA_READS (plus s3:GetObject); enforced by
 # tests/test_infra.py. This list may be longer: it is not bound by the 2,048-char session limit.
+# IAM action names only, never API operation names (tests/test_iam_action_names.py): the DynamoDB
+# TransactGetItems operation is authorized by dynamodb:GetItem, and the PartiQL operations
+# ExecuteStatement/BatchExecuteStatement/ExecuteTransaction by dynamodb:PartiQL* (Service
+# Authorization Reference, list_amazondynamodb). FAILURES.md 2026-11-28.
 variable "data_read_deny_actions" {
   description = "Data-read actions explicitly denied on the plan, developer, deploy and boundary policies."
   type        = list(string)
@@ -107,10 +111,7 @@ variable "data_read_deny_actions" {
     "dynamodb:BatchGetItem",
     "dynamodb:Query",
     "dynamodb:Scan",
-    "dynamodb:PartiQLSelect",
-    "dynamodb:ExecuteStatement",
-    "dynamodb:BatchExecuteStatement",
-    "dynamodb:TransactGetItems",
+    "dynamodb:PartiQLSelect", # IAM action for PartiQL reads (ExecuteStatement, BatchExecuteStatement, ExecuteTransaction)
     "dynamodb:GetRecords",
     "kinesis:GetRecords",
     "logs:GetLogEvents",
@@ -126,7 +127,8 @@ variable "data_read_deny_actions" {
 
 # Exactly the must-tier (delete/update) actions of minter/action_map.py; tests/test_infra.py checks
 # equality both ways. No create actions (v1 is delete/update only), no IAM, no object-level S3 writes,
-# no s3:PutBucketTagging/DeleteBucketTagging (they replace the whole tag set, protected keys included).
+# no s3:PutBucketTagging (it replaces the whole tag set, protected keys included; it also authorizes
+# the DeleteBucketTagging operation, which has no IAM action of its own).
 variable "supported_mutating_actions" {
   description = "Mutating actions per supported resource type: exactly what minter/action_map.py can grant."
   type        = map(list(string))

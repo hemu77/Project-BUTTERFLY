@@ -56,7 +56,7 @@
       "Action": "iam:CreateRole",
       "Resource": "arn:aws:iam::*:role/butterfly-chg-*",
       "Condition": {
-        "StringNotLike": {
+        "ArnNotLike": {
           "iam:PermissionsBoundary": "arn:aws:iam::*:policy/butterfly-chg-boundary"
         }
       }
