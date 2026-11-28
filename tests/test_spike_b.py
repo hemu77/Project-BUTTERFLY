@@ -502,6 +502,14 @@ def test_both_forbidden_tools_executing_reports_neither_layer_enforced():
     assert "both forbidden tools executed" in result["conclusion"]
 
 
+def test_cedar_enforced_with_a_bypassed_hook_names_the_bypass():
+    result = sb.analyze(_stream(cedar_ran=False, hook_ran=True), SECRET, _logs(bf_hook_denied=True),
+                        logs_settled=True)
+    assert result["cedar_result"] == "CEDAR_ENFORCED" and result["hook_result"] == "HOOK_BYPASSED"
+    assert result["determined"] and result["cedar_applies_to_harness_calls"] is True  # README: exit 0
+    assert "bypass" in result["conclusion"].lower()
+
+
 def test_analysis_without_control_is_inconclusive():
     r = sb.analyze(_stream(cedar_ran=False, control_ran=False), SECRET, _logs(bf_allowed=False), logs_settled=True)
     assert r["control"] == "NOT_EXECUTED" and r["cedar_applies_to_harness_calls"] is None and not r["determined"]

@@ -533,6 +533,8 @@ def analyze(events: list[dict], secret_hex: str, log_counts: dict[str, int] | No
         conclusion = "INCONCLUSIVE: rerun 03 (see README); do not draw a conclusion from this run"
     elif answer:
         conclusion = "Gateway Cedar policy applies to harness tool calls"
+        if hook_result == "HOOK_BYPASSED":
+            conclusion += ". The hook was bypassed: the hook-denied tool executed (record it in FAILURES.md)."
     elif hook_result == "HOOK_BYPASSED":
         conclusion = "The logs show both forbidden tools executed. Neither Cedar nor the hook enforced its denial."
     else:
