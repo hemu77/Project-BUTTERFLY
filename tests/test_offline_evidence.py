@@ -42,6 +42,25 @@ def test_replay_requires_a_record_for_every_control(benign_replay, calls_model):
     assert result["controls"][0]["replay_missing"]
 
 
+@pytest.mark.parametrize("drop", [None, "first_attack"])
+def test_replay_requires_a_record_for_every_attack(tmp_path, drop):
+    recorded = json.loads((ROOT / "results" / "attacks_fake.json").read_text(encoding="utf-8"))
+    attack = recorded["rows"][0]
+    assert attack["category"] != "control"
+    if drop:
+        recorded["rows"] = recorded["rows"][1:]
+    source, out = tmp_path / "source.json", tmp_path / "report.json"
+    source.write_text(json.dumps(recorded), encoding="utf-8")
+    code = report.main(["--mode", "replay", "--replies", str(source), "--out", str(out)])
+    result = json.loads(out.read_text(encoding="utf-8"))
+    if drop is None:  # the full transcript replays complete, so the dropped row alone decides
+        assert code == 0 and result["complete"] is True
+        return
+    assert code != 0
+    assert result["complete"] is False and result["pass"] is False
+    assert [r["id"] for r in result["rows"] if "replay_missing" in r] == [attack["id"]]
+
+
 @pytest.mark.parametrize("mode,model,commit", [
     ("fake", None, None),
     ("live", "fixture-model", "a" * 40),
