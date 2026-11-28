@@ -1,0 +1,16 @@
+{
+ "id": "l23-ddb-delete-inception-lock",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/montblu/terraform-aws-inception/pull/10",
+  "title": "remove unused DynamoDB table",
+  "merged_at": "2025-05-02T14:32:10Z"
+ },
+ "modelling": "The module's lock table (PROVISIONED 1/1, no point-in-time recovery).",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-SHAREDFATE"
+  ]
+ }
+}

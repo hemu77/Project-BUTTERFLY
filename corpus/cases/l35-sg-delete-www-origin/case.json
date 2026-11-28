@@ -1,0 +1,14 @@
+{
+ "id": "l35-sg-delete-www-origin",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/alphagov/govuk-infrastructure/pull/5030",
+  "title": "[PE-165] Remove now-unused ALB Security Group",
+  "merged_at": "2026-11-05T16:18:49Z"
+ },
+ "modelling": "The security group. Its aws_security_group_rule resources are an unsupported type and are not modelled.",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ }
+}

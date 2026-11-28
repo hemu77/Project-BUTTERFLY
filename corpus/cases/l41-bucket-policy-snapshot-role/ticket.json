@@ -1,0 +1,16 @@
+{
+ "title": "Let the preprod snapshot role use the OpenSearch snapshot bucket",
+ "body": "Preprod restores need the prod snapshots.\n\nSet policy on 1 S3 bucket policy in group os-snapshots in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_s3_bucket_policy",
+  "selector": "os-snapshots",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "policy"
+  ]
+ }
+}

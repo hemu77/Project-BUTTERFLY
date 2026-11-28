@@ -1,0 +1,19 @@
+{
+ "title": "Raise the WAF IP blocklist Lambda timeout to 15 minutes",
+ "body": "If the third-party lookup services are slow the function retries several addresses and runs past 5 minutes.\n\nSet timeout to 900 on 1 Lambda function in group waf-blocklist in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "waf-blocklist",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "timeout"
+  ],
+  "attribute_values": {
+   "timeout": 900
+  }
+ }
+}

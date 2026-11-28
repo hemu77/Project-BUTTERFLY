@@ -1,0 +1,14 @@
+{
+ "title": "Remove the unused DynamoDB lock table",
+ "body": "State locking uses S3 native locking.\n\nDelete 1 DynamoDB table in group tf-lock in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_dynamodb_table",
+  "selector": "tf-lock",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

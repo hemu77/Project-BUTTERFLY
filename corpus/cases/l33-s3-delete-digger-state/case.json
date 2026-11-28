@@ -1,0 +1,16 @@
+{
+ "id": "l33-s3-delete-digger-state",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/femiwiki/infra/pull/1126",
+  "title": "aws(S3): delete the empty femiwiki-digger-state bucket",
+  "merged_at": "2026-10-03T15:41:57Z"
+ },
+ "modelling": "The bucket, unversioned. Its public access block is an unsupported type and is not modelled.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-SHAREDFATE"
+  ]
+ }
+}

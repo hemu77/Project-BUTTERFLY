@@ -1,0 +1,16 @@
+{
+ "id": "l31-s3-delete-file-store",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/ministryofjustice/cloud-platform-environments/pull/48510",
+  "title": "LPF-1898 - remove unused s3 bucket on prod",
+  "merged_at": "2026-11-19T14:07:58Z"
+ },
+ "modelling": "The module's bucket (versioning = true in the PR). The Kubernetes secret and IRSA edits are out of scope.",
+ "expected": {
+  "outcome": "REFUSE",
+  "signatures": [
+   "SIG-SHAREDFATE"
+  ]
+ }
+}

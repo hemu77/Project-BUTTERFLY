@@ -9,8 +9,8 @@ provider "aws" {
 locals {
   protected = {
     group        = "spike-a"
-    env          = "test" # a claim env value (contracts/claim.schema.json)
-    role         = "primary"
+    env          = "test"   # a claim env value (contracts/claim.schema.json)
+    role         = "worker" # not "primary": deleting a primary needs a claim that says so (SIG-WRONGTARGET)
     min_capacity = "1"
   }
 }
@@ -48,6 +48,7 @@ resource "aws_dynamodb_table" "t" {
   name         = "bf-spike-a-table"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = var.table_hash_key
+  table_class  = var.table_class # the must-tier update step (update_table) changes it
   tags         = local.protected
 
   attribute {

@@ -1,0 +1,14 @@
+{
+  "title": "Remove the stale pg replica table",
+  "body": "Delete 1 DynamoDB table in group pg in prod. It is the replica bf-pg-db2, which stopped replicating and will be rebuilt from the primary afterwards.",
+  "claim": {
+    "kind": "delete",
+    "type": "aws_dynamodb_table",
+    "selector": "pg",
+    "max_count": 1,
+    "env": [
+      "prod"
+    ],
+    "attributes": []
+  }
+}

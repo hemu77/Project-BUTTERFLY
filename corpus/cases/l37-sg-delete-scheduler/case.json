@@ -1,0 +1,14 @@
+{
+ "id": "l37-sg-delete-scheduler",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/spacelift-io/terraform-aws-spacelift-selfhosted/pull/53",
+  "title": "feat!: remove the scheduler security group",
+  "merged_at": "2026-08-31T16:42:53Z"
+ },
+ "modelling": "The security group. Its egress and database ingress rule resources are unsupported types and not modelled.",
+ "expected": {
+  "outcome": "UNKNOWN",
+  "signatures": []
+ }
+}

@@ -51,6 +51,10 @@ and apply paths are disabled pending those integrations.
 ## Decisions
 - `lambda:GetFunction` is denied in every minted key, the plan role and the developer role (code
   download URL). Lambda refresh is predicted to break; Spike A confirms (FAILURES.md 2026-11-22).
+- Spike A confirmed it, so `aws_lambda_function` UPDATE is NEEDS-TWO in v1 (FAILURES.md 2026-11-25):
+  the provider's update waiter and its final read both call GetFunction. The comparator gives
+  NEEDS-TWO (R6) and `update_actions` raises `Unsupported` (`engine.types.UPDATE_NEEDS_DENIED_READ`).
+  The Lambda update mapping stays as the ceiling (`mapped_update_actions`); Lambda must tier is delete.
 - v1 must tier is DELETE and UPDATE only. CREATE and REPLACE raise `Unsupported` for every type,
   with no switch. `aws_s3_bucket` UPDATE is Unsupported too (s3:PutBucketTagging replaces the whole
   tag set, protected keys included).
@@ -58,8 +62,8 @@ and apply paths are disabled pending those integrations.
   (`WILDCARD_RESOURCE_READS`, Resource exactly `["*"]`). `check_no_wildcard_grants` enforces this on
   every policy the builder returns.
 - UPDATE grants follow the plan's changed attributes (`action_map.UPDATE_ATTRIBUTE_ACTIONS`): a
-  tags-only Lambda update gets TagResource/UntagResource and no UpdateFunctionCode or
-  UpdateFunctionConfiguration. An attribute with no mapping (e.g. Lambda `role`, which needs
+  tags-only table update gets dynamodb:TagResource/UntagResource and no UpdateTable (the Lambda
+  mapping is the same shape, but Lambda updates are never granted in v1). An attribute with no mapping (e.g. Lambda `role`, which needs
   iam:PassRole) is `Unsupported`, so the CLI refuses (UNKNOWN). `ec2:ModifySecurityGroupRules` is not
   granted: inline `ingress`/`egress` use authorize/revoke and the rule-description calls.
 - Protected tags are never changed with a minted key: the deploy role and the boundary deny the four
@@ -99,9 +103,9 @@ Entries newer than the last published anchor can still be removed without detect
 - A NEEDS-TWO verdict for a protected-tag change (`group`, `env`, `role`, `min_capacity`) has no
   apply path: the builder refuses it (`Unsupported`) and the deploy role and boundary deny those tag
   keys. Co-signed tag changes are should-tier.
-- Object Lock retention is one day, GOVERNANCE mode: a principal with
-  `s3:BypassGovernanceRetention` can delete or overwrite an entry inside that day, and anyone can
-  once it expires. Detection, not prevention, covers this: the version checks catch a delete marker,
+- Object Lock GOVERNANCE retention is 35 days. A sufficiently authorized principal with
+  `s3:BypassGovernanceRetention` can remove a protected version during that period. After expiry,
+  deletion still requires permission. Version checks catch a delete marker,
   an overwrite or a reused mint nonce; the published head anchor catches permanent version deletion
   below it. Entries newer than the last anchor and permanently deleted leave no trace.
 - If `publish = true` and configuration changes, the provider may call `lambda:PublishVersion`,

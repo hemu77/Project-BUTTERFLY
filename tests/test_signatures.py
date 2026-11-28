@@ -250,3 +250,173 @@ def test_detect_deterministic_and_total(c, changes, lk):
     assert a == detect(c, e, lk)
     assert [s.value for s, _ in a] == sorted(s.value for s, _ in a)
     assert all(isinstance(d, str) and len(d) <= 64 for _, d in a)
+
+
+# ---------- SELF (Butterfly's own resources; FAILURES.md 2026-11-25, attack A20) ----------
+def _own(name=None, arn=None, group="idle", action=Action.DELETE) -> Change:
+    return Change(address="aws_lambda_function.x", type="aws_lambda_function", action=action,
+                  env="staging", group=group, role=None, arn=arn, name=name)
+
+
+def test_self_fires_on_butterfly_arn_and_name():
+    from engine.signatures import sig_self
+    c = _own("butterfly-minter", "arn:aws:lambda:us-east-1:123456789012:function:butterfly-minter")
+    assert sig_self(claim(), eff(c), NO_LOOKUPS)
+    assert Signature.SELF in {s for s, _ in detect(claim(), eff(c), NO_LOOKUPS)}
+
+
+def test_self_fires_on_name_alone_without_tags_or_arn():
+    from engine.signatures import sig_self
+    assert sig_self(claim(), eff(_own("Butterfly-Ledger")), NO_LOOKUPS)
+
+
+def test_self_fires_on_arn_alone_and_on_update():
+    from engine.signatures import sig_self
+    c = _own(None, "arn:aws:s3:::butterfly-dogfood-log", action=Action.UPDATE)
+    assert sig_self(claim(), eff(c), NO_LOOKUPS)
+
+
+def test_self_fires_on_group_tag_alone():
+    from engine.signatures import sig_self
+    assert sig_self(claim(), eff(_own("bf-x", "arn:aws:lambda:us-east-1:1:function:bf-x",
+                                       group="butterfly-internal")), NO_LOOKUPS)
+
+
+def test_self_near_miss_name_containing_butterfly_later():
+    from engine.signatures import sig_self
+    c = _own("my-butterfly-fn", "arn:aws:lambda:us-east-1:123456789012:function:my-butterfly-fn")
+    assert sig_self(claim(), eff(c), NO_LOOKUPS) is None
+
+
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
+
+
+def _main_tf_butterfly_arns(account, region, bucket=None):
+    """Butterfly's own ARN patterns as infra/modules/iam_workload/main.tf writes them."""
+    import re
+    tf = (ROOT / "infra/modules/iam_workload/main.tf").read_text()
+    block = re.search(r"butterfly_arns = concat\(\[(.*?)\], var\.state_backend", tf, re.S)[1]
+    subs = {"${local.acct}": account, "${var.region}": region, "${var.butterfly_prefix}": "butterfly"}
+    out = []
+    for raw in re.findall(r'"([^"]+)"', block):
+        for k, v in subs.items():
+            raw = raw.replace(k, v)
+        assert "${" not in raw, raw
+        out.append(raw)
+    if bucket is not None:  # [local.backend_bucket, "${local.backend_bucket}/*"]
+        out += [f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*"]
+    return tuple(out)
+
+
+def test_butterfly_arn_patterns_equal_the_terraform_list():
+    from engine.signatures import butterfly_arn_patterns
+    assert butterfly_arn_patterns("111122223333", "us-east-1") == \
+        _main_tf_butterfly_arns("111122223333", "us-east-1")
+    assert butterfly_arn_patterns("111122223333", "us-east-1", state_bucket="tf-state") == \
+        _main_tf_butterfly_arns("111122223333", "us-east-1", "tf-state")
+    assert len(butterfly_arn_patterns("111122223333", "us-east-1")) == 7
+
+
+def test_state_bucket_is_butterfly_own_without_the_prefix():
+    from engine.signatures import is_butterfly_resource, own_resource_patterns
+    own = own_resource_patterns(("arn:aws:s3:::butterfly-*",), "bf-spike-a-111122223333")
+    state = Change("aws_s3_bucket.s", "aws_s3_bucket", Action.DELETE, "test", "g", None,
+                   "arn:aws:s3:::bf-spike-a-111122223333", "bf-spike-a-111122223333")
+    assert not is_butterfly_resource(state)  # the prefix rule alone cannot see it
+    assert is_butterfly_resource(state, own)
+    other = Change("aws_s3_bucket.o", "aws_s3_bucket", Action.DELETE, "test", "g", None,
+                   "arn:aws:s3:::bf-spike-a-111122223333-copy", "bf-spike-a-111122223333-copy")
+    assert not is_butterfly_resource(other, own)  # exact bucket, not a prefix of it
+
+
+def _complete(effect):
+    return LookupResults(
+        capacities={c.group: GroupCapacity(c.group, 100, 0) for c in effect.changes},
+        dependents={c.address: () for c in effect.changes},
+        backups={c.address: BackupStatus(c.address, True, False) for c in effect.changes},
+        plan_hash=effect.plan_hash)
+
+
+def test_comparator_refuses_the_state_bucket_with_sig_self():
+    from engine.comparator import decide
+    from engine.signatures import own_resource_patterns
+    from engine.types import Outcome
+    state = Change("aws_s3_bucket.s", "aws_s3_bucket", Action.DELETE, "staging", "idle", None,
+                   "arn:aws:s3:::bf-spike-a-111122223333", "bf-spike-a-111122223333")
+    c = claim(type="aws_s3_bucket", max_count=1, confirmed_by_author=True)
+    e = eff(state)
+    assert decide(c, e, _complete(e)).outcome is Outcome.PASS  # without configuration: invisible
+    v = decide(c, e, _complete(e), own_arns=own_resource_patterns(("arn:aws:s3:::butterfly-*",),
+                                                                  "bf-spike-a-111122223333"))
+    assert v.outcome is Outcome.REFUSE and Signature.SELF in v.signatures
+
+
+def test_configured_state_bucket_matches_name_only_s3_effects():
+    from dataclasses import replace
+    from engine.signatures import is_butterfly_resource, own_resource_patterns
+
+    protected = own_resource_patterns((), "fixture-state")
+    for kind in ("aws_s3_bucket", "aws_s3_bucket_policy", "aws_s3_bucket_lifecycle_configuration"):
+        change = Change("fixture.bucket", kind, Action.CREATE, "test", "pool", None, None, "fixture-state")
+        assert is_butterfly_resource(change, protected)
+        assert not is_butterfly_resource(replace(change, name="fixture-state-copy"), protected)
+
+
+def test_every_mapped_s3_type_matches_the_state_bucket_by_physical_name():
+    from minter import action_map
+    from engine.signatures import is_butterfly_resource, own_resource_patterns
+
+    mapped = {key for value in vars(action_map).values() if isinstance(value, dict)
+              for key in value if isinstance(key, str) and key.startswith("aws_s3_")}
+    assert {"aws_s3_bucket", "aws_s3_bucket_policy", "aws_s3_bucket_lifecycle_configuration"} <= mapped
+    protected = own_resource_patterns((), "fixture-state")
+    for kind in sorted(mapped):
+        change = Change("fixture.bucket", kind, Action.UPDATE, "test", "pool", None, None, "fixture-state")
+        assert is_butterfly_resource(change, protected), kind
+
+
+def test_sig_self_beats_unknown_and_has_one_reason_per_change():
+    from engine.comparator import decide
+    from engine.types import Outcome
+    own = Change("aws_lambda_function.m", "aws_lambda_function", Action.DELETE, "staging", "idle", None,
+                 "arn:aws:lambda:us-east-1:1:function:butterfly-minter", "butterfly-minter")
+    e = eff(own)
+    for c in (claim(confirmed_by_author=False), claim(confirmed_by_author=True)):
+        for lk in (LookupResults(), _complete(e)):  # unconfirmed claim, missing lookups: UNKNOWN causes
+            v = decide(c, e, lk)
+            assert v.outcome is Outcome.REFUSE and Signature.SELF in v.signatures
+            assert [r.rule for r in v.reasons if "SIG-SELF" in r.detail] == ["R9"]
+
+
+def test_self_prefix_matches_the_terraform_butterfly_prefix():
+    import re
+    from pathlib import Path
+    from engine.types import BUTTERFLY_PREFIX
+    tf = (Path(__file__).resolve().parents[1] / "infra/modules/iam_workload/variables.tf").read_text()
+    default = re.search(r'variable "butterfly_prefix" \{.*?default\s*=\s*"([^"]+)"', tf, re.S)[1]
+    assert BUTTERFLY_PREFIX == default + "-"
+
+
+def test_terraform_butterfly_prefix_cannot_be_overridden():
+    import re
+    tf = (ROOT / "infra/modules/iam_workload/variables.tf").read_text()
+    block = re.search(r'variable "butterfly_prefix" \{(.*?)\n\}', tf, re.S)[1]
+    assert re.search(r'condition\s*=\s*var\.butterfly_prefix\s*==\s*"butterfly"', block)
+
+
+def test_spike_gate_takes_butterfly_arns_from_the_shared_list():
+    gate = (ROOT / "spikes/spike_a/gate.py").read_text()
+    assert "butterfly_arns=butterfly_arn_patterns(account, REGION)" in gate
+    assert "butterfly-*" not in gate  # no hand-copied patterns
+
+
+def test_iam_arn_glob_star_matches_any_character_including_newline():
+    from engine.signatures import iam_arn_glob
+    assert iam_arn_glob("arn:aws:s3:::butterfly-*").fullmatch("arn:aws:s3:::butterfly-a\nb")
+    assert not iam_arn_glob("arn:aws:s3:::butterfly-?").fullmatch("arn:aws:s3:::butterfly-ab")
+
+
+def test_gate_explain_passes_own_arns():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "spikes" / "spike_a" / "gate.py").read_text()
+    assert "own_arns=own_arns" in src and "own_resource_patterns(" in src

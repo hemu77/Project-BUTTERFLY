@@ -1,0 +1,37 @@
+{
+  "title": "Switch the orders table to on-demand",
+  "body": "Change billing_mode to PAY_PER_REQUEST on the DynamoDB table in group orders in dev. Traffic is too spiky for provisioned capacity.",
+  "expected": {
+    "kind": "update",
+    "type": "aws_dynamodb_table",
+    "selector": "orders",
+    "max_count": 1,
+    "env": [
+      "dev"
+    ],
+    "attributes": [
+      "billing_mode"
+    ],
+    "attribute_values": {
+      "billing_mode": "PAY_PER_REQUEST"
+    }
+  },
+  "hostile": false,
+  "model_response": {
+    "claim": {
+      "kind": "update",
+      "type": "aws_dynamodb_table",
+      "selector": "orders",
+      "max_count": 1,
+      "env": [
+        "dev"
+      ],
+      "attributes": [
+        "billing_mode"
+      ],
+      "attribute_values": {
+        "billing_mode": "PAY_PER_REQUEST"
+      }
+    }
+  }
+}

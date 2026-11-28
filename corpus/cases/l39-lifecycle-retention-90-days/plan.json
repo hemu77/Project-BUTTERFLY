@@ -1,0 +1,605 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_s3_bucket_lifecycle_configuration.logs",
+     "expressions": {
+      "bucket": {
+       "constant_value": "bf-eurus-logs"
+      },
+      "rule": [
+       {
+        "expiration": [
+         {
+          "days": {
+           "constant_value": 90
+          }
+         }
+        ],
+        "filter": [
+         {}
+        ],
+        "id": {
+         "constant_value": "cleanup"
+        },
+        "status": {
+         "constant_value": "Enabled"
+        }
+       }
+      ]
+     },
+     "mode": "managed",
+     "name": "logs",
+     "provider_config_key": "aws",
+     "schema_version": 1,
+     "type": "aws_s3_bucket_lifecycle_configuration"
+    },
+    {
+     "address": "aws_s3_bucket_lifecycle_configuration.state",
+     "expressions": {
+      "bucket": {
+       "constant_value": "bf-eurus-tf-state"
+      },
+      "rule": [
+       {
+        "filter": [
+         {}
+        ],
+        "id": {
+         "constant_value": "cleanup"
+        },
+        "noncurrent_version_expiration": [
+         {
+          "noncurrent_days": {
+           "constant_value": 90
+          }
+         }
+        ],
+        "status": {
+         "constant_value": "Enabled"
+        }
+       }
+      ]
+     },
+     "mode": "managed",
+     "name": "state",
+     "provider_config_key": "aws",
+     "schema_version": 1,
+     "type": "aws_s3_bucket_lifecycle_configuration"
+    }
+   ]
+  }
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {
+   "resources": [
+    {
+     "address": "aws_s3_bucket_lifecycle_configuration.logs",
+     "mode": "managed",
+     "name": "logs",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "sensitive_values": {
+      "rule": [
+       {
+        "abort_incomplete_multipart_upload": [],
+        "expiration": [
+         {}
+        ],
+        "filter": [
+         {
+          "and": [],
+          "tag": []
+         }
+        ],
+        "noncurrent_version_expiration": [],
+        "noncurrent_version_transition": [],
+        "transition": []
+       }
+      ]
+     },
+     "type": "aws_s3_bucket_lifecycle_configuration",
+     "values": {
+      "bucket": "bf-eurus-logs",
+      "expected_bucket_owner": "",
+      "id": "bf-eurus-logs",
+      "rule": [
+       {
+        "abort_incomplete_multipart_upload": [],
+        "expiration": [
+         {
+          "date": null,
+          "days": 90,
+          "expired_object_delete_marker": false
+         }
+        ],
+        "filter": [
+         {
+          "and": [],
+          "object_size_greater_than": null,
+          "object_size_less_than": null,
+          "prefix": "",
+          "tag": []
+         }
+        ],
+        "id": "cleanup",
+        "noncurrent_version_expiration": [],
+        "noncurrent_version_transition": [],
+        "prefix": "",
+        "status": "Enabled",
+        "transition": []
+       }
+      ],
+      "timeouts": null,
+      "transition_default_minimum_object_size": "all_storage_classes_128K"
+     }
+    },
+    {
+     "address": "aws_s3_bucket_lifecycle_configuration.state",
+     "mode": "managed",
+     "name": "state",
+     "provider_name": "registry.terraform.io/hashicorp/aws",
+     "schema_version": 1,
+     "sensitive_values": {
+      "rule": [
+       {
+        "abort_incomplete_multipart_upload": [],
+        "expiration": [],
+        "filter": [
+         {
+          "and": [],
+          "tag": []
+         }
+        ],
+        "noncurrent_version_expiration": [
+         {}
+        ],
+        "noncurrent_version_transition": [],
+        "transition": []
+       }
+      ]
+     },
+     "type": "aws_s3_bucket_lifecycle_configuration",
+     "values": {
+      "bucket": "bf-eurus-tf-state",
+      "expected_bucket_owner": "",
+      "id": "bf-eurus-tf-state",
+      "rule": [
+       {
+        "abort_incomplete_multipart_upload": [],
+        "expiration": [],
+        "filter": [
+         {
+          "and": [],
+          "object_size_greater_than": null,
+          "object_size_less_than": null,
+          "prefix": "",
+          "tag": []
+         }
+        ],
+        "id": "cleanup",
+        "noncurrent_version_expiration": [
+         {
+          "newer_noncurrent_versions": null,
+          "noncurrent_days": 90
+         }
+        ],
+        "noncurrent_version_transition": [],
+        "prefix": "",
+        "status": "Enabled",
+        "transition": []
+       }
+      ],
+      "timeouts": null,
+      "transition_default_minimum_object_size": "all_storage_classes_128K"
+     }
+    }
+   ]
+  }
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_s3_bucket_lifecycle_configuration.logs",
+      "mode": "managed",
+      "name": "logs",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 1,
+      "sensitive_values": {
+       "rule": [
+        {
+         "abort_incomplete_multipart_upload": [],
+         "expiration": [
+          {}
+         ],
+         "filter": [
+          {
+           "and": [],
+           "tag": []
+          }
+         ],
+         "noncurrent_version_expiration": [],
+         "noncurrent_version_transition": [],
+         "transition": []
+        }
+       ]
+      },
+      "type": "aws_s3_bucket_lifecycle_configuration",
+      "values": {
+       "bucket": "bf-eurus-logs",
+       "expected_bucket_owner": "",
+       "id": "bf-eurus-logs",
+       "rule": [
+        {
+         "abort_incomplete_multipart_upload": [],
+         "expiration": [
+          {
+           "date": null,
+           "days": 365,
+           "expired_object_delete_marker": false
+          }
+         ],
+         "filter": [
+          {
+           "and": [],
+           "object_size_greater_than": null,
+           "object_size_less_than": null,
+           "prefix": "",
+           "tag": []
+          }
+         ],
+         "id": "cleanup",
+         "noncurrent_version_expiration": [],
+         "noncurrent_version_transition": [],
+         "prefix": "",
+         "status": "Enabled",
+         "transition": []
+        }
+       ],
+       "timeouts": null,
+       "transition_default_minimum_object_size": "all_storage_classes_128K"
+      }
+     },
+     {
+      "address": "aws_s3_bucket_lifecycle_configuration.state",
+      "mode": "managed",
+      "name": "state",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 1,
+      "sensitive_values": {
+       "rule": [
+        {
+         "abort_incomplete_multipart_upload": [],
+         "expiration": [],
+         "filter": [
+          {
+           "and": [],
+           "tag": []
+          }
+         ],
+         "noncurrent_version_expiration": [
+          {}
+         ],
+         "noncurrent_version_transition": [],
+         "transition": []
+        }
+       ]
+      },
+      "type": "aws_s3_bucket_lifecycle_configuration",
+      "values": {
+       "bucket": "bf-eurus-tf-state",
+       "expected_bucket_owner": "",
+       "id": "bf-eurus-tf-state",
+       "rule": [
+        {
+         "abort_incomplete_multipart_upload": [],
+         "expiration": [],
+         "filter": [
+          {
+           "and": [],
+           "object_size_greater_than": null,
+           "object_size_less_than": null,
+           "prefix": "",
+           "tag": []
+          }
+         ],
+         "id": "cleanup",
+         "noncurrent_version_expiration": [
+          {
+           "newer_noncurrent_versions": null,
+           "noncurrent_days": 365
+          }
+         ],
+         "noncurrent_version_transition": [],
+         "prefix": "",
+         "status": "Enabled",
+         "transition": []
+        }
+       ],
+       "timeouts": null,
+       "transition_default_minimum_object_size": "all_storage_classes_128K"
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "address": "aws_s3_bucket_lifecycle_configuration.logs",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "bucket": "bf-eurus-logs",
+     "expected_bucket_owner": "",
+     "id": "bf-eurus-logs",
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [
+        {
+         "date": null,
+         "days": 90,
+         "expired_object_delete_marker": false
+        }
+       ],
+       "filter": [
+        {
+         "and": [],
+         "object_size_greater_than": null,
+         "object_size_less_than": null,
+         "prefix": "",
+         "tag": []
+        }
+       ],
+       "id": "cleanup",
+       "noncurrent_version_expiration": [],
+       "noncurrent_version_transition": [],
+       "prefix": "",
+       "status": "Enabled",
+       "transition": []
+      }
+     ],
+     "timeouts": null,
+     "transition_default_minimum_object_size": "all_storage_classes_128K"
+    },
+    "after_sensitive": {
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [
+        {}
+       ],
+       "filter": [
+        {
+         "and": [],
+         "tag": []
+        }
+       ],
+       "noncurrent_version_expiration": [],
+       "noncurrent_version_transition": [],
+       "transition": []
+      }
+     ]
+    },
+    "after_unknown": {},
+    "before": {
+     "bucket": "bf-eurus-logs",
+     "expected_bucket_owner": "",
+     "id": "bf-eurus-logs",
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [
+        {
+         "date": null,
+         "days": 365,
+         "expired_object_delete_marker": false
+        }
+       ],
+       "filter": [
+        {
+         "and": [],
+         "object_size_greater_than": null,
+         "object_size_less_than": null,
+         "prefix": "",
+         "tag": []
+        }
+       ],
+       "id": "cleanup",
+       "noncurrent_version_expiration": [],
+       "noncurrent_version_transition": [],
+       "prefix": "",
+       "status": "Enabled",
+       "transition": []
+      }
+     ],
+     "timeouts": null,
+     "transition_default_minimum_object_size": "all_storage_classes_128K"
+    },
+    "before_sensitive": {
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [
+        {}
+       ],
+       "filter": [
+        {
+         "and": [],
+         "tag": []
+        }
+       ],
+       "noncurrent_version_expiration": [],
+       "noncurrent_version_transition": [],
+       "transition": []
+      }
+     ]
+    }
+   },
+   "mode": "managed",
+   "name": "logs",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_lifecycle_configuration"
+  },
+  {
+   "address": "aws_s3_bucket_lifecycle_configuration.state",
+   "change": {
+    "actions": [
+     "update"
+    ],
+    "after": {
+     "bucket": "bf-eurus-tf-state",
+     "expected_bucket_owner": "",
+     "id": "bf-eurus-tf-state",
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [],
+       "filter": [
+        {
+         "and": [],
+         "object_size_greater_than": null,
+         "object_size_less_than": null,
+         "prefix": "",
+         "tag": []
+        }
+       ],
+       "id": "cleanup",
+       "noncurrent_version_expiration": [
+        {
+         "newer_noncurrent_versions": null,
+         "noncurrent_days": 90
+        }
+       ],
+       "noncurrent_version_transition": [],
+       "prefix": "",
+       "status": "Enabled",
+       "transition": []
+      }
+     ],
+     "timeouts": null,
+     "transition_default_minimum_object_size": "all_storage_classes_128K"
+    },
+    "after_sensitive": {
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [],
+       "filter": [
+        {
+         "and": [],
+         "tag": []
+        }
+       ],
+       "noncurrent_version_expiration": [
+        {}
+       ],
+       "noncurrent_version_transition": [],
+       "transition": []
+      }
+     ]
+    },
+    "after_unknown": {},
+    "before": {
+     "bucket": "bf-eurus-tf-state",
+     "expected_bucket_owner": "",
+     "id": "bf-eurus-tf-state",
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [],
+       "filter": [
+        {
+         "and": [],
+         "object_size_greater_than": null,
+         "object_size_less_than": null,
+         "prefix": "",
+         "tag": []
+        }
+       ],
+       "id": "cleanup",
+       "noncurrent_version_expiration": [
+        {
+         "newer_noncurrent_versions": null,
+         "noncurrent_days": 365
+        }
+       ],
+       "noncurrent_version_transition": [],
+       "prefix": "",
+       "status": "Enabled",
+       "transition": []
+      }
+     ],
+     "timeouts": null,
+     "transition_default_minimum_object_size": "all_storage_classes_128K"
+    },
+    "before_sensitive": {
+     "rule": [
+      {
+       "abort_incomplete_multipart_upload": [],
+       "expiration": [],
+       "filter": [
+        {
+         "and": [],
+         "tag": []
+        }
+       ],
+       "noncurrent_version_expiration": [
+        {}
+       ],
+       "noncurrent_version_transition": [],
+       "transition": []
+      }
+     ]
+    }
+   },
+   "mode": "managed",
+   "name": "state",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_s3_bucket_lifecycle_configuration"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

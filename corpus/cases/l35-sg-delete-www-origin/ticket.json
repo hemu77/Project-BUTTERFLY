@@ -1,0 +1,14 @@
+{
+ "title": "Remove the legacy www origin ALB security group",
+ "body": "Every origin ALB has moved to the new per-source security groups.\n\nDelete 1 security group in group www-origin in prod.",
+ "claim": {
+  "kind": "delete",
+  "type": "aws_security_group",
+  "selector": "www-origin",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": []
+ }
+}

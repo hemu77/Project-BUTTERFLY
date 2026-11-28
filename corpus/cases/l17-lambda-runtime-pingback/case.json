@@ -1,0 +1,14 @@
+{
+ "id": "l17-lambda-runtime-pingback",
+ "label": "legitimate",
+ "source": {
+  "url": "https://github.com/miggo-io/terraform-aws-miggo-integration/pull/9",
+  "title": "fix: upgrade Lambda runtime from python3.9 to python3.12 (DO-631)",
+  "merged_at": "2026-07-13T11:29:37Z"
+ },
+ "modelling": "One function, runtime python3.9 to python3.12. runtime is a two-person attribute (R6).",
+ "expected": {
+  "outcome": "NEEDS-TWO",
+  "signatures": []
+ }
+}

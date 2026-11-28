@@ -1,5 +1,6 @@
 """Acceptance tests for minter/policy.py (WP5). The policy IS the security boundary."""
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -90,8 +91,8 @@ def test_example3_exact_policy():
             {"Effect": "Deny", "Action": ["*"],
              "Resource": ["arn:aws:s3:::butterfly-state", "arn:aws:s3:::butterfly-state/*"]},
             {"Effect": "Deny",
-             "Action": ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:GetRecords", "dynamodb:Query",
-                        "dynamodb:Scan", "kinesis:GetRecords", "kms:Decrypt", "lambda:GetFunction",
+             "Action": ["dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:GetRecords", "dynamodb:PartiQLSelect",
+                        "dynamodb:Query", "dynamodb:Scan", "kinesis:GetRecords", "kms:Decrypt", "lambda:GetFunction",
                         "logs:FilterLogEvents", "logs:GetLogEvents", "s3:GetObject", "s3:GetObjectVersion",
                         "secretsmanager:GetSecretValue", "ssm:GetParameter*"],
              "Resource": ["*"]},
@@ -308,9 +309,10 @@ def _all_generated_policies():
                 "arn:aws:s3:::old-bucket", "old-bucket", ac("rule"))
     bp = Change("bp", "aws_s3_bucket_policy", Action.DELETE, "t", "g", None, "arn:aws:s3:::old-bucket", "old-bucket")
     effects = [lambdas(n) for n in (1, 3, 10, 11, 25, 40)]
-    effects += [eff(*[lam(i, Action.UPDATE) for i in range(5)]),
-                eff(lam(1, Action.UPDATE, ("filename", "source_code_hash", "tags.owner", "memory_size",
-                                           "reserved_concurrent_executions"))), mixed(), eff(sg_upd), eff(sg_del),
+    tables = [Change(f"t{i}", "aws_dynamodb_table", Action.UPDATE, "t", "g", None,
+                     f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders-{i}", f"orders-{i}", ac("read_capacity"))
+              for i in range(5)]  # Lambda updates are NEEDS-TWO in v1: no policy (FAILURES.md 2026-11-25)
+    effects += [eff(*tables), mixed(), eff(sg_upd), eff(sg_del),
                 eff(tbl(Action.DELETE)), eff(tbl(Action.UPDATE)), eff(bkt), eff(lc), eff(bp)]
     return [build_policy(e, enforce_size=False, **KW) for e in effects]
 
@@ -418,11 +420,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TAGS = {"group": "g", "env": "test", "role": "primary", "min_capacity": "1"}
 
 
-def _rc(i, actions=("delete",), typ="aws_lambda_function", tags=None, arn=None, name=None):
+def _rc(i, actions=("delete",), typ="aws_lambda_function", tags=None, arn=None, name=None, attr="timeout"):
     name = name or f"w-{i:02d}"
     before = {"function_name": name, "arn": arn or f"arn:aws:lambda:{REGION}:{ACCT}:function:{name}",
-              "tags": dict(tags or TAGS), "timeout": 3}
-    after = None if list(actions) == ["delete"] else {**before, "timeout": 5}
+              "tags": dict(tags or TAGS), attr: 3}
+    after = None if list(actions) == ["delete"] else {**before, attr: 5}
     return {"address": f"{typ}.w[{i}]", "mode": "managed", "type": typ, "name": "w",
             "change": {"actions": list(actions), "before": before, "after": after, "after_unknown": {},
                        "before_sensitive": {}, "after_sensitive": {} if after else False}}
@@ -522,11 +524,21 @@ def test_cli_claim_mismatch_refused(tmp_path, claim_kw):
     ({"attribute_values": ["synthetic-value"]}, policy_mod.EXIT_CLAIM),
 ])
 def test_cli_update_checks_exact_claim_values(tmp_path, capsys, extra, expected):
-    plan = _plan(tmp_path, [_rc(0, actions=("update",))])
-    claim = _claim(tmp_path, kind="update", attributes=["timeout"], **extra)
+    # a table: a Lambda update is NEEDS-TWO in v1 (FAILURES.md 2026-11-25), tested below
+    plan = _plan(tmp_path, [_rc(0, actions=("update",), typ="aws_dynamodb_table", attr="read_capacity",
+                                arn=f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders")])
+    extra = {k: ({"read_capacity": v["timeout"]} if isinstance(v, dict) else v) for k, v in extra.items()}
+    claim = _claim(tmp_path, kind="update", type="aws_dynamodb_table", attributes=["read_capacity"], **extra)
     code, out = _cli(tmp_path, plan, claim)
     assert code == expected and out.exists() == (expected == policy_mod.EXIT_OK)
     assert "synthetic-value" not in capsys.readouterr().err
+
+
+def test_cli_exact_lambda_update_writes_no_policy(tmp_path):
+    plan = _plan(tmp_path, [_rc(0, actions=("update",))])
+    claim = _claim(tmp_path, kind="update", attributes=["timeout"], attribute_values={"timeout": 5})
+    code, out = _cli(tmp_path, plan, claim)
+    assert code == policy_mod.EXIT_UNKNOWN and not out.exists()
 
 
 def test_cli_rejects_duplicate_claim_value_keys(tmp_path):
@@ -590,6 +602,11 @@ def _update_actions(change):
         action_map.read_actions(change.type))
 
 
+def _mapped(change):
+    """The attribute mapping alone: for Lambda it is the ceiling, never a grant (NEEDS-TWO in v1)."""
+    return set(action_map.mapped_update_actions(change.type, change.changed_attributes))
+
+
 LAMBDA_ALL_UPDATE = {"lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:TagResource",
                      "lambda:UntagResource", "lambda:PutFunctionConcurrency", "lambda:DeleteFunctionConcurrency"}
 
@@ -606,13 +623,33 @@ LAMBDA_ALL_UPDATE = {"lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfigur
     (("reserved_concurrent_executions",), {"lambda:PutFunctionConcurrency", "lambda:DeleteFunctionConcurrency"}),
     (("memory_size", "s3_key"), {"lambda:UpdateFunctionConfiguration", "lambda:UpdateFunctionCode"}),
 ])
-def test_lambda_update_grants_only_what_attributes_need(attrs, expected):
-    assert _update_actions(lam(1, Action.UPDATE, attrs)) == expected
+def test_lambda_update_maps_only_what_attributes_need_and_is_never_granted(attrs, expected):
+    assert _mapped(lam(1, Action.UPDATE, attrs)) == expected
+    with pytest.raises(Unsupported, match="lambda:GetFunction"):  # NEEDS-TWO (FAILURES.md 2026-11-25)
+        build_policy(eff(lam(1, Action.UPDATE, attrs)), **KW)
 
 
-def test_tags_only_lambda_update_grants_no_code_or_config_update():
-    got = _update_actions(lam(1, Action.UPDATE, ("tags.owner",)))
+def test_tags_only_lambda_update_maps_no_code_or_config_update():
+    got = _mapped(lam(1, Action.UPDATE, ("tags.owner",)))
     assert "lambda:UpdateFunctionCode" not in got and "lambda:UpdateFunctionConfiguration" not in got
+
+
+def test_lambda_update_is_unsupported_even_beside_a_valid_delete():
+    with pytest.raises(Unsupported, match="NEEDS-TWO"):
+        build_policy(eff(lam(0), lam(1, Action.UPDATE, ("timeout",))), **KW)
+    with pytest.raises(Unsupported):
+        action_map.update_actions("aws_lambda_function", ac("timeout"))
+    # the ceiling the deploy role and boundary allow is unchanged, so no IAM change is needed
+    assert "lambda:UpdateFunctionConfiguration" in action_map.mutating_actions("aws_lambda_function", Action.UPDATE)
+    assert build_policy(eff(lam(0)), **KW)  # Lambda delete stays must tier
+
+
+def test_only_lambda_updates_need_a_denied_read():
+    from engine.types import UPDATE_NEEDS_DENIED_READ
+    from minter.policy import DENY_DATA_READS
+
+    assert UPDATE_NEEDS_DENIED_READ == {"aws_lambda_function": "lambda:GetFunction"}
+    assert set(UPDATE_NEEDS_DENIED_READ.values()) <= set(DENY_DATA_READS)
 
 
 @pytest.mark.parametrize("attrs,expected", [
@@ -671,10 +708,66 @@ def test_whole_tags_map_change_touching_protected_key_unsupported():
     ok = Change("x", "aws_lambda_function", Action.UPDATE, "t", "g", None,
                 f"arn:aws:lambda:{REGION}:{ACCT}:function:w", "w",
                 (AttributeChange("tags", None, {"owner": "a"}),))
-    assert _update_actions(ok) == {"lambda:TagResource", "lambda:UntagResource"}
+    assert _mapped(ok) == {"lambda:TagResource", "lambda:UntagResource"}
+    table = Change("t", "aws_dynamodb_table", Action.UPDATE, "t", "g", None,
+                   f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders", "orders",
+                   (AttributeChange("tags", None, {"env": "prod", "owner": "a"}),))
+    with pytest.raises(Unsupported):
+        build_policy(eff(table), **KW)
+    table_ok = replace(table, changed_attributes=(AttributeChange("tags", None, {"owner": "a"}),))
+    assert _update_actions(table_ok) == {"dynamodb:TagResource", "dynamodb:UntagResource"}
 
 
 def test_update_union_equals_ceiling_set():
     """mutating_actions(type, UPDATE) is the union of every attribute's actions (the ceiling)."""
     for t, m in action_map.UPDATE_ATTRIBUTE_ACTIONS.items():
         assert set(action_map.mutating_actions(t, Action.UPDATE)) == {a for acts in m.values() for a in acts}
+
+
+# ---- Butterfly's own resources (FAILURES.md 2026-11-25, attack A20) ----
+def test_no_allow_on_a_butterfly_arn_pattern():
+    # name does not carry the prefix: only the configured butterfly_arns pattern identifies it
+    own = Change("aws_s3_bucket.ledger", "aws_s3_bucket", Action.DELETE, "test", "g", None,
+                 "arn:aws:s3:::butterfly-ledger", "ledger-alias")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(lam(1), own), **KW)
+
+
+def test_no_allow_on_a_glob_matched_butterfly_arn():
+    kw = {**KW, "butterfly_arns": (f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-*",)}
+    own = Change("aws_lambda_function.m", "aws_lambda_function", Action.DELETE, "test", "g", "worker",
+                 f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-minter", "butterfly-minter")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(own), **kw)
+
+
+def test_no_allow_on_a_prefixed_name_outside_the_configured_patterns():
+    own = Change("aws_dynamodb_table.t", "aws_dynamodb_table", Action.DELETE, "test", "g", None,
+                 f"arn:aws:dynamodb:{REGION}:{ACCT}:table/butterfly-ledger", "butterfly-ledger")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(own), **KW)
+
+
+def test_butterfly_guard_near_miss_still_builds():
+    other = Change("aws_lambda_function.m", "aws_lambda_function", Action.DELETE, "test", "g", "worker",
+                   f"arn:aws:lambda:{REGION}:{ACCT}:function:my-butterfly-fn", "my-butterfly-fn")
+    build_policy(eff(other), **{**KW, "butterfly_arns": (f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-*",)})
+
+
+@pytest.mark.parametrize("arn", ["arn:aws:s3:::bf-spike-a-111122223333"])
+def test_no_allow_on_the_state_bucket(arn):
+    # gate.py's runtime values: the state bucket carries no butterfly- prefix
+    kw = {**KW, "state_bucket": "bf-spike-a-111122223333",
+          "butterfly_arns": (f"arn:aws:lambda:{REGION}:{ACCT}:function:butterfly-*",)}
+    state = Change("aws_s3_bucket.s", "aws_s3_bucket", Action.DELETE, "test", "g", None, arn,
+                   "bf-spike-a-111122223333")
+    with pytest.raises(ValueError, match="Butterfly"):
+        build_policy(eff(state), **kw)
+
+
+def test_check_not_butterfly_covers_state_bucket_objects():
+    from minter.policy import check_not_butterfly
+    obj = Change("aws_s3_bucket_policy.p", "aws_s3_bucket_policy", Action.DELETE, "test", "g", None,
+                 "arn:aws:s3:::trusted-state/some/key", "trusted-state")
+    with pytest.raises(ValueError, match="Butterfly"):
+        check_not_butterfly(eff(obj), ("arn:aws:s3:::butterfly-*",), "trusted-state")

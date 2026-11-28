@@ -1,0 +1,19 @@
+{
+ "title": "Turn on deletion protection on the forms DynamoDB tables",
+ "body": "Closes issue 561: protect every table from deletion.\n\nSet deletion_protection_enabled to true on 3 DynamoDB tables in group forms in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_dynamodb_table",
+  "selector": "forms",
+  "max_count": 3,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "deletion_protection_enabled"
+  ],
+  "attribute_values": {
+   "deletion_protection_enabled": true
+  }
+ }
+}

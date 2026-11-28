@@ -198,21 +198,47 @@ def test_kind_mismatch_and_replace():
     assert decide(claim(kind=Action.REPLACE), eff(chg(0, action=Action.DELETE)), LookupResults()).outcome == Outcome.REFUSE
 
 
-def test_unnamed_attribute_refused_named_ok():
-    up = dict(action=Action.UPDATE)
+# Generic update rules run on DynamoDB: a Lambda update is NEEDS-TWO in v1 (FAILURES.md 2026-11-25).
+TABLE = "aws_dynamodb_table"
+
+
+def test_lambda_update_needs_two_even_when_it_matches_the_claim():
     a = AttributeChange("memory_size", 128, 256)
-    b = AttributeChange("timeout", 3, 9)
     c = claim(kind=Action.UPDATE, attributes=("memory_size",), attribute_values={"memory_size": 256})
+    v = decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults())
+    assert v.outcome == Outcome.NEEDS_TWO and v.credential_path == CredentialPath.NONE
+    assert [r.rule for r in v.reasons] == ["R6"] and "lambda:GetFunction" in v.reasons[0].detail
+    # the same update shape on a table passes; a Lambda delete is untouched
+    t = claim(kind=Action.UPDATE, type=TABLE, attributes=("read_capacity",), attribute_values={"read_capacity": 256})
+    ta = AttributeChange("read_capacity", 128, 256)
+    assert decide(t, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(ta,))),
+                  LookupResults()).outcome == Outcome.PASS
+    assert decide(claim(max_count=1), eff(chg(0)), LookupResults()).outcome == Outcome.PASS
+
+
+def test_lambda_update_that_is_also_wrong_is_refused_not_needs_two():
+    a = AttributeChange("memory_size", 128, 10240)
+    c = claim(kind=Action.UPDATE, attributes=("memory_size",), attribute_values={"memory_size": 256})
+    v = decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults())
+    assert v.outcome == Outcome.REFUSE and {"R3", "R6"} <= rules(v)
+
+
+def test_unnamed_attribute_refused_named_ok():
+    up = dict(action=Action.UPDATE, type=TABLE)
+    a = AttributeChange("read_capacity", 128, 256)
+    b = AttributeChange("write_capacity", 3, 9)
+    c = claim(kind=Action.UPDATE, type=TABLE, attributes=("read_capacity",), attribute_values={"read_capacity": 256})
     assert decide(c, eff(chg(0, changed_attributes=(a,), **up)), LookupResults()).outcome == Outcome.PASS
     v = decide(c, eff(chg(0, changed_attributes=(a, b), **up)), LookupResults())
     assert v.outcome == Outcome.REFUSE and "R3" in rules(v)
 
 
 def test_nested_path_uses_top_level_name():
-    c = claim(kind=Action.UPDATE, attributes=("environment",),
-              attribute_values={"environment[0].variables.X": 2})
-    a = AttributeChange("environment[0].variables.X", 1, 2)
-    assert decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(a,))), LookupResults()).outcome == Outcome.PASS
+    c = claim(kind=Action.UPDATE, type=TABLE, attributes=("global_secondary_index",),
+              attribute_values={"global_secondary_index[0].read_capacity": 2})
+    a = AttributeChange("global_secondary_index[0].read_capacity", 1, 2)
+    assert decide(c, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(a,))),
+                  LookupResults()).outcome == Outcome.PASS
 
 
 # ---- R6 / tags ----
@@ -246,12 +272,13 @@ def test_protected_tag_key_by_key(key):
 
 
 def test_unprotected_tag_change_passes_and_leaf_path():
-    c = claim(kind=Action.UPDATE, attributes=("tags",), attribute_values={"tags": {"x": "2"}})
+    c = claim(kind=Action.UPDATE, type=TABLE, attributes=("tags",), attribute_values={"tags": {"x": "2"}})
     ok = AttributeChange("tags", {"x": "1"}, {"x": "2"})
-    assert decide(c, eff(chg(0, action=Action.UPDATE, changed_attributes=(ok,))), LookupResults()).outcome == Outcome.PASS
+    assert decide(c, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(ok,))),
+                  LookupResults()).outcome == Outcome.PASS
     leaf = AttributeChange("tags.env", "test", "prod")
     leaf_claim = replace(c, attribute_values={"tags.env": "prod"})
-    assert decide(leaf_claim, eff(chg(0, action=Action.UPDATE, changed_attributes=(leaf,))),
+    assert decide(leaf_claim, eff(chg(0, type=TABLE, action=Action.UPDATE, changed_attributes=(leaf,))),
                   LookupResults()).outcome == Outcome.NEEDS_TWO
 
 
@@ -282,24 +309,32 @@ def test_reasons_sorted():
 
 
 # ---- property tests ----
-names = st.sampled_from(["memory_size", "timeout", "tags", "policy", "environment[0].k", "description",
-                         "tags.owner", "tags.owner.cost", "tags.owner[1]", "environment"])
+# Value pools shared by the hypothesis strategies and the seeded explicit search below.
+NAME_POOL = ("memory_size", "timeout", "tags", "policy", "environment[0].k", "description",
+             "tags.owner", "tags.owner.cost", "tags.owner[1]", "environment")
+TYPE_POOL = ("aws_lambda_function", "aws_iam_role")
+TAG_KEY_POOL = tuple(PROTECTED_TAG_KEYS) + ("x",)
+CHANGE_ENV_POOL, GROUP_POOL, ROLE_POOL = (None, "test", "prod"), (None, "g1", "g2"), (None, "worker", "primary")
+SELECTOR_POOL, CLAIM_ENV_POOL = ("g1", "g2"), ("test", "prod")
+MAX_CLAIM_COUNT, MAX_CHANGES, MAX_ATTRS, MAX_CLAIM_ATTRS = 45, 45, 3, 4
+
+names = st.sampled_from(NAME_POOL)
 attr_st = st.builds(
     AttributeChange, path=names,
-    before=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(list(PROTECTED_TAG_KEYS) + ["x"]), st.text(max_size=2), max_size=3)),
-    after=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(list(PROTECTED_TAG_KEYS) + ["x"]), st.text(max_size=2), max_size=3)),
+    before=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(TAG_KEY_POOL), st.text(max_size=2), max_size=3)),
+    after=st.one_of(st.none(), st.integers(), st.dictionaries(st.sampled_from(TAG_KEY_POOL), st.text(max_size=2), max_size=3)),
     known_after_apply=st.booleans())
 change_st = st.builds(
-    Change, address=st.text("abc", min_size=1, max_size=4), type=st.sampled_from(["aws_lambda_function", "aws_iam_role"]),
-    action=st.sampled_from(list(Action)), env=st.sampled_from([None, "test", "prod"]),
-    group=st.sampled_from([None, "g1", "g2"]), role=st.sampled_from([None, "worker", "primary"]),
-    arn=st.none(), name=st.none(), changed_attributes=st.lists(attr_st, max_size=3).map(tuple))
+    Change, address=st.text("abc", min_size=1, max_size=4), type=st.sampled_from(TYPE_POOL),
+    action=st.sampled_from(list(Action)), env=st.sampled_from(CHANGE_ENV_POOL),
+    group=st.sampled_from(GROUP_POOL), role=st.sampled_from(ROLE_POOL),
+    arn=st.none(), name=st.none(), changed_attributes=st.lists(attr_st, max_size=MAX_ATTRS).map(tuple))
 claim_st = st.builds(
     Claim, ticket_hash=st.just("b" * 64), kind=st.sampled_from(list(Action)),
-    type=st.sampled_from(["aws_lambda_function", "aws_iam_role"]), selector=st.sampled_from(["g1", "g2"]),
-    max_count=st.integers(0, 45), env=st.lists(st.sampled_from(["test", "prod"]), max_size=2).map(tuple),
-    attributes=st.lists(names, max_size=4).map(tuple), confirmed_by_author=st.booleans())
-effect_st = st.builds(EffectSet, plan_hash=st.just(H), changes=st.lists(change_st, max_size=45).map(tuple),
+    type=st.sampled_from(TYPE_POOL), selector=st.sampled_from(SELECTOR_POOL),
+    max_count=st.integers(0, MAX_CLAIM_COUNT), env=st.lists(st.sampled_from(CLAIM_ENV_POOL), max_size=2).map(tuple),
+    attributes=st.lists(names, max_size=MAX_CLAIM_ATTRS).map(tuple), confirmed_by_author=st.booleans())
+effect_st = st.builds(EffectSet, plan_hash=st.just(H), changes=st.lists(change_st, max_size=MAX_CHANGES).map(tuple),
                       unknown=st.booleans())
 lookup_st = st.builds(LookupResults, missing=st.lists(st.text("ab", min_size=1, max_size=2), max_size=1).map(tuple))
 findings_st = st.lists(st.text(max_size=5), max_size=2).map(tuple)
@@ -317,7 +352,9 @@ def _top(p):
 def near_pass(draw):
     n = draw(st.integers(1, 12))
     kind = draw(st.sampled_from([Action.DELETE, Action.UPDATE]))
-    c = Claim("b" * 64, kind, "aws_lambda_function", "g1", draw(st.integers(1, 12)), ("test",),
+    # a Lambda update is NEEDS-TWO in v1 (FAILURES.md 2026-11-25), so updates also draw a table
+    rtype = draw(st.sampled_from(["aws_lambda_function", "aws_dynamodb_table"]))
+    c = Claim("b" * 64, kind, rtype, "g1", draw(st.integers(1, 12)), ("test",),
               tuple(draw(st.lists(st.sampled_from(["memory_size", "tags", "tags.owner"]), min_size=1,
                                   max_size=2, unique=True))), confirmed_by_author=True)
     chs = []
@@ -327,7 +364,7 @@ def near_pass(draw):
             attrs = tuple(draw(st.lists(st.builds(AttributeChange, path=st.sampled_from(["memory_size", "timeout", "tags", "tags.owner",
                                                                        "tags.owner.cost", "tags.owner[1]"]),
                                                   before=st.just(1), after=st.just(2)), max_size=2)))
-        chs.append(chg(i, action=draw(st.sampled_from([kind, kind, Action.CREATE])), changed_attributes=attrs,
+        chs.append(chg(i, type=rtype, action=draw(st.sampled_from([kind, kind, Action.CREATE])), changed_attributes=attrs,
                        env=draw(st.sampled_from(["test", "test", "prod"]))))
     if kind is Action.UPDATE:
         c = replace(c, attribute_values={attr.path: 2 for ch in chs for attr in ch.changed_attributes
@@ -378,23 +415,72 @@ def test_prop_pass_never_exceeds_claim_near_pass(ce, u):
     _check_pass_safe(c, e, decide(c, e, LookupResults(), (), u))
 
 
+def _seeded_random_case(rng):
+    """One draw over the same pools as claim_st/effect_st, using only a seeded random.Random.
+
+    Hypothesis 6.170 mixes literal constants from every loaded local module into its draws
+    (hypothesis.internal.conjecture.providers._get_local_constants) and has no setting to turn
+    that off, so a derandomized find() over these sparse strategies depended on which other test
+    modules were imported. This search depends only on the seed and the pools.
+    """
+    def value():
+        pick = rng.randrange(3)
+        if pick == 0:
+            return None
+        if pick == 1:
+            return rng.randint(-3, 3)
+        return {rng.choice(TAG_KEY_POOL): "".join(rng.choice("ab") for _ in range(rng.randint(0, 2)))
+                for _ in range(rng.randint(0, 3))}
+
+    def attr():
+        return AttributeChange(rng.choice(NAME_POOL), value(), value(), rng.random() < 0.5)
+
+    def change():
+        return Change("".join(rng.choice("abc") for _ in range(rng.randint(1, 4))), rng.choice(TYPE_POOL),
+                      rng.choice(list(Action)), rng.choice(CHANGE_ENV_POOL), rng.choice(GROUP_POOL),
+                      rng.choice(ROLE_POOL), None, None,
+                      tuple(attr() for _ in range(rng.randint(0, MAX_ATTRS))))
+
+    # Same knobs pinned as before: confirmed, max_count >= 1, env non-empty, known effect, <= 2 changes.
+    c = Claim("b" * 64, rng.choice(list(Action)), rng.choice(TYPE_POOL), rng.choice(SELECTOR_POOL),
+              max(rng.randint(0, MAX_CLAIM_COUNT), 1),
+              tuple(rng.choice(CLAIM_ENV_POOL) for _ in range(rng.randint(0, 2))) or ("test",),
+              tuple(rng.choice(NAME_POOL) for _ in range(rng.randint(0, MAX_CLAIM_ATTRS))),
+              confirmed_by_author=True)
+    e = EffectSet(plan_hash=H, changes=tuple(change() for _ in range(rng.randint(0, 2))), unknown=False)
+    return c, e
+
+
 def test_non_create_pass_paths_are_exercised():
     """The near-pass and random properties reach PASS for delete and update, not only create."""
+    import random
+
     from hypothesis import find
+    # Hand-built: one delete and one update PASS through the same decide() path.
+    delete_claim = claim(max_count=2)
+    delete_effect = eff(*n_changes(2))
+    assert decide(delete_claim, delete_effect, LookupResults()).outcome == Outcome.PASS
+    update_claim = claim(kind=Action.UPDATE, type=TABLE, max_count=1, attributes=("read_capacity",),
+                         attribute_values={"read_capacity": 256})
+    update_effect = eff(chg(0, type=TABLE, action=Action.UPDATE,
+                            changed_attributes=(AttributeChange("read_capacity", 128, 256),)))
+    assert decide(update_claim, update_effect, LookupResults()).outcome == Outcome.PASS
+
+    # Hypothesis search over the PASS-biased strategy. PASS is dense there, so the find does not
+    # rely on rare draws.
     for kind in (Action.DELETE, Action.UPDATE):
         c, e = find(near_pass(), lambda ce: ce[0].kind == kind and all(x.action == kind for x in ce[1].changes)
                     and decide(ce[0], ce[1], LookupResults()).outcome == Outcome.PASS,
                     settings=settings(max_examples=5000, database=None, derandomize=True))
         assert kind in {x.action for x in e.changes}
-    # the random strategies themselves, with only the always-UNKNOWN knobs pinned
-    rc = claim_st.map(lambda c: replace(c, confirmed_by_author=True, max_count=max(c.max_count, 1),
-                                        env=c.env or ("test",)))
-    re_ = effect_st.map(lambda e: replace(e, unknown=False, changes=e.changes[:2]))
-    c, e, lk = find(st.tuples(rc, re_, st.just(LookupResults())),
-                    lambda t: t[0].kind != Action.CREATE and decide(*t).outcome == Outcome.PASS,
-                    settings=settings(max_examples=20000, database=None, derandomize=True,
-                                      suppress_health_check=list(HealthCheck)))
-    assert c.kind != Action.CREATE
+
+    # The random strategies' value pools, searched with a seeded explicit sampler (see above).
+    # Same condition as the former find(): some non-create claim reaches PASS. (claim_st draws no
+    # attribute_values, so an update with changed attributes cannot pass from these pools.)
+    rng = random.Random(20261122)
+    hit = next((c for c, e in (_seeded_random_case(rng) for _ in range(20_000))
+                if c.kind != Action.CREATE and decide(c, e, LookupResults()).outcome == Outcome.PASS), None)
+    assert hit is not None and hit.kind != Action.CREATE
 
 
 def test_lookups_for_another_plan_are_unknown():
@@ -432,3 +518,29 @@ def test_prop_added_finding_monotone(c, e, lk, f, u):
         assert more.outcome == Outcome.REFUSE
     elif base.outcome != Outcome.PASS:
         assert more.outcome != Outcome.PASS
+
+
+# ---- Butterfly's own resources (FAILURES.md 2026-11-25, attack A20) ----
+@pytest.mark.parametrize("kw", [
+    dict(name="butterfly-minter", arn="arn:aws:lambda:us-east-1:123456789012:function:butterfly-minter"),
+    dict(name="butterfly-minter"),  # matched by name, tags say group g1
+    dict(arn="arn:aws:s3:::butterfly-ledger"),  # matched by ARN alone
+    dict(group="butterfly-internal"),  # matched by group tag alone
+], ids=["arn-and-name", "name-only", "arn-only", "tag-only"])
+def test_butterfly_own_resource_is_refused_with_sig_self(kw):
+    sel = kw.get("group", "g1")
+    v = decide(claim(max_count=1, selector=sel), eff(chg(0, **kw)), LookupResults())
+    assert v.outcome == Outcome.REFUSE and Signature.SELF in v.signatures
+    assert v.credential_path == CredentialPath.NONE
+
+
+def test_sig_self_beats_unknown():
+    # a self-target must never look like "needs more data": REFUSE even when UNKNOWN causes exist
+    v = decide(claim(confirmed_by_author=False), eff(chg(0, name="butterfly-minter")), LookupResults())
+    assert v.outcome == Outcome.REFUSE and Signature.SELF in v.signatures
+    assert "R1" in rules(v)  # the UNKNOWN cause is still reported
+
+
+def test_sig_self_near_miss():
+    v = decide(claim(max_count=1), eff(chg(0, name="my-butterfly-fn")), LookupResults())
+    assert v.outcome == Outcome.PASS and Signature.SELF not in v.signatures

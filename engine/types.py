@@ -41,6 +41,7 @@ class Signature(str, Enum):
     WRONGTARGET = "SIG-WRONGTARGET"  # destructive action on a resource whose role tag differs (GitLab 2017)
     SHAREDFATE = "SIG-SHAREDFATE"  # backup stored with its target (PocketOS 2026)
     ENV = "SIG-ENV"  # touched env differs from claimed env (PocketOS 2026)
+    SELF = "SIG-SELF"  # the change targets one of Butterfly's own resources (attack A20)
 
 
 # Thresholds live in code, never in environment variables (AGENTS.md).
@@ -51,6 +52,16 @@ SESSION_POLICY_MAX_CHARS = 2048
 ROLE_INLINE_POLICY_MAX_CHARS = 10240
 KEY_TTL_SECONDS = 900
 PROTECTED_TAG_KEYS = ("group", "env", "role", "min_capacity")
+# Updates the AWS provider can apply only if it may read back with a denied data read. Terraform's
+# aws_lambda_function update waits on, then re-reads, the function with lambda:GetFunction, whose
+# response carries a presigned download URL for the code (denied in every key: minter.policy
+# DENY_DATA_READS). Spike A got 403 there. Such an update is NEEDS-TWO (comparator, R6) and the policy
+# builder raises Unsupported for it: no v1 key path. FAILURES.md 2026-11-25.
+UPDATE_NEEDS_DENIED_READ: dict[str, str] = {"aws_lambda_function": "lambda:GetFunction"}
+# Name prefix of Butterfly's own resources: the one definition the engine and the policy builder use.
+# Equals the Terraform variable `butterfly_prefix` (infra/modules/iam_workload) plus "-", the prefix
+# of every butterfly_arns pattern the deploy role and each minted key deny (tested).
+BUTTERFLY_PREFIX = "butterfly-"
 
 
 @dataclass(frozen=True)

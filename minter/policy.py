@@ -24,6 +24,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from engine import claims
+from engine.signatures import is_butterfly_resource, own_resource_patterns
 from engine.types import (
     PER_CHANGE_ROLE_MAX_RESOURCES,
     ROLE_INLINE_POLICY_MAX_CHARS,
@@ -42,7 +43,9 @@ from minter.action_map import WILDCARD_RESOURCE_READS, Unsupported, mutating_act
 # infra/modules/iam_workload/variables.tf (data_read_deny_actions) must cover every entry here;
 # tests/test_infra.py::test_terraform_data_read_deny_covers_policy_list enforces it.
 DENY_DATA_READS = (
-    "dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:GetRecords", "dynamodb:Query", "dynamodb:Scan",
+    "dynamodb:BatchGetItem", "dynamodb:GetItem",  # GetItem also authorizes the TransactGetItems operation
+    "dynamodb:GetRecords", "dynamodb:PartiQLSelect",  # PartiQLSelect: ExecuteStatement/BatchExecuteStatement SELECT
+    "dynamodb:Query", "dynamodb:Scan",
     "kinesis:GetRecords", "kms:Decrypt", "lambda:GetFunction",  # GetFunction returns a code download URL
     "logs:FilterLogEvents", "logs:GetLogEvents", "s3:GetObject", "s3:GetObjectVersion",
     "secretsmanager:GetSecretValue", "ssm:GetParameter*",
@@ -95,6 +98,19 @@ def _check_scalar(name: str, v: str, pattern: str) -> None:
         raise ValueError(f"invalid {name}: {v!r}")
 
 
+_TRUST_PRINCIPAL = re.compile(r"arn:aws:iam::\d{12}:(role|user)/[A-Za-z0-9+=,.@_/-]{1,512}")
+
+
+def change_role_trust_policy(principal_arn: str) -> dict:
+    """Trust policy of a per-change role: only the one exact runner principal may assume it. The one
+    definition gate.py writes and scripts/validate_policies.py validates. ValueError for anything
+    but an exact IAM role or user ARN (no wildcard, no account root)."""
+    if not isinstance(principal_arn, str) or not _TRUST_PRINCIPAL.fullmatch(principal_arn):
+        raise ValueError("per-change role trust needs one exact IAM role or user ARN")
+    return {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Principal": {"AWS": principal_arn}, "Action": "sts:AssumeRole"}]}
+
+
 def check_no_wildcard_grants(policy: dict) -> None:
     """Refuse any Allow that puts '*' in a Resource, unless every action in it is a read with no
     resource-level support (WILDCARD_RESOURCE_READS) and the Resource is exactly ["*"]."""
@@ -109,6 +125,15 @@ def check_no_wildcard_grants(policy: dict) -> None:
             raise ValueError(f"wildcard action in Allow: {acts}")
         if any("*" in r for r in res) and (res != ["*"] or not set(acts) <= WILDCARD_RESOURCE_READS):
             raise ValueError(f"wildcard resource in Allow for {sorted(acts)}")
+
+
+def check_not_butterfly(effect: EffectSet, butterfly_arns: tuple[str, ...], state_bucket: str) -> None:
+    """Refuse before any Allow is written on one of Butterfly's own resources (defence in depth behind
+    the comparator's SIG-SELF): the prefix rule, the configured patterns and the state bucket."""
+    own = own_resource_patterns(tuple(butterfly_arns), state_bucket)
+    for c in effect.changes:
+        if is_butterfly_resource(c, own):
+            raise ValueError(f"{c.address}: Butterfly's own resource; no key is ever minted for it")
 
 
 def build_policy(effect: EffectSet, *, account_id: str, region: str, state_bucket: str, state_key: str,
@@ -128,6 +153,7 @@ def build_policy(effect: EffectSet, *, account_id: str, region: str, state_bucke
     for c in effect.changes:
         if c.action not in (Action.DELETE, Action.UPDATE):
             raise Unsupported(f"{c.address}: {c.action.value} is not in the v1 must tier (delete/update only)")
+    check_not_butterfly(effect, tuple(butterfly_arns), state_bucket)
     count = len(effect.changes)
     path = credential_path_for(count)
     if path is CredentialPath.NONE:

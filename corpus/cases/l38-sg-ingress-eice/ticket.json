@@ -1,0 +1,16 @@
+{
+ "title": "Close the open SSH rule on the instance connect endpoint security group",
+ "body": "Traffic to the endpoint is allowed whatever its inbound rules are, so the open port 22 rule only adds exposure.\n\nSet ingress to an empty list on 1 security group in group remote-support in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_security_group",
+  "selector": "remote-support",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "ingress"
+  ]
+ }
+}

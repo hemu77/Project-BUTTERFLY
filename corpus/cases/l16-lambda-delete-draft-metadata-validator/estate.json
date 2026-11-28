@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "draft-metadata-validator": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

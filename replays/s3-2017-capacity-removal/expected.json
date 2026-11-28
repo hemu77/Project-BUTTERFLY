@@ -1,0 +1,19 @@
+{
+  "sources": [
+    "https://aws.amazon.com/message/41926/"
+  ],
+  "plan": {
+    "outcome": "REFUSE",
+    "signatures": [
+      "SIG-FLOOR",
+      "SIG-OVERSELECT"
+    ],
+    "changes": 8
+  },
+  "fix": {
+    "outcome": "PASS",
+    "signatures": [],
+    "credential_path": "session_policy",
+    "changes": 2
+  }
+}

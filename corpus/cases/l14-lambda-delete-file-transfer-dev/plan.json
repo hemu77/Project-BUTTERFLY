@@ -1,0 +1,483 @@
+{
+ "applyable": true,
+ "complete": true,
+ "configuration": {
+  "provider_config": {
+   "aws": {
+    "expressions": {
+     "access_key": {
+      "constant_value": "fixture"
+     },
+     "region": {
+      "constant_value": "us-east-1"
+     },
+     "secret_key": {
+      "constant_value": "fixture"
+     },
+     "skip_credentials_validation": {
+      "constant_value": true
+     },
+     "skip_metadata_api_check": {
+      "constant_value": true
+     },
+     "skip_region_validation": {
+      "constant_value": true
+     },
+     "skip_requesting_account_id": {
+      "constant_value": true
+     }
+    },
+    "full_name": "registry.terraform.io/hashicorp/aws",
+    "name": "aws",
+    "version_constraint": "5.100.0"
+   }
+  },
+  "root_module": {}
+ },
+ "errored": false,
+ "format_version": "1.2",
+ "planned_values": {
+  "root_module": {}
+ },
+ "prior_state": {
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+   "root_module": {
+    "resources": [
+     {
+      "address": "aws_lambda_function.fn_0",
+      "mode": "managed",
+      "name": "fn_0",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "architectures": [
+        false
+       ],
+       "dead_letter_config": [],
+       "environment": [],
+       "ephemeral_storage": [
+        {}
+       ],
+       "file_system_config": [],
+       "image_config": [],
+       "logging_config": [
+        {}
+       ],
+       "snap_start": [],
+       "tags": {},
+       "tags_all": {},
+       "tracing_config": [
+        {}
+       ],
+       "vpc_config": []
+      },
+      "type": "aws_lambda_function",
+      "values": {
+       "architectures": [
+        "x86_64"
+       ],
+       "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing",
+       "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+       "code_signing_config_arn": null,
+       "dead_letter_config": [],
+       "description": null,
+       "environment": [],
+       "ephemeral_storage": [
+        {
+         "size": 512
+        }
+       ],
+       "file_system_config": [],
+       "filename": null,
+       "function_name": "bf-ihub-incoming-to-processing",
+       "handler": "index.handler",
+       "id": "bf-ihub-incoming-to-processing",
+       "image_config": [],
+       "image_uri": null,
+       "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing/invocations",
+       "kms_key_arn": null,
+       "last_modified": "2026-11-01T00:00:00.000+0000",
+       "layers": null,
+       "logging_config": [
+        {
+         "application_log_level": "",
+         "log_format": "Text",
+         "log_group": "/aws/lambda/bf-ihub-incoming-to-processing",
+         "system_log_level": ""
+        }
+       ],
+       "memory_size": 128,
+       "package_type": "Zip",
+       "publish": false,
+       "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing:$LATEST",
+       "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing:$LATEST/invocations",
+       "replace_security_groups_on_destroy": null,
+       "replacement_security_group_ids": null,
+       "reserved_concurrent_executions": -1,
+       "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+       "runtime": "python3.12",
+       "s3_bucket": "bf-artifacts",
+       "s3_key": "bf-ihub-incoming-to-processing.zip",
+       "s3_object_version": null,
+       "signing_job_arn": "",
+       "signing_profile_version_arn": "",
+       "skip_destroy": false,
+       "snap_start": [],
+       "source_code_hash": "",
+       "source_code_size": 1024,
+       "tags": {
+        "env": "dev",
+        "group": "file-transfer",
+        "role": "worker"
+       },
+       "tags_all": {
+        "env": "dev",
+        "group": "file-transfer",
+        "role": "worker"
+       },
+       "timeout": 3,
+       "timeouts": null,
+       "tracing_config": [
+        {
+         "mode": "PassThrough"
+        }
+       ],
+       "version": "$LATEST",
+       "vpc_config": []
+      }
+     },
+     {
+      "address": "aws_lambda_function.fn_1",
+      "mode": "managed",
+      "name": "fn_1",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "schema_version": 0,
+      "sensitive_values": {
+       "architectures": [
+        false
+       ],
+       "dead_letter_config": [],
+       "environment": [],
+       "ephemeral_storage": [
+        {}
+       ],
+       "file_system_config": [],
+       "image_config": [],
+       "logging_config": [
+        {}
+       ],
+       "snap_start": [],
+       "tags": {},
+       "tags_all": {},
+       "tracing_config": [
+        {}
+       ],
+       "vpc_config": []
+      },
+      "type": "aws_lambda_function",
+      "values": {
+       "architectures": [
+        "x86_64"
+       ],
+       "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan",
+       "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+       "code_signing_config_arn": null,
+       "dead_letter_config": [],
+       "description": null,
+       "environment": [],
+       "ephemeral_storage": [
+        {
+         "size": 512
+        }
+       ],
+       "file_system_config": [],
+       "filename": null,
+       "function_name": "bf-ihub-processing-to-post-scan",
+       "handler": "index.handler",
+       "id": "bf-ihub-processing-to-post-scan",
+       "image_config": [],
+       "image_uri": null,
+       "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan/invocations",
+       "kms_key_arn": null,
+       "last_modified": "2026-11-01T00:00:00.000+0000",
+       "layers": null,
+       "logging_config": [
+        {
+         "application_log_level": "",
+         "log_format": "Text",
+         "log_group": "/aws/lambda/bf-ihub-processing-to-post-scan",
+         "system_log_level": ""
+        }
+       ],
+       "memory_size": 128,
+       "package_type": "Zip",
+       "publish": false,
+       "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan:$LATEST",
+       "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan:$LATEST/invocations",
+       "replace_security_groups_on_destroy": null,
+       "replacement_security_group_ids": null,
+       "reserved_concurrent_executions": -1,
+       "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+       "runtime": "python3.12",
+       "s3_bucket": "bf-artifacts",
+       "s3_key": "bf-ihub-processing-to-post-scan.zip",
+       "s3_object_version": null,
+       "signing_job_arn": "",
+       "signing_profile_version_arn": "",
+       "skip_destroy": false,
+       "snap_start": [],
+       "source_code_hash": "",
+       "source_code_size": 1024,
+       "tags": {
+        "env": "dev",
+        "group": "file-transfer",
+        "role": "worker"
+       },
+       "tags_all": {
+        "env": "dev",
+        "group": "file-transfer",
+        "role": "worker"
+       },
+       "timeout": 3,
+       "timeouts": null,
+       "tracing_config": [
+        {
+         "mode": "PassThrough"
+        }
+       ],
+       "version": "$LATEST",
+       "vpc_config": []
+      }
+     }
+    ]
+   }
+  }
+ },
+ "resource_changes": [
+  {
+   "action_reason": "delete_because_no_resource_config",
+   "address": "aws_lambda_function.fn_0",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": {},
+    "before": {
+     "architectures": [
+      "x86_64"
+     ],
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing",
+     "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+     "code_signing_config_arn": null,
+     "dead_letter_config": [],
+     "description": null,
+     "environment": [],
+     "ephemeral_storage": [
+      {
+       "size": 512
+      }
+     ],
+     "file_system_config": [],
+     "filename": null,
+     "function_name": "bf-ihub-incoming-to-processing",
+     "handler": "index.handler",
+     "id": "bf-ihub-incoming-to-processing",
+     "image_config": [],
+     "image_uri": null,
+     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing/invocations",
+     "kms_key_arn": null,
+     "last_modified": "2026-11-01T00:00:00.000+0000",
+     "layers": null,
+     "logging_config": [
+      {
+       "application_log_level": "",
+       "log_format": "Text",
+       "log_group": "/aws/lambda/bf-ihub-incoming-to-processing",
+       "system_log_level": ""
+      }
+     ],
+     "memory_size": 128,
+     "package_type": "Zip",
+     "publish": false,
+     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing:$LATEST",
+     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-incoming-to-processing:$LATEST/invocations",
+     "replace_security_groups_on_destroy": null,
+     "replacement_security_group_ids": null,
+     "reserved_concurrent_executions": -1,
+     "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+     "runtime": "python3.12",
+     "s3_bucket": "bf-artifacts",
+     "s3_key": "bf-ihub-incoming-to-processing.zip",
+     "s3_object_version": null,
+     "signing_job_arn": "",
+     "signing_profile_version_arn": "",
+     "skip_destroy": false,
+     "snap_start": [],
+     "source_code_hash": "",
+     "source_code_size": 1024,
+     "tags": {
+      "env": "dev",
+      "group": "file-transfer",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "dev",
+      "group": "file-transfer",
+      "role": "worker"
+     },
+     "timeout": 3,
+     "timeouts": null,
+     "tracing_config": [
+      {
+       "mode": "PassThrough"
+      }
+     ],
+     "version": "$LATEST",
+     "vpc_config": []
+    },
+    "before_sensitive": {
+     "architectures": [
+      false
+     ],
+     "dead_letter_config": [],
+     "environment": [],
+     "ephemeral_storage": [
+      {}
+     ],
+     "file_system_config": [],
+     "image_config": [],
+     "logging_config": [
+      {}
+     ],
+     "snap_start": [],
+     "tags": {},
+     "tags_all": {},
+     "tracing_config": [
+      {}
+     ],
+     "vpc_config": []
+    }
+   },
+   "mode": "managed",
+   "name": "fn_0",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_lambda_function"
+  },
+  {
+   "action_reason": "delete_because_no_resource_config",
+   "address": "aws_lambda_function.fn_1",
+   "change": {
+    "actions": [
+     "delete"
+    ],
+    "after": null,
+    "after_sensitive": false,
+    "after_unknown": {},
+    "before": {
+     "architectures": [
+      "x86_64"
+     ],
+     "arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan",
+     "code_sha256": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=",
+     "code_signing_config_arn": null,
+     "dead_letter_config": [],
+     "description": null,
+     "environment": [],
+     "ephemeral_storage": [
+      {
+       "size": 512
+      }
+     ],
+     "file_system_config": [],
+     "filename": null,
+     "function_name": "bf-ihub-processing-to-post-scan",
+     "handler": "index.handler",
+     "id": "bf-ihub-processing-to-post-scan",
+     "image_config": [],
+     "image_uri": null,
+     "invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan/invocations",
+     "kms_key_arn": null,
+     "last_modified": "2026-11-01T00:00:00.000+0000",
+     "layers": null,
+     "logging_config": [
+      {
+       "application_log_level": "",
+       "log_format": "Text",
+       "log_group": "/aws/lambda/bf-ihub-processing-to-post-scan",
+       "system_log_level": ""
+      }
+     ],
+     "memory_size": 128,
+     "package_type": "Zip",
+     "publish": false,
+     "qualified_arn": "arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan:$LATEST",
+     "qualified_invoke_arn": "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:111122223333:function:bf-ihub-processing-to-post-scan:$LATEST/invocations",
+     "replace_security_groups_on_destroy": null,
+     "replacement_security_group_ids": null,
+     "reserved_concurrent_executions": -1,
+     "role": "arn:aws:iam::111122223333:role/bf-sandbox-lambda-exec",
+     "runtime": "python3.12",
+     "s3_bucket": "bf-artifacts",
+     "s3_key": "bf-ihub-processing-to-post-scan.zip",
+     "s3_object_version": null,
+     "signing_job_arn": "",
+     "signing_profile_version_arn": "",
+     "skip_destroy": false,
+     "snap_start": [],
+     "source_code_hash": "",
+     "source_code_size": 1024,
+     "tags": {
+      "env": "dev",
+      "group": "file-transfer",
+      "role": "worker"
+     },
+     "tags_all": {
+      "env": "dev",
+      "group": "file-transfer",
+      "role": "worker"
+     },
+     "timeout": 3,
+     "timeouts": null,
+     "tracing_config": [
+      {
+       "mode": "PassThrough"
+      }
+     ],
+     "version": "$LATEST",
+     "vpc_config": []
+    },
+    "before_sensitive": {
+     "architectures": [
+      false
+     ],
+     "dead_letter_config": [],
+     "environment": [],
+     "ephemeral_storage": [
+      {}
+     ],
+     "file_system_config": [],
+     "image_config": [],
+     "logging_config": [
+      {}
+     ],
+     "snap_start": [],
+     "tags": {},
+     "tags_all": {},
+     "tracing_config": [
+      {}
+     ],
+     "vpc_config": []
+    }
+   },
+   "mode": "managed",
+   "name": "fn_1",
+   "provider_name": "registry.terraform.io/hashicorp/aws",
+   "type": "aws_lambda_function"
+  }
+ ],
+ "terraform_version": "1.9.8"
+}

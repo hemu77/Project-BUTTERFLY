@@ -45,6 +45,8 @@ class Scenario:
         self.on_issue = lambda: None
         self.budget = 0
         self.findings = ()
+        self.dogfood = None
+        self.apply_succeeded = lambda result: result == "applied"
         self.path = tmp / "authorization.sqlite"
         self.staging = tmp / "private"
         self.staging.mkdir()
@@ -86,7 +88,8 @@ class Scenario:
             estate=FakeEstate({"groups": self.groups, "usage_evidence": self.usage}),
             provider_schema=json.loads((ROOT / "engine/fixtures_aws_schema_subset.json").read_bytes()),
             policy_target=self.target, author_daily_used=lambda _: self.budget,
-            findings=self.read_findings, clock=lambda: self.now,
+            findings=self.read_findings, clock=lambda: self.now, dogfood=self.dogfood,
+            apply_succeeded=self.apply_succeeded,
         )
 
     def read_findings(self, plan_hash, ticket_hash):
@@ -95,13 +98,26 @@ class Scenario:
         return self.findings
 
     def update(self, claim_values, planned_value=34):
+        """A DynamoDB table update (a Lambda update is NEEDS-TWO in v1, FAILURES.md 2026-11-25)."""
+        rc = self.plan["resource_changes"][0]
+        tags = rc["change"]["before"]["tags"]
+        before = {"arn": "arn:aws:dynamodb:us-east-1:123456789012:table/bf-api", "name": "bf-api",
+                  "id": "bf-api", "read_capacity": 30, "tags": dict(tags), "tags_all": dict(tags)}
+        rc.update(address="aws_dynamodb_table.api", type="aws_dynamodb_table")
+        rc["change"] = {"actions": ["update"], "before": before,
+                        "after": {**before, "read_capacity": planned_value}, "after_unknown": {},
+                        "before_sensitive": {}, "after_sensitive": {}}
+        self.confirmed = replace(self.confirmed, claim=replace(
+            self.confirmed.claim, kind=Action.UPDATE, type="aws_dynamodb_table", attributes=("read_capacity",),
+            attribute_values=claim_values,
+        ))
+
+    def lambda_update(self, value=34):
         change = self.plan["resource_changes"][0]["change"]
         change["before"]["timeout"] = 30
-        change.update(actions=["update"], after={**change["before"], "timeout": planned_value},
-                      after_unknown={})
+        change.update(actions=["update"], after={**change["before"], "timeout": value}, after_unknown={})
         self.confirmed = replace(self.confirmed, claim=replace(
-            self.confirmed.claim, kind=Action.UPDATE, attributes=("timeout",),
-            attribute_values=claim_values,
+            self.confirmed.claim, kind=Action.UPDATE, attributes=("timeout",), attribute_values={"timeout": value},
         ))
 
     def authorize(self):
@@ -131,9 +147,35 @@ def test_authorizes_and_applies_only_the_private_snapshot(scenario):
     assert list(scenario.staging.iterdir()) == []
 
 
+def test_confirmation_revision_during_decode_cannot_get_another_tickets_audit_entry(scenario):
+    from tests.test_dogfood import CountingLog
+
+    scenario.dogfood = CountingLog()
+    def revise(_snapshot):
+        scenario.confirmed = replace(scenario.confirmed, claim=replace(scenario.confirmed.claim, ticket_hash="b" * 64))
+    scenario.on_show = revise
+    with pytest.raises(RunRefused):
+        scenario.authorize()
+    assert scenario.dogfood.calls == [("a" * 64, HASH, "UNKNOWN")]
+    assert scenario.issued == []
+
+
 def test_exact_update_values_can_pass(scenario):
-    scenario.update({"timeout": 34})
+    scenario.update({"read_capacity": 34})
     assert scenario.runner().apply(scenario.authorize(), scenario.source) == "applied"
+    policy, path, _ = scenario.issued[0]
+    assert path is CredentialPath.SESSION_POLICY
+    allowed = {a for st in policy["Statement"] if st["Effect"] == "Allow" for a in st["Action"]}
+    assert "dynamodb:UpdateTable" in allowed and "lambda:GetFunction" not in allowed
+
+
+def test_exact_lambda_update_is_needs_two_and_gets_no_key(scenario):
+    """Terraform's Lambda update waiter and read-back call lambda:GetFunction, which every key denies
+    (Spike A, FAILURES.md 2026-11-25): even an exactly confirmed Lambda update mints nothing."""
+    scenario.lambda_update()
+    with pytest.raises(RunRefused, match="verdict is NEEDS-TWO"):
+        scenario.authorize()
+    assert scenario.issued == scenario.applied == []
 
 
 def test_apply_refuses_when_qualifier_evidence_expires_after_authorization(scenario):
@@ -182,7 +224,7 @@ def test_cannot_authorize_without_confirmed_passing_plan(scenario, defect):
     elif defect == "unnamed_value":
         scenario.update(None)
     elif defect == "wrong_value":
-        scenario.update({"timeout": 34}, planned_value=900)
+        scenario.update({"read_capacity": 34}, planned_value=900)
     elif defect == "needs_two":
         scenario.update({"tags.role": "reader"})
         change = scenario.plan["resource_changes"][0]["change"]

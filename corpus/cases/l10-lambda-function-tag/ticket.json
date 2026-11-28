@@ -1,0 +1,19 @@
+{
+ "title": "Tag the Lambda function with its language",
+ "body": "Set tag Language to python on 1 Lambda function in group core-services in prod.",
+ "claim": {
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "core-services",
+  "max_count": 1,
+  "env": [
+   "prod"
+  ],
+  "attributes": [
+   "tags.Language"
+  ],
+  "attribute_values": {
+   "tags.Language": "python"
+  }
+ }
+}

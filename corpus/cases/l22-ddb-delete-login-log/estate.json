@@ -1,0 +1,14 @@
+{
+ "backups": {
+  "bf-idp-hub-user-log": {
+   "pitr": false
+  }
+ },
+ "dependents": {},
+ "groups": {
+  "login-log": {
+   "count": 1,
+   "min_capacity": 0
+  }
+ }
+}

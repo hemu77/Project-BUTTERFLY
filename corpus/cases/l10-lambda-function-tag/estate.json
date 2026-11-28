@@ -1,0 +1,10 @@
+{
+ "backups": {},
+ "dependents": {},
+ "groups": {
+  "core-services": {
+   "count": 1,
+   "min_capacity": 1
+  }
+ }
+}

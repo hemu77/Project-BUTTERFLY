@@ -36,11 +36,16 @@ If Spike A cannot prove the per-change role path safe, cut it and ship at ten re
 | 6 | WP8 | everything |
 
 ## Spike A: a real apply under a plan-derived key (riskiest claim)
-Do: create three test functions, a table and a bucket. Build a session policy from a saved plan.
-Assume the deploy role with it (`aws sts assume-role --policy file://...`). Run `terraform apply`
-for one delete, one update, one create, one replacement.
+Do: create four test functions, twenty bulk functions, a table and a bucket. Plan with your own
+credentials. Every plan-derived key comes only from the trusted runner (`minter.runner.Runner`,
+via `spikes/spike_a/gate.py`): it re-shows its private copy of the saved plan, recomputes the
+verdict, builds the policy, issues the key (session policy on the deploy role, or a per-change
+role) and runs `terraform apply` of that saved plan. No script assumes the deploy role with a
+policy itself. Spike state is local; there is no separate state credential set.
+v1 must tier is delete and update. Run one delete and one update (the live update is the spike table's `table_class`: `03_apply.sh update_table`); run one create and one
+replacement only to prove the runner refuses them (verdict or builder; never applied).
 Pass when:
-- all four applies succeed under the key;
+- the delete and the update apply under the runner's key; the create and the replacement are refused;
 - the same key gets AccessDenied outside the plan;
 - the key cannot read an object, a secret or a table row;
 - policy length and token-size percentage are recorded;
@@ -49,7 +54,9 @@ Pass when:
   creation to first successful call recorded;
 - the minter cannot create a role without the boundary; a per-change role cannot create a user,
   role or access key, cannot remove its boundary, and cannot be assumed by anyone but the runner.
-If it fails: record why in FAILURES.md; keep v1 to deletes and updates, creates to NEEDS-TWO.
+If it fails: record why in FAILURES.md. Creates and replacements are should tier (NEEDS-TWO at most).
+Decided 2026-11-25, pending the human's confirmation: Lambda updates are NEEDS-TWO in v1 (the provider's update waiter and read-back call `lambda:GetFunction`, which stays denied), so the Lambda must tier is delete only;
+the live update is the DynamoDB `table_class` step, and `03_apply.sh update` must be refused (FAILURES.md 2026-11-25, "DECIDED").
 
 ## Spike B: harness, hooks and policy
 Create a harness on Haiku 5.5 with two Gateway tools; a `before_tool_call` hook denies one;
