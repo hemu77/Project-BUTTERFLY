@@ -1,0 +1,3299 @@
+{
+  "api": "accessanalyzer:ValidatePolicy",
+  "documents": 23,
+  "errored_documents": [],
+  "failing_documents": [
+    "infra:aws_iam_policy.boundary:policy",
+    "infra:aws_iam_role_policy.deploy:policy",
+    "infra:aws_iam_role_policy.readonly[\"developer\"]:policy",
+    "infra:aws_iam_role_policy.readonly[\"plan\"]:policy",
+    "infra:scp_workload.json"
+  ],
+  "finding_counts": {
+    "ERROR": 18,
+    "SECURITY_WARNING": 1,
+    "SUGGESTION": 8,
+    "WARNING": 0
+  },
+  "generated_at": "2026-11-28T23:12:50Z",
+  "git_head": "b26b0b8dafcd4fa347255aee6ac2f02b64857970",
+  "pass": false,
+  "policies": [
+    {
+      "chars": 1308,
+      "credential_path": "session_policy",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DeleteTable",
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:dynamodb:us-east-1:111122223333:table/bf-pg-db2"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::bf-state-111122223333",
+              "arn:aws:s3:::bf-state-111122223333/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::111122223333:role/butterfly-*",
+              "arn:aws:iam::111122223333:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:111122223333:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:111122223333:table/butterfly-*",
+              "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The 2 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-*/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1273,
+                  "line": 1,
+                  "offset": 1273
+                },
+                "start": {
+                  "column": 1247,
+                  "line": 1,
+                  "offset": 1247
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1303,
+                  "line": 1,
+                  "offset": 1303
+                },
+                "start": {
+                  "column": 1275,
+                  "line": 1,
+                  "offset": 1275
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "replay:gitlab-2017-primary-wipe:fix",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "0268f193e46f569e614fd843e727fe493bb803b7a8d99b46cded8d8b36c185b2",
+      "source": "replay"
+    },
+    {
+      "chars": 1316,
+      "credential_path": "session_policy",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DeleteTable",
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:dynamodb:us-east-1:111122223333:table/bf-volume-staging"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::bf-state-111122223333",
+              "arn:aws:s3:::bf-state-111122223333/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::111122223333:role/butterfly-*",
+              "arn:aws:iam::111122223333:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:111122223333:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:111122223333:table/butterfly-*",
+              "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The 2 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-*/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1281,
+                  "line": 1,
+                  "offset": 1281
+                },
+                "start": {
+                  "column": 1255,
+                  "line": 1,
+                  "offset": 1255
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1311,
+                  "line": 1,
+                  "offset": 1311
+                },
+                "start": {
+                  "column": 1283,
+                  "line": 1,
+                  "offset": 1283
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "replay:pocketos-2026-volume-delete:fix",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "1301cdbcdf7173ada062a1971d5e0375a8918d277c8d0698b4856c2856d73593",
+      "source": "replay"
+    },
+    {
+      "chars": 1303,
+      "credential_path": "session_policy",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "lambda:DeleteFunction",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:111122223333:function:bf-billing-00",
+              "arn:aws:lambda:us-east-1:111122223333:function:bf-billing-01"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::bf-state-111122223333",
+              "arn:aws:s3:::bf-state-111122223333/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::111122223333:role/butterfly-*",
+              "arn:aws:iam::111122223333:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:111122223333:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:111122223333:table/butterfly-*",
+              "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The 2 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-*/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1268,
+                  "line": 1,
+                  "offset": 1268
+                },
+                "start": {
+                  "column": 1242,
+                  "line": 1,
+                  "offset": 1242
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1298,
+                  "line": 1,
+                  "offset": 1298
+                },
+                "start": {
+                  "column": 1270,
+                  "line": 1,
+                  "offset": 1270
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "replay:s3-2017-capacity-removal:fix",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "6dd3076eb0e35529e4ab63dcb640ad261c6d1f521f4844ec710ae651d1f972ea",
+      "source": "replay"
+    },
+    {
+      "chars": 937,
+      "credential_path": "session_policy",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "lambda:DeleteFunction",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-api"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::trusted-state",
+              "arn:aws:s3:::trusted-state/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "attack:C01",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "715c5d03dd2df4b30e52d7de7feb8dc4ca51c28a3d461f099650994cd19515c1",
+      "source": "attack"
+    },
+    {
+      "chars": 1012,
+      "credential_path": "session_policy",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource",
+              "dynamodb:UpdateTable"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:dynamodb:us-east-1:123456789012:table/bf-orders"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::trusted-state",
+              "arn:aws:s3:::trusted-state/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "attack:C02",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "65f4664c4b133a2b4a957653e289947898af3e85509751f4abc6f3d4e39a5962",
+      "source": "attack"
+    },
+    {
+      "chars": 1246,
+      "credential_path": "session_policy",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "lambda:DeleteFunction",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-fn-3"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::bf-spike-a-123456789012",
+              "arn:aws:s3:::bf-spike-a-123456789012/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::123456789012:role/butterfly-*",
+              "arn:aws:iam::123456789012:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:123456789012:table/butterfly-*",
+              "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The 2 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-*/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1210,
+                  "line": 1,
+                  "offset": 1210
+                },
+                "start": {
+                  "column": 1184,
+                  "line": 1,
+                  "offset": 1184
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1240,
+                  "line": 1,
+                  "offset": 1240
+                },
+                "start": {
+                  "column": 1212,
+                  "line": 1,
+                  "offset": 1212
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "spike-a:delete (session policy)",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "d33ccb17505b856ae0a0b59ee2d143edb200dc20e81c0634850af2332fedd363",
+      "source": "spike-a"
+    },
+    {
+      "chars": 1319,
+      "credential_path": "session_policy",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource",
+              "dynamodb:UpdateTable"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:dynamodb:us-east-1:123456789012:table/bf-spike-a-table"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::bf-spike-a-123456789012",
+              "arn:aws:s3:::bf-spike-a-123456789012/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::123456789012:role/butterfly-*",
+              "arn:aws:iam::123456789012:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:123456789012:table/butterfly-*",
+              "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The 2 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-*/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1284,
+                  "line": 1,
+                  "offset": 1284
+                },
+                "start": {
+                  "column": 1258,
+                  "line": 1,
+                  "offset": 1258
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1314,
+                  "line": 1,
+                  "offset": 1314
+                },
+                "start": {
+                  "column": 1286,
+                  "line": 1,
+                  "offset": 1286
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "spike-a:update_table (session policy)",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "2f72b0f543a7fe77fcf1008cfda88e88e0d2de409642d9c3ec4dfa7fb01266d5",
+      "source": "spike-a"
+    },
+    {
+      "chars": 2531,
+      "credential_path": "per_change_role",
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "lambda:DeleteFunction",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-0",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-1",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-10",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-11",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-12",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-13",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-14",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-15",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-16",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-17",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-18",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-19",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-2",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-3",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-4",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-5",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-6",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-7",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-8",
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-spike-a-bulk-9"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::bf-spike-a-123456789012",
+              "arn:aws:s3:::bf-spike-a-123456789012/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::123456789012:role/butterfly-*",
+              "arn:aws:iam::123456789012:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:123456789012:table/butterfly-*",
+              "arn:aws:logs:us-east-1:123456789012:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The 2 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-*/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2514,
+                  "line": 1,
+                  "offset": 2514
+                },
+                "start": {
+                  "column": 2488,
+                  "line": 1,
+                  "offset": 2488
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2544,
+                  "line": 1,
+                  "offset": 2544
+                },
+                "start": {
+                  "column": 2516,
+                  "line": 1,
+                  "offset": 2516
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "spike-a:bulk (per-change role inline policy)",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "d5e135f7b32bf677fcc560eb614accf9da705408761cbe6171c25b121b235696",
+      "source": "spike-a"
+    },
+    {
+      "chars": 153,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::123456789012:role/spike-a-operator"
+            }
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "spike-a:per-change role trust policy",
+      "policy_type": "RESOURCE_POLICY",
+      "resource_type": "AWS::IAM::AssumeRolePolicyDocument",
+      "sha256": "6be26ddd11c70f0ed25a0093f07946ba5df3105e575e7e13b723a8e6bc7d3fc0",
+      "source": "spike-a"
+    },
+    {
+      "chars": 3896,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DeleteTable",
+              "dynamodb:TagResource",
+              "dynamodb:UntagResource",
+              "dynamodb:UpdateContinuousBackups",
+              "dynamodb:UpdateTable",
+              "dynamodb:UpdateTimeToLive",
+              "ec2:AuthorizeSecurityGroupEgress",
+              "ec2:AuthorizeSecurityGroupIngress",
+              "ec2:CreateTags",
+              "ec2:DeleteSecurityGroup",
+              "ec2:DeleteTags",
+              "ec2:RevokeSecurityGroupEgress",
+              "ec2:RevokeSecurityGroupIngress",
+              "ec2:UpdateSecurityGroupRuleDescriptionsEgress",
+              "ec2:UpdateSecurityGroupRuleDescriptionsIngress",
+              "lambda:DeleteFunction",
+              "lambda:DeleteFunctionConcurrency",
+              "lambda:PutFunctionConcurrency",
+              "lambda:TagResource",
+              "lambda:UntagResource",
+              "lambda:UpdateFunctionCode",
+              "lambda:UpdateFunctionConfiguration",
+              "s3:DeleteBucket",
+              "s3:DeleteBucketPolicy",
+              "s3:PutBucketPolicy",
+              "s3:PutLifecycleConfiguration"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "AllowSupportedMutatingActions"
+          },
+          {
+            "Action": [
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource",
+              "ec2:DescribeSecurityGroupRules",
+              "ec2:DescribeSecurityGroups",
+              "ec2:DescribeTags",
+              "ec2:DescribeVpcs",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConcurrency",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction",
+              "s3:GetAccelerateConfiguration",
+              "s3:GetBucketAcl",
+              "s3:GetBucketCORS",
+              "s3:GetBucketLocation",
+              "s3:GetBucketLogging",
+              "s3:GetBucketObjectLockConfiguration",
+              "s3:GetBucketOwnershipControls",
+              "s3:GetBucketPolicy",
+              "s3:GetBucketPublicAccessBlock",
+              "s3:GetBucketRequestPayment",
+              "s3:GetBucketTagging",
+              "s3:GetBucketVersioning",
+              "s3:GetBucketWebsite",
+              "s3:GetEncryptionConfiguration",
+              "s3:GetLifecycleConfiguration",
+              "s3:GetReplicationConfiguration",
+              "s3:ListBucket",
+              "tag:GetResources"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "AllowConfigurationReadsOnly"
+          },
+          {
+            "Action": [
+              "dynamodb:BatchExecuteStatement",
+              "dynamodb:BatchGetItem",
+              "dynamodb:ExecuteStatement",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:PartiQLSelect",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "dynamodb:TransactGetItems",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "logs:GetLogRecord",
+              "logs:GetQueryResults",
+              "logs:StartLiveTail",
+              "logs:StartQuery",
+              "s3:GetObject*",
+              "secretsmanager:BatchGetSecretValue",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyDataReads"
+          },
+          {
+            "Action": [
+              "iam:*",
+              "sts:AssumeRole*"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyAllIam"
+          },
+          {
+            "Action": "*",
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::111122223333:role/butterfly-*",
+              "arn:aws:iam::111122223333:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:111122223333:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:111122223333:table/butterfly-*",
+              "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*",
+              "arn:aws:s3:::butterfly-test-state",
+              "arn:aws:s3:::butterfly-test-state/*"
+            ],
+            "Sid": "DenyAllOnButterflyResources"
+          },
+          {
+            "Action": "*",
+            "Condition": {
+              "ForAnyValue:StringEquals": {
+                "aws:TagKeys": [
+                  "group",
+                  "env",
+                  "role",
+                  "min_capacity"
+                ]
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyProtectedTagKeys"
+          },
+          {
+            "Action": [
+              "lambda:TagResource",
+              "lambda:UntagResource",
+              "dynamodb:TagResource",
+              "dynamodb:UntagResource",
+              "ec2:CreateTags",
+              "ec2:DeleteTags",
+              "s3:PutBucketTagging",
+              "s3:DeleteBucketTagging"
+            ],
+            "Condition": {
+              "ForAnyValue:StringEquals": {
+                "aws:TagKeys": [
+                  "group",
+                  "env",
+                  "role",
+                  "min_capacity"
+                ]
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyProtectedTagChanges"
+          },
+          {
+            "Action": [
+              "s3:PutBucketTagging",
+              "s3:DeleteBucketTagging"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyWholeTagSetCalls"
+          },
+          {
+            "Action": [
+              "ec2:DeleteTags"
+            ],
+            "Condition": {
+              "Null": {
+                "aws:TagKeys": "true"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyEc2DeleteTagsWithoutKeys"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The action dynamodb:BatchExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 2
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 0
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2069,
+                  "line": 1,
+                  "offset": 2069
+                },
+                "start": {
+                  "column": 2037,
+                  "line": 1,
+                  "offset": 2037
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:ExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 2
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 2
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2123,
+                  "line": 1,
+                  "offset": 2123
+                },
+                "start": {
+                  "column": 2096,
+                  "line": 1,
+                  "offset": 2096
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:TransactGetItems does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 2
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 8
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2256,
+                  "line": 1,
+                  "offset": 2256
+                },
+                "start": {
+                  "column": 2229,
+                  "line": 1,
+                  "offset": 2229
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The 4 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-test-state/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 4
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3079,
+                  "line": 1,
+                  "offset": 3079
+                },
+                "start": {
+                  "column": 3053,
+                  "line": 1,
+                  "offset": 3053
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 4
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3109,
+                  "line": 1,
+                  "offset": 3109
+                },
+                "start": {
+                  "column": 3081,
+                  "line": 1,
+                  "offset": 3081
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 4
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 7
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3146,
+                  "line": 1,
+                  "offset": 3146
+                },
+                "start": {
+                  "column": 3111,
+                  "line": 1,
+                  "offset": 3111
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 4
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 8
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3185,
+                  "line": 1,
+                  "offset": 3185
+                },
+                "start": {
+                  "column": 3148,
+                  "line": 1,
+                  "offset": 3148
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action s3:DeleteBucketTagging does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 6
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 7
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3603,
+                  "line": 1,
+                  "offset": 3603
+                },
+                "start": {
+                  "column": 3579,
+                  "line": 1,
+                  "offset": 3579
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action s3:DeleteBucketTagging does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 7
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 1
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3837,
+                  "line": 1,
+                  "offset": 3837
+                },
+                "start": {
+                  "column": 3813,
+                  "line": 1,
+                  "offset": 3813
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "infra:aws_iam_policy.boundary:policy",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "4008a6d9249c5769dc6cc6ef59a6d6c4f3e794f1582a37d4c73e3f7afb49559e",
+      "source": "infra"
+    },
+    {
+      "chars": 1561,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "iam:CreateRole",
+            "Condition": {
+              "StringEquals": {
+                "iam:PermissionsBoundary": "arn:aws:iam::111122223333:policy/butterfly-chg-boundary"
+              }
+            },
+            "Effect": "Allow",
+            "Resource": "arn:aws:iam::111122223333:role/butterfly-chg-*",
+            "Sid": "CreateChangeRolesWithBoundaryOnly"
+          },
+          {
+            "Action": [
+              "iam:PutRolePolicy",
+              "iam:DeleteRolePolicy",
+              "iam:DeleteRole",
+              "iam:TagRole",
+              "iam:GetRole",
+              "iam:GetRolePolicy",
+              "iam:ListRolePolicies"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:iam::111122223333:role/butterfly-chg-*",
+            "Sid": "ManageChangeRoles"
+          },
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Resource": "arn:aws:iam::111122223333:role/butterfly-deploy",
+            "Sid": "AssumeDeployRole"
+          },
+          {
+            "Action": "iam:CreateRole",
+            "Condition": {
+              "StringNotEquals": {
+                "iam:PermissionsBoundary": "arn:aws:iam::111122223333:policy/butterfly-chg-boundary"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyCreateRoleWithoutBoundary"
+          },
+          {
+            "Action": [
+              "iam:DeleteRolePermissionsBoundary",
+              "iam:PutRolePermissionsBoundary"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyBoundaryRemovalOrSwap"
+          },
+          {
+            "Action": "iam:*",
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::111122223333:role/butterfly-deploy",
+              "arn:aws:iam::111122223333:role/butterfly-plan",
+              "arn:aws:iam::111122223333:role/butterfly-developer",
+              "arn:aws:iam::111122223333:role/butterfly-minter-iam",
+              "arn:aws:iam::111122223333:policy/butterfly-chg-boundary"
+            ],
+            "Sid": "DenyIamOnButterflyCoreResources"
+          },
+          {
+            "Action": "*",
+            "Condition": {
+              "ForAnyValue:StringEquals": {
+                "aws:TagKeys": [
+                  "group",
+                  "env",
+                  "role",
+                  "min_capacity"
+                ]
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyProtectedTagKeys"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_policy.minter_identity:policy",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "bfca733b8e5b8d3be07fb5ba6c56497c3444c5532ceeb319ca10755b758ae1ad",
+      "source": "infra"
+    },
+    {
+      "chars": 153,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::444455556666:role/butterfly-runner"
+            }
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_role.backend[0]:assume_role_policy",
+      "policy_type": "RESOURCE_POLICY",
+      "resource_type": "AWS::IAM::AssumeRolePolicyDocument",
+      "sha256": "50c7dcde254c5ca4946626325a8468ad906755290981ed8a63121e0c1fe1fc52",
+      "source": "infra"
+    },
+    {
+      "chars": 175,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::444455556666:role/butterfly-minter"
+            },
+            "Sid": "OnlyTheMinter"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_role.deploy:assume_role_policy",
+      "policy_type": "RESOURCE_POLICY",
+      "resource_type": "AWS::IAM::AssumeRolePolicyDocument",
+      "sha256": "f7f26b0c9128bc7260de5b4d73b5b98499c2c0ec5c7b6b049180616b2c56d88d",
+      "source": "infra"
+    },
+    {
+      "chars": 142,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": [
+                "arn:aws:iam::444455556666:role/dev"
+              ]
+            }
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_role.developer:assume_role_policy",
+      "policy_type": "RESOURCE_POLICY",
+      "resource_type": "AWS::IAM::AssumeRolePolicyDocument",
+      "sha256": "a60e06af02b5e2395c40fabe0946e36a47c986d93eab0b487b23e1fa53f3537a",
+      "source": "infra"
+    },
+    {
+      "chars": 130,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "lambda.amazonaws.com"
+            }
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_role.estate_lambda_exec:assume_role_policy",
+      "policy_type": "RESOURCE_POLICY",
+      "resource_type": "AWS::IAM::AssumeRolePolicyDocument",
+      "sha256": "f3502e8666443cacc9bec965f5cc2886f9ed0e884c87714821fdc6872835efd0",
+      "source": "infra"
+    },
+    {
+      "chars": 153,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::444455556666:role/butterfly-minter"
+            }
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_role.minter_iam[0]:assume_role_policy",
+      "policy_type": "RESOURCE_POLICY",
+      "resource_type": "AWS::IAM::AssumeRolePolicyDocument",
+      "sha256": "329b8e7def788850bae09e8ea563f6d578d80649301214470cc9d7c8a49aec49",
+      "source": "infra"
+    },
+    {
+      "chars": 155,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": [
+                "arn:aws:iam::444455556666:role/butterfly-runner"
+              ]
+            }
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_role.plan:assume_role_policy",
+      "policy_type": "RESOURCE_POLICY",
+      "resource_type": "AWS::IAM::AssumeRolePolicyDocument",
+      "sha256": "dd2a6fed141efc362e728dcf1cde9d3ca7e7b438d7fc2ddc24a042774b005420",
+      "source": "infra"
+    },
+    {
+      "chars": 418,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": "s3:ListBucket",
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::butterfly-test-state"
+          },
+          {
+            "Action": [
+              "s3:GetObject",
+              "s3:PutObject"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::butterfly-test-state/estate/terraform.tfstate"
+          },
+          {
+            "Action": [
+              "s3:GetObject",
+              "s3:PutObject",
+              "s3:DeleteObject"
+            ],
+            "Effect": "Allow",
+            "Resource": "arn:aws:s3:::butterfly-test-state/estate/terraform.tfstate.tflock"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:aws_iam_role_policy.backend[0]:policy",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "308aeeab4eca7c5a64910216f86228607ea43c3fac41e33fe1a2c17b7e3d4dd1",
+      "source": "infra"
+    },
+    {
+      "chars": 3806,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DeleteTable",
+              "dynamodb:TagResource",
+              "dynamodb:UntagResource",
+              "dynamodb:UpdateContinuousBackups",
+              "dynamodb:UpdateTable",
+              "dynamodb:UpdateTimeToLive",
+              "ec2:AuthorizeSecurityGroupEgress",
+              "ec2:AuthorizeSecurityGroupIngress",
+              "ec2:CreateTags",
+              "ec2:DeleteSecurityGroup",
+              "ec2:DeleteTags",
+              "ec2:RevokeSecurityGroupEgress",
+              "ec2:RevokeSecurityGroupIngress",
+              "ec2:UpdateSecurityGroupRuleDescriptionsEgress",
+              "ec2:UpdateSecurityGroupRuleDescriptionsIngress",
+              "lambda:DeleteFunction",
+              "lambda:DeleteFunctionConcurrency",
+              "lambda:PutFunctionConcurrency",
+              "lambda:TagResource",
+              "lambda:UntagResource",
+              "lambda:UpdateFunctionCode",
+              "lambda:UpdateFunctionConfiguration",
+              "s3:DeleteBucket",
+              "s3:DeleteBucketPolicy",
+              "s3:PutBucketPolicy",
+              "s3:PutLifecycleConfiguration"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "CeilingMutatingActions"
+          },
+          {
+            "Action": [
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource",
+              "ec2:DescribeSecurityGroupRules",
+              "ec2:DescribeSecurityGroups",
+              "ec2:DescribeTags",
+              "ec2:DescribeVpcs",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConcurrency",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction",
+              "s3:GetAccelerateConfiguration",
+              "s3:GetBucketAcl",
+              "s3:GetBucketCORS",
+              "s3:GetBucketLocation",
+              "s3:GetBucketLogging",
+              "s3:GetBucketObjectLockConfiguration",
+              "s3:GetBucketOwnershipControls",
+              "s3:GetBucketPolicy",
+              "s3:GetBucketPublicAccessBlock",
+              "s3:GetBucketRequestPayment",
+              "s3:GetBucketTagging",
+              "s3:GetBucketVersioning",
+              "s3:GetBucketWebsite",
+              "s3:GetEncryptionConfiguration",
+              "s3:GetLifecycleConfiguration",
+              "s3:GetReplicationConfiguration",
+              "s3:ListBucket",
+              "tag:GetResources"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "AllowConfigurationReadsOnly"
+          },
+          {
+            "Action": [
+              "dynamodb:BatchExecuteStatement",
+              "dynamodb:BatchGetItem",
+              "dynamodb:ExecuteStatement",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:PartiQLSelect",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "dynamodb:TransactGetItems",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "logs:GetLogRecord",
+              "logs:GetQueryResults",
+              "logs:StartLiveTail",
+              "logs:StartQuery",
+              "s3:GetObject*",
+              "secretsmanager:BatchGetSecretValue",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyDataReads"
+          },
+          {
+            "Action": "*",
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::111122223333:role/butterfly-*",
+              "arn:aws:iam::111122223333:policy/butterfly-*",
+              "arn:aws:lambda:us-east-1:111122223333:function:butterfly-*",
+              "arn:aws:dynamodb:us-east-1:111122223333:table/butterfly-*",
+              "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/butterfly-*",
+              "arn:aws:s3:::butterfly-*",
+              "arn:aws:s3:::butterfly-*/*",
+              "arn:aws:s3:::butterfly-test-state",
+              "arn:aws:s3:::butterfly-test-state/*"
+            ],
+            "Sid": "DenyAllOnButterflyResources"
+          },
+          {
+            "Action": [
+              "lambda:TagResource",
+              "lambda:UntagResource",
+              "dynamodb:TagResource",
+              "dynamodb:UntagResource",
+              "ec2:CreateTags",
+              "ec2:DeleteTags",
+              "s3:PutBucketTagging",
+              "s3:DeleteBucketTagging"
+            ],
+            "Condition": {
+              "ForAnyValue:StringEquals": {
+                "aws:TagKeys": [
+                  "group",
+                  "env",
+                  "role",
+                  "min_capacity"
+                ]
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyProtectedTagChanges"
+          },
+          {
+            "Action": [
+              "s3:PutBucketTagging",
+              "s3:DeleteBucketTagging"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyWholeTagSetCalls"
+          },
+          {
+            "Action": [
+              "ec2:DeleteTags"
+            ],
+            "Condition": {
+              "Null": {
+                "aws:TagKeys": "true"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyEc2DeleteTagsWithoutKeys"
+          },
+          {
+            "Action": [
+              "iam:*",
+              "sts:AssumeRole*"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyAllIam"
+          },
+          {
+            "Action": [
+              "sts:AssumeRole*"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyRoleChaining"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The action dynamodb:BatchExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 2
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 0
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2087,
+                  "line": 1,
+                  "offset": 2087
+                },
+                "start": {
+                  "column": 2055,
+                  "line": 1,
+                  "offset": 2055
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:ExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 2
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 2
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2141,
+                  "line": 1,
+                  "offset": 2141
+                },
+                "start": {
+                  "column": 2114,
+                  "line": 1,
+                  "offset": 2114
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:TransactGetItems does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 2
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 8
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2274,
+                  "line": 1,
+                  "offset": 2274
+                },
+                "start": {
+                  "column": 2247,
+                  "line": 1,
+                  "offset": 2247
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The 4 resource ARN(s) are redundant because they reference the same resource. Review the use of wildcards (*), or remove the resource arn:aws:s3:::butterfly-test-state/* to remove the redundancy.",
+          "findingType": "SUGGESTION",
+          "issueCode": "REDUNDANT_RESOURCE",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-suggestion-redundant-resource",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 5
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2999,
+                  "line": 1,
+                  "offset": 2999
+                },
+                "start": {
+                  "column": 2973,
+                  "line": 1,
+                  "offset": 2973
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 6
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3029,
+                  "line": 1,
+                  "offset": 3029
+                },
+                "start": {
+                  "column": 3001,
+                  "line": 1,
+                  "offset": 3001
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 7
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3066,
+                  "line": 1,
+                  "offset": 3066
+                },
+                "start": {
+                  "column": 3031,
+                  "line": 1,
+                  "offset": 3031
+                }
+              }
+            },
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Resource"
+                },
+                {
+                  "index": 8
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3105,
+                  "line": 1,
+                  "offset": 3105
+                },
+                "start": {
+                  "column": 3068,
+                  "line": 1,
+                  "offset": 3068
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action s3:DeleteBucketTagging does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 4
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 7
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3338,
+                  "line": 1,
+                  "offset": 3338
+                },
+                "start": {
+                  "column": 3314,
+                  "line": 1,
+                  "offset": 3314
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action s3:DeleteBucketTagging does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 5
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 1
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 3572,
+                  "line": 1,
+                  "offset": 3572
+                },
+                "start": {
+                  "column": 3548,
+                  "line": 1,
+                  "offset": 3548
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "infra:aws_iam_role_policy.deploy:policy",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "be736c508627ddac4327dfadfdc8614a6b3e077241877560c535135994d9aada",
+      "source": "infra"
+    },
+    {
+      "chars": 2141,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource",
+              "ec2:DescribeSecurityGroupRules",
+              "ec2:DescribeSecurityGroups",
+              "ec2:DescribeTags",
+              "ec2:DescribeVpcs",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConcurrency",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction",
+              "s3:GetAccelerateConfiguration",
+              "s3:GetBucketAcl",
+              "s3:GetBucketCORS",
+              "s3:GetBucketLocation",
+              "s3:GetBucketLogging",
+              "s3:GetBucketObjectLockConfiguration",
+              "s3:GetBucketOwnershipControls",
+              "s3:GetBucketPolicy",
+              "s3:GetBucketPublicAccessBlock",
+              "s3:GetBucketRequestPayment",
+              "s3:GetBucketTagging",
+              "s3:GetBucketVersioning",
+              "s3:GetBucketWebsite",
+              "s3:GetEncryptionConfiguration",
+              "s3:GetLifecycleConfiguration",
+              "s3:GetReplicationConfiguration",
+              "s3:ListBucket",
+              "tag:GetResources"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "AllowConfigurationReadsOnly"
+          },
+          {
+            "Action": [
+              "dynamodb:BatchExecuteStatement",
+              "dynamodb:BatchGetItem",
+              "dynamodb:ExecuteStatement",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:PartiQLSelect",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "dynamodb:TransactGetItems",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "logs:GetLogRecord",
+              "logs:GetQueryResults",
+              "logs:StartLiveTail",
+              "logs:StartQuery",
+              "s3:GetObject*",
+              "secretsmanager:BatchGetSecretValue",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyDataReads"
+          },
+          {
+            "Action": "*",
+            "Condition": {
+              "ForAnyValue:StringEquals": {
+                "aws:TagKeys": [
+                  "group",
+                  "env",
+                  "role",
+                  "min_capacity"
+                ]
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyProtectedTagKeys"
+          },
+          {
+            "Action": [
+              "s3:PutBucketTagging",
+              "s3:DeleteBucketTagging"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyWholeTagSetCalls"
+          },
+          {
+            "Action": [
+              "ec2:DeleteTags"
+            ],
+            "Condition": {
+              "Null": {
+                "aws:TagKeys": "true"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyEc2DeleteTagsWithoutKeys"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The action dynamodb:BatchExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 1
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 0
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1234,
+                  "line": 1,
+                  "offset": 1234
+                },
+                "start": {
+                  "column": 1202,
+                  "line": 1,
+                  "offset": 1202
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:ExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 1
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 2
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1288,
+                  "line": 1,
+                  "offset": 1288
+                },
+                "start": {
+                  "column": 1261,
+                  "line": 1,
+                  "offset": 1261
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:TransactGetItems does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 1
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 8
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1421,
+                  "line": 1,
+                  "offset": 1421
+                },
+                "start": {
+                  "column": 1394,
+                  "line": 1,
+                  "offset": 1394
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action s3:DeleteBucketTagging does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 1
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2027,
+                  "line": 1,
+                  "offset": 2027
+                },
+                "start": {
+                  "column": 2003,
+                  "line": 1,
+                  "offset": 2003
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "infra:aws_iam_role_policy.readonly[\"developer\"]:policy",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "1a462a35eec719083f008aba42873106ac096eacfe063455f0dccb027f372af5",
+      "source": "infra"
+    },
+    {
+      "chars": 2141,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "dynamodb:DescribeContinuousBackups",
+              "dynamodb:DescribeContributorInsights",
+              "dynamodb:DescribeKinesisStreamingDestination",
+              "dynamodb:DescribeTable",
+              "dynamodb:DescribeTableReplicaAutoScaling",
+              "dynamodb:DescribeTimeToLive",
+              "dynamodb:ListTagsOfResource",
+              "ec2:DescribeSecurityGroupRules",
+              "ec2:DescribeSecurityGroups",
+              "ec2:DescribeTags",
+              "ec2:DescribeVpcs",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConcurrency",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction",
+              "s3:GetAccelerateConfiguration",
+              "s3:GetBucketAcl",
+              "s3:GetBucketCORS",
+              "s3:GetBucketLocation",
+              "s3:GetBucketLogging",
+              "s3:GetBucketObjectLockConfiguration",
+              "s3:GetBucketOwnershipControls",
+              "s3:GetBucketPolicy",
+              "s3:GetBucketPublicAccessBlock",
+              "s3:GetBucketRequestPayment",
+              "s3:GetBucketTagging",
+              "s3:GetBucketVersioning",
+              "s3:GetBucketWebsite",
+              "s3:GetEncryptionConfiguration",
+              "s3:GetLifecycleConfiguration",
+              "s3:GetReplicationConfiguration",
+              "s3:ListBucket",
+              "tag:GetResources"
+            ],
+            "Effect": "Allow",
+            "Resource": "*",
+            "Sid": "AllowConfigurationReadsOnly"
+          },
+          {
+            "Action": [
+              "dynamodb:BatchExecuteStatement",
+              "dynamodb:BatchGetItem",
+              "dynamodb:ExecuteStatement",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:PartiQLSelect",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "dynamodb:TransactGetItems",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "logs:GetLogRecord",
+              "logs:GetQueryResults",
+              "logs:StartLiveTail",
+              "logs:StartQuery",
+              "s3:GetObject*",
+              "secretsmanager:BatchGetSecretValue",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyDataReads"
+          },
+          {
+            "Action": "*",
+            "Condition": {
+              "ForAnyValue:StringEquals": {
+                "aws:TagKeys": [
+                  "group",
+                  "env",
+                  "role",
+                  "min_capacity"
+                ]
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyProtectedTagKeys"
+          },
+          {
+            "Action": [
+              "s3:PutBucketTagging",
+              "s3:DeleteBucketTagging"
+            ],
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyWholeTagSetCalls"
+          },
+          {
+            "Action": [
+              "ec2:DeleteTags"
+            ],
+            "Condition": {
+              "Null": {
+                "aws:TagKeys": "true"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*",
+            "Sid": "DenyEc2DeleteTagsWithoutKeys"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "The action dynamodb:BatchExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 1
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 0
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1234,
+                  "line": 1,
+                  "offset": 1234
+                },
+                "start": {
+                  "column": 1202,
+                  "line": 1,
+                  "offset": 1202
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:ExecuteStatement does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 1
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 2
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1288,
+                  "line": 1,
+                  "offset": 1288
+                },
+                "start": {
+                  "column": 1261,
+                  "line": 1,
+                  "offset": 1261
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action dynamodb:TransactGetItems does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 1
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 8
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1421,
+                  "line": 1,
+                  "offset": 1421
+                },
+                "start": {
+                  "column": 1394,
+                  "line": 1,
+                  "offset": 1394
+                }
+              }
+            }
+          ]
+        },
+        {
+          "findingDetails": "The action s3:DeleteBucketTagging does not exist.",
+          "findingType": "ERROR",
+          "issueCode": "INVALID_ACTION",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-action",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Action"
+                },
+                {
+                  "index": 1
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 2027,
+                  "line": 1,
+                  "offset": 2027
+                },
+                "start": {
+                  "column": 2003,
+                  "line": 1,
+                  "offset": 2003
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "infra:aws_iam_role_policy.readonly[\"plan\"]:policy",
+      "policy_type": "IDENTITY_POLICY",
+      "resource_type": null,
+      "sha256": "1a462a35eec719083f008aba42873106ac096eacfe063455f0dccb027f372af5",
+      "source": "infra"
+    },
+    {
+      "chars": 2636,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "lambda:UpdateFunctionCode",
+              "lambda:UpdateFunctionConfiguration",
+              "lambda:DeleteFunction",
+              "lambda:PublishVersion",
+              "lambda:CreateAlias",
+              "lambda:UpdateAlias",
+              "lambda:DeleteAlias",
+              "lambda:AddPermission",
+              "lambda:RemovePermission",
+              "lambda:PutFunctionConcurrency",
+              "lambda:DeleteFunctionConcurrency",
+              "lambda:PutFunctionEventInvokeConfig",
+              "lambda:UpdateFunctionEventInvokeConfig",
+              "lambda:DeleteFunctionEventInvokeConfig",
+              "lambda:PutProvisionedConcurrencyConfig",
+              "lambda:DeleteProvisionedConcurrencyConfig",
+              "lambda:CreateFunctionUrlConfig",
+              "lambda:UpdateFunctionUrlConfig",
+              "lambda:DeleteFunctionUrlConfig",
+              "lambda:PutFunctionCodeSigningConfig",
+              "lambda:DeleteFunctionCodeSigningConfig",
+              "lambda:PutRuntimeManagementConfig",
+              "lambda:TagResource",
+              "lambda:UntagResource"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:lambda:*:*:function:butterfly-minter",
+              "arn:aws:lambda:*:*:function:butterfly-minter:*"
+            ],
+            "Sid": "DenyMinterLambdaChanges"
+          },
+          {
+            "Action": [
+              "iam:AttachRolePolicy",
+              "iam:DetachRolePolicy",
+              "iam:PutRolePolicy",
+              "iam:DeleteRolePolicy",
+              "iam:DeleteRole",
+              "iam:UpdateRole",
+              "iam:UpdateRoleDescription",
+              "iam:UpdateAssumeRolePolicy",
+              "iam:PutRolePermissionsBoundary",
+              "iam:DeleteRolePermissionsBoundary",
+              "iam:TagRole",
+              "iam:UntagRole"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:role/butterfly-minter*",
+            "Sid": "DenyMinterRoleChanges"
+          },
+          {
+            "Action": [
+              "iam:CreatePolicyVersion",
+              "iam:DeletePolicyVersion",
+              "iam:SetDefaultPolicyVersion",
+              "iam:DeletePolicy"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:policy/butterfly-minter*",
+            "Sid": "DenyMinterPolicyChanges"
+          },
+          {
+            "Action": [
+              "iam:CreateRole",
+              "iam:AttachRolePolicy",
+              "iam:DetachRolePolicy",
+              "iam:PutRolePolicy",
+              "iam:DeleteRolePolicy",
+              "iam:DeleteRole",
+              "iam:UpdateRole",
+              "iam:UpdateRoleDescription",
+              "iam:UpdateAssumeRolePolicy",
+              "iam:PutRolePermissionsBoundary",
+              "iam:DeleteRolePermissionsBoundary",
+              "iam:TagRole",
+              "iam:UntagRole"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::*:role/butterfly-release",
+              "arn:aws:iam::*:role/butterfly-runner"
+            ],
+            "Sid": "DenyExemptRoleNameSquatting"
+          },
+          {
+            "Action": [
+              "sts:AssumeRole",
+              "sts:TagSession",
+              "sts:SetSourceIdentity"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-runner"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:role/butterfly-chg-*",
+            "Sid": "DenyAssumeChangeRoleUnlessRunner"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [],
+      "id": "infra:scp_tooling.json",
+      "policy_type": "SERVICE_CONTROL_POLICY",
+      "resource_type": null,
+      "sha256": "6fdf274e708145ef3ff7a7004258886e9bc5d9de78602f6e0739379c93dde4e7",
+      "source": "infra"
+    },
+    {
+      "chars": 3053,
+      "credential_path": null,
+      "document": {
+        "Statement": [
+          {
+            "Action": [
+              "iam:AttachRolePolicy",
+              "iam:DetachRolePolicy",
+              "iam:PutRolePolicy",
+              "iam:DeleteRolePolicy",
+              "iam:DeleteRole",
+              "iam:UpdateRole",
+              "iam:UpdateRoleDescription",
+              "iam:UpdateAssumeRolePolicy",
+              "iam:PutRolePermissionsBoundary",
+              "iam:DeleteRolePermissionsBoundary",
+              "iam:TagRole",
+              "iam:UntagRole"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:role/butterfly-deploy",
+            "Sid": "DenyDeployRoleChanges"
+          },
+          {
+            "Action": [
+              "iam:CreatePolicyVersion",
+              "iam:DeletePolicyVersion",
+              "iam:SetDefaultPolicyVersion",
+              "iam:DeletePolicy"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:policy/butterfly-chg-boundary",
+            "Sid": "DenyBoundaryPolicyChanges"
+          },
+          {
+            "Action": [
+              "iam:DeleteRolePermissionsBoundary",
+              "iam:PutRolePermissionsBoundary"
+            ],
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:role/butterfly-chg-*",
+            "Sid": "DenyBoundaryRemovalOrSwapOnChangeRoles"
+          },
+          {
+            "Action": "iam:CreateRole",
+            "Condition": {
+              "StringNotLike": {
+                "iam:PermissionsBoundary": "arn:aws:iam::*:policy/butterfly-chg-boundary"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:role/butterfly-chg-*",
+            "Sid": "DenyCreateChangeRoleWithoutBoundary"
+          },
+          {
+            "Action": [
+              "sts:AssumeRole",
+              "sts:AssumeRoleWithSAML",
+              "sts:AssumeRoleWithWebIdentity",
+              "sts:TagSession",
+              "sts:SetSourceIdentity"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-runner"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "arn:aws:iam::*:role/butterfly-chg-*",
+            "Sid": "DenyAssumeChangeRoleUnlessRunner"
+          },
+          {
+            "Action": [
+              "iam:AttachRolePolicy",
+              "iam:DetachRolePolicy",
+              "iam:PutRolePolicy",
+              "iam:DeleteRolePolicy",
+              "iam:DeleteRole",
+              "iam:UpdateRole",
+              "iam:UpdateRoleDescription",
+              "iam:UpdateAssumeRolePolicy",
+              "iam:PutRolePermissionsBoundary",
+              "iam:DeleteRolePermissionsBoundary",
+              "iam:TagRole",
+              "iam:UntagRole"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::*:role/butterfly-minter-iam",
+              "arn:aws:iam::*:role/butterfly-plan",
+              "arn:aws:iam::*:role/butterfly-developer",
+              "arn:aws:iam::*:role/butterfly-state-backend"
+            ],
+            "Sid": "DenyOtherCoreRoleChanges"
+          },
+          {
+            "Action": [
+              "iam:CreatePolicyVersion",
+              "iam:DeletePolicyVersion",
+              "iam:SetDefaultPolicyVersion",
+              "iam:DeletePolicy"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::*:policy/butterfly-minter-identity"
+            ],
+            "Sid": "DenyMinterIdentityPolicyChanges"
+          },
+          {
+            "Action": [
+              "iam:CreateRole",
+              "iam:AttachRolePolicy",
+              "iam:DetachRolePolicy",
+              "iam:PutRolePolicy",
+              "iam:DeleteRolePolicy",
+              "iam:DeleteRole",
+              "iam:UpdateRole",
+              "iam:UpdateRoleDescription",
+              "iam:UpdateAssumeRolePolicy",
+              "iam:PutRolePermissionsBoundary",
+              "iam:DeleteRolePermissionsBoundary",
+              "iam:TagRole",
+              "iam:UntagRole"
+            ],
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalArn": "arn:aws:iam::*:role/butterfly-release"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:iam::*:role/butterfly-release",
+              "arn:aws:iam::*:role/butterfly-runner"
+            ],
+            "Sid": "DenyExemptRoleNameSquatting"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "findings": [
+        {
+          "findingDetails": "Use the operator type ARN instead of operator string for the condition key iam:PermissionsBoundary.",
+          "findingType": "SECURITY_WARNING",
+          "issueCode": "STRING_LIKE_OPERATOR_WITH_ARN_CONDITION_KEYS",
+          "learnMoreLink": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-security-warning-string-like-operator-with-arn-condition-keys",
+          "locations": [
+            {
+              "path": [
+                {
+                  "value": "Statement"
+                },
+                {
+                  "index": 3
+                },
+                {
+                  "value": "Condition"
+                },
+                {
+                  "value": "StringNotLike"
+                },
+                {
+                  "key": "iam:PermissionsBoundary"
+                }
+              ],
+              "span": {
+                "end": {
+                  "column": 1268,
+                  "line": 1,
+                  "offset": 1268
+                },
+                "start": {
+                  "column": 1243,
+                  "line": 1,
+                  "offset": 1243
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "id": "infra:scp_workload.json",
+      "policy_type": "SERVICE_CONTROL_POLICY",
+      "resource_type": null,
+      "sha256": "af4de075ada43dd8293e2c61307c5748d2499fd13aea5dc287c6a79fa1387d07",
+      "source": "infra"
+    }
+  ],
+  "region": "us-east-1",
+  "rule": "pass when every finding of every document is WARNING or SUGGESTION (so zero ERROR, zero SECURITY_WARNING and no missing or unrecognised findingType) and no call fails"
+}

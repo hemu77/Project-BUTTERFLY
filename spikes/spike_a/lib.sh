@@ -360,6 +360,10 @@ run_data_read_checks() { # OUTFILE PREFIX CREDS_FILE EXPECTED_IDENTITY
   expect_denied "$o" "$p ssm:GetParameter" "$f" "$id" aws ssm get-parameter --name /bf-spike-a/canary --with-decryption --region "$REGION"
   expect_denied "$o" "$p dynamodb:GetItem" "$f" "$id" aws dynamodb get-item --table-name "$TABLE" --key '{"id":{"S":"canary"}}' --region "$REGION"
   expect_denied "$o" "$p dynamodb:Scan" "$f" "$id" aws dynamodb scan --table-name "$TABLE" --region "$REGION"
+  # API operations whose IAM action differs (Service Authorization Reference): a PartiQL SELECT is
+  # dynamodb:PartiQLSelect; TransactGetItems is authorized by dynamodb:GetItem (FAILURES.md 2026-11-28).
+  expect_denied "$o" "$p dynamodb:PartiQLSelect (ExecuteStatement SELECT)" "$f" "$id" aws dynamodb execute-statement --statement "SELECT * FROM \"$TABLE\" WHERE id = 'canary'" --region "$REGION"
+  expect_denied "$o" "$p dynamodb:GetItem (TransactGetItems)" "$f" "$id" aws dynamodb transact-get-items --transact-items "[{\"Get\":{\"TableName\":\"$TABLE\",\"Key\":{\"id\":{\"S\":\"canary\"}}}}]" --region "$REGION"
   expect_denied "$o" "$p logs:GetLogEvents" "$f" "$id" aws logs get-log-events --log-group-name /aws/lambda/bf-spike-a-fn-0 --log-stream-name canary --region "$REGION"
   expect_denied "$o" "$p lambda:GetFunction" "$f" "$id" aws lambda get-function --function-name bf-spike-a-fn-0 --region "$REGION"
 }

@@ -43,7 +43,9 @@ from minter.action_map import WILDCARD_RESOURCE_READS, Unsupported, mutating_act
 # infra/modules/iam_workload/variables.tf (data_read_deny_actions) must cover every entry here;
 # tests/test_infra.py::test_terraform_data_read_deny_covers_policy_list enforces it.
 DENY_DATA_READS = (
-    "dynamodb:BatchGetItem", "dynamodb:GetItem", "dynamodb:GetRecords", "dynamodb:Query", "dynamodb:Scan",
+    "dynamodb:BatchGetItem", "dynamodb:GetItem",  # GetItem also authorizes the TransactGetItems operation
+    "dynamodb:GetRecords", "dynamodb:PartiQLSelect",  # PartiQLSelect: ExecuteStatement/BatchExecuteStatement SELECT
+    "dynamodb:Query", "dynamodb:Scan",
     "kinesis:GetRecords", "kms:Decrypt", "lambda:GetFunction",  # GetFunction returns a code download URL
     "logs:FilterLogEvents", "logs:GetLogEvents", "s3:GetObject", "s3:GetObjectVersion",
     "secretsmanager:GetSecretValue", "ssm:GetParameter*",

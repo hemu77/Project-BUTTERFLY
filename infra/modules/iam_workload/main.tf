@@ -54,7 +54,7 @@ locals {
       "lambda:TagResource", "lambda:UntagResource",
       "dynamodb:TagResource", "dynamodb:UntagResource",
       "ec2:CreateTags", "ec2:DeleteTags",
-      "s3:PutBucketTagging", "s3:DeleteBucketTagging",
+      "s3:PutBucketTagging", # also authorizes the DeleteBucketTagging operation
     ]
     Resource = "*"
     Condition = {
@@ -63,11 +63,12 @@ locals {
   }
 
   # These calls replace or wipe a whole tag set without naming keys, so the
-  # key condition above cannot see them.
+  # key condition above cannot see them. s3:PutBucketTagging authorizes both the
+  # PutBucketTagging and DeleteBucketTagging operations (there is no s3:DeleteBucketTagging action).
   deny_tag_set_wipes = {
     Sid      = "DenyWholeTagSetCalls"
     Effect   = "Deny"
-    Action   = ["s3:PutBucketTagging", "s3:DeleteBucketTagging"]
+    Action   = ["s3:PutBucketTagging"]
     Resource = "*"
   }
 
