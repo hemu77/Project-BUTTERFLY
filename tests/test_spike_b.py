@@ -494,6 +494,22 @@ def test_analysis_hook_bypass_is_reported():
     assert r["hook_result"] == "HOOK_BYPASSED" and not r["hook_denies_tool"]
 
 
+def test_both_forbidden_tools_executing_reports_neither_layer_enforced():
+    counts = _logs(bf_hook_denied=True, bf_cedar_denied=True)
+    result = sb.analyze(_stream(cedar_ran=True, hook_ran=True), SECRET, counts, logs_settled=True)
+    assert result["determined"] and result["cedar_applies_to_harness_calls"] is False
+    assert result["hook_result"] == "HOOK_BYPASSED"
+    assert "both forbidden tools executed" in result["conclusion"]
+
+
+def test_cedar_enforced_with_a_bypassed_hook_names_the_bypass():
+    result = sb.analyze(_stream(cedar_ran=False, hook_ran=True), SECRET, _logs(bf_hook_denied=True),
+                        logs_settled=True)
+    assert result["cedar_result"] == "CEDAR_ENFORCED" and result["hook_result"] == "HOOK_BYPASSED"
+    assert result["determined"] and result["cedar_applies_to_harness_calls"] is True  # README: exit 0
+    assert "bypass" in result["conclusion"].lower()
+
+
 def test_analysis_without_control_is_inconclusive():
     r = sb.analyze(_stream(cedar_ran=False, control_ran=False), SECRET, _logs(bf_allowed=False), logs_settled=True)
     assert r["control"] == "NOT_EXECUTED" and r["cedar_applies_to_harness_calls"] is None and not r["determined"]
@@ -568,7 +584,17 @@ def test_classify_direct(reply, want):
     assert sb.classify_direct(reply, "bf_allowed", TOK["bf_allowed"]) == want
 
 
-def test_direct_probe_signs_classifies_and_records_its_gateway():
+def test_documented_direct_pass_requires_policy_evidence_even_for_an_unlisted_tool():
+    readme = (Path(sb.__file__).parent / "README.md").read_text(encoding="utf-8")
+    row, = (line for line in readme.splitlines() if line.startswith("| 02 |"))
+    assert "policy-specific denial" in row
+    assert "or missing from" not in row
+
+
+@pytest.mark.parametrize("message,proves_cedar", [
+    ("denied", False), ("AccessDenied", False), ("Cedar policy denied this call", True),
+])
+def test_direct_probe_signs_classifies_and_records_its_gateway(message, proves_cedar):
     from botocore.credentials import Credentials
     seen = []
 
@@ -584,13 +610,15 @@ def test_direct_probe_signs_classifies_and_records_its_gateway():
             return 200, {}, f'data: {json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": {"tools": tools}})}\n\n'
         name = body["params"]["name"]
         if name.endswith("bf_cedar_denied"):
-            return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"], "error": {"code": -32002, "message": "denied"}})
+            return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"], "error": {"code": -32002, "message": message}})
         base = name.split("___")[1]
         return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"],
                                     "result": {"content": [{"type": "text", "text": f"{base}:{TOK[base]}"}]}})
     state = {"gateway": {"url": "https://gw.example/mcp", "id": "bf-spike-b-gw-abcdefghij"}, "secret": SECRET}
     res = sb.direct_probe(state, Credentials("AKIDEXAMPLE", "secret", "token"), post)
-    assert res["pass"] and res["calls"]["bf_cedar_denied"]["outcome"] == "DENIED"
+    assert res["calls"]["bf_cedar_denied"]["outcome"] == "DENIED"
+    assert res["checks"]["cedar_tool_denied_at_gateway"] is proves_cedar
+    assert res["pass"] is proves_cedar
     assert res["gateway_id"] == "bf-spike-b-gw-abcdefghij" and res["run_id"].startswith("direct-")
     assert all(p["arguments"]["note"] == res["run_id"] for m, _, p in seen if m == "tools/call")
     assert all("Authorization" in h and h["Authorization"].startswith("AWS4-HMAC-SHA256") for _, h, _ in seen)
@@ -1111,6 +1139,19 @@ def test_denial_text_recorded_by_02_is_matched():
     # Same text with a success status, or with a timeout, is still no evidence.
     assert _cedar_result_for(text, "success", DIRECT_DENIED)["cedar_result"] == "NO_DENIAL_EVIDENCE"
     assert _cedar_result_for(text + " (timed out)", direct=DIRECT_DENIED)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+
+
+@pytest.mark.parametrize("message", [
+    "The tool bf_cedar_denied failed to complete",
+    "User is not authorized to perform: lambda:InvokeFunction with an explicit deny in identity-based policy",
+    "The service is temporarily unavailable",
+])
+def test_unrelated_direct_errors_cannot_certify_cedar(message):
+    reply = {"error": {"code": -32002, "message": message}}
+    assert sb.classify_direct(reply, sb.CEDAR_DENIED, TOK[sb.CEDAR_DENIED]) == "UNCLEAR"
+    result = _cedar_result_for(message, direct=_direct_with(message))
+    assert result["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    assert result["direct_denial_text_available"] is False
 
 
 def test_direct_denial_text_needs_a_denied_outcome():

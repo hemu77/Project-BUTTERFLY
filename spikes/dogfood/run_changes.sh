@@ -75,6 +75,7 @@ chmod 700 "$DSTATE"
 # One source for the bucket name: engine.signatures.dogfood_bucket_name (tested equal to Terraform).
 LOG_BUCKET=$(cd "$REPO_ROOT" && python3 -c 'import sys; from engine.signatures import dogfood_bucket_name as n; print(n(sys.argv[1]))' "$ACCOUNT")
 PROGRESS="$DSTATE/progress"
+PENDING="$DSTATE/pending-drift" # step whose successful apply still needs its drift check
 HEAD_FILE="$DSTATE/head" # last verified Dogfood-Head (COUNT:HASH); every later run must still contain it
 touch "$PROGRESS"
 
@@ -121,15 +122,28 @@ export_log() {
   echo "wrote $REPO_ROOT/DOGFOOD.md; head stored in $HEAD_FILE. Put the Dogfood-Head line above in the commit message."
 }
 
+verify_estate() {
+  local key=$1
+  tf plan -input=false -detailed-exitcode "${TFV[@]}" >/dev/null ||
+    die "$key: applied, but the estate does not match desired.tfvars.json (plan exit $?)"
+  rm -f "$PENDING"
+}
+
 # drive SET_DIR PROGRESS_PREFIX: every change of one set, in order, through the gate.
 drive() {
-  local set_dir=$1 prefix=$2 name expect key plan claim rc prc drc flag=()
+  local set_dir=$1 prefix=$2 name expect key plan claim rc prc steps flag=()
   [ "$set_dir" = "$TEARDOWN" ] && flag=(--teardown)
+  steps=$(helper "${flag[@]}" list) || die "could not list changes in $set_dir"
+  [ -n "$steps" ] || die "empty change list in $set_dir"
   # fd 3, so nothing in the loop (terraform, gate) can read the list from stdin
   while read -r name expect <&3; do
     [ "$expect" = setup ] && continue
     key="$prefix$name"
     if grep -q "^$key " "$PROGRESS"; then
+      if [ -f "$PENDING" ] && [ "$(<"$PENDING")" = "$key" ]; then
+        tf_vars "$set_dir" "$name"
+        verify_estate "$key"
+      fi
       echo "skip $key ($(grep "^$key " "$PROGRESS" | cut -d' ' -f2-))"
       continue
     fi
@@ -148,6 +162,7 @@ drive() {
         # applied it and stopped before recording progress). Not gated again: no new log entry.
         if [ "$expect" = apply ]; then
           echo "$key applied-earlier (empty plan, not gated)" >>"$PROGRESS"
+          rm -f "$PENDING"
           echo "skip $key: already applied (empty plan); no gate call, no new log entry"
           rm -f "$plan"
           continue
@@ -158,6 +173,7 @@ drive() {
       *) die "$key: terraform plan failed (exit $prc)" ;;
     esac
     helper "${flag[@]}" claim "$name" "$claim"
+    if [ "$expect" = apply ]; then printf '%s\n' "$key" >"$PENDING"; fi
     set +e
     if [ "$expect" = apply ]; then
       DOGFOOD=on gate "dogfood-$key" "$claim" "$plan" "$DRESULTS/gate.json"
@@ -174,12 +190,7 @@ drive() {
         die "$key: gate exit $rc (expected 0). See $DRESULTS/gate.json; append the cause to FAILURES.md. Rerun resumes here."
       fi
       verify_log
-      # The estate must now equal the author's desired state: no drift, nothing left over.
-      set +e
-      tf plan -input=false -detailed-exitcode "${TFV[@]}" >/dev/null
-      drc=$?
-      set -e
-      [ "$drc" -eq 0 ] || die "$key: applied, but the estate does not match desired.tfvars.json (plan exit $drc)"
+      verify_estate "$key"
     else
       verify_log
       case "$rc" in
@@ -189,7 +200,7 @@ drive() {
       esac
     fi
     rm -f "$plan"
-  done 3< <(helper "${flag[@]}" list)
+  done 3<<<"$steps"
 }
 
 case "$CMD" in
@@ -205,13 +216,14 @@ case "$CMD" in
     if [ -n "$estate" ] && [ "${DOGFOOD_RESET:-0}" != 1 ]; then
       echo "skip: canaries already in state ($(wc -l <<<"$estate") resources); DOGFOOD_RESET=1 re-applies 00-setup and resets progress"
     else
-      if [ "${DOGFOOD_RESET:-0}" = 1 ]; then
+      if [ "${DOGFOOD_RESET:-0}" = 1 ] || [ -s "$PROGRESS" ]; then
         # The estate goes back to 00-setup, so the progress goes with it (kept, renamed). The log is
         # never reset: its head stays the anchor.
         mv "$PROGRESS" "$PROGRESS.reset-$(date -u +%Y%m%dT%H%M%SZ)"
         touch "$PROGRESS"
         echo "progress reset with the estate (old file kept as $PROGRESS.reset-*)"
       fi
+      rm -f "$PENDING"
       echo "== creating canaries OUTSIDE Butterfly (v1 cannot create): normal terraform apply"
       tf_vars "$CHANGES" 00-setup
       tf apply -input=false -auto-approve "${TFV[@]}"
@@ -231,9 +243,18 @@ case "$CMD" in
   teardown-gated)
     check_log_bucket
     [ -f "$TF_DIR/terraform.tfstate" ] || die "no canary state"
+    if [ -f "$PENDING" ]; then
+      read -r pending_key <"$PENDING" || die "cannot read the pending drift check"
+      case "$pending_key" in
+        teardown/*) ;;
+        *) die "main change $pending_key still needs verification; finish ./run_changes.sh run first" ;;
+      esac
+    fi
+    steps=$(helper list) || die "could not list the main changes"
+    [ -n "$steps" ] || die "empty list of main changes"
     while read -r name expect; do
       [ "$expect" = setup ] || grep -q "^$name " "$PROGRESS" || die "main change $name not done; finish ./run_changes.sh run first"
-    done < <(helper list)
+    done <<<"$steps"
     tf init -input=false >/dev/null
     verify_log
     drive "$TEARDOWN" teardown/

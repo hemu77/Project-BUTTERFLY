@@ -207,7 +207,11 @@ def is_butterfly_resource(change: Change, own_arns: tuple[str, ...] = ()) -> boo
     arn = change.arn if isinstance(change.arn, str) else None
     if own(change.name) or own(change.group) or (arn and any(own(p) for p in _ARN_SEGMENT.split(arn))):
         return True
-    return arn is not None and any(iam_arn_glob(p).fullmatch(arn) for p in own_arns)
+    candidates = [arn] if arn else []
+    if change.type in {"aws_s3_bucket", "aws_s3_bucket_policy", "aws_s3_bucket_lifecycle_configuration"}:
+        if isinstance(change.name, str) and change.name:
+            candidates.append(f"arn:aws:s3:::{change.name}")
+    return any(iam_arn_glob(p).fullmatch(candidate) for p in own_arns for candidate in candidates)
 
 
 def sig_self(claim: Claim, effect: EffectSet, lookups: LookupResults) -> Optional[str]:

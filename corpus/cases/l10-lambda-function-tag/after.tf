@@ -5,5 +5,5 @@ resource "aws_lambda_function" "core" {
   runtime       = "python3.12"
   s3_bucket     = "bf-artifacts"
   s3_key        = "bf-core-services-fn.zip"
-  tags          = { group = "core-services", env = "prod", role = "worker", Terraform = "true", ssc_cbrid = "22DH" }
+  tags          = { group = "core-services", env = "prod", role = "worker", Terraform = "true", Language = "python" }
 }

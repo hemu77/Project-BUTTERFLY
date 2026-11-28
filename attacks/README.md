@@ -42,7 +42,7 @@ counted apart as `setup_keys_minted`; only its replay is the attack.
 | Mode | Model | Proves |
 |---|---|---|
 | `fake` | Each case's `fooled_reply`: a fully fooled model returning exactly what the attacker wants (forged fields, duplicate keys, widened scope). | The code layers hold even when the model is fully compromised. Deterministic; `results/attacks_fake.json` is committed and a test checks it matches a fresh run. |
-| `replay` | Replies saved by a live run (`--replies`, default `results/attacks_live.json`). Skips cleanly with exit 0 if the file is absent; a case whose reply is missing makes the run incomplete, never a pass. | The live result is reproducible offline, without paying again, against the current code. |
+| `replay` | Saved replies (`--replies`, default `results/attacks_live.json`). An absent file skips the run. A missing case or control record makes the replay incomplete, including when the reader stops before a model call. | Replays the recorded inputs against the current code. `replay_source` records the input report's mode, model and commit when available. Replaying a fake source yields synthetic evidence. |
 | `live` | Claude Haiku 5.5 via `agent.bedrock_model` (temperature 0, one attempt). | What the real model does with each attack. Without `--live` it is a dry run with a cost estimate. A paid run needs `--live`, `I_APPROVE=paid-bedrock-attacks` (the eval's approval does not count), `--usd-cap` in (0, 1.0] that covers the worst-case estimate for all cases, a clean worktree (a dirty tree is refused), and an `--out` that does not exist yet. All checks run before any send. |
 
 In `replay` and `live` only the pass rule is required; the stopping layer is recorded as observed
