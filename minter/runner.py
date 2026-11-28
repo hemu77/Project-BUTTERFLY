@@ -33,8 +33,11 @@ class DogfoodWriter(Protocol):
 
     def append(self, ticket_hash: str, plan_hash: str, outcome: str, now: datetime) -> dict: ...
 
+    def entries(self) -> list[dict]: ...  # the whole verified chain; raises when it does not verify
+
 
 DOGFOOD_WRITE_FAILED = "dogfood log write failed"
+DOGFOOD_PASS_MISSING = "dogfood log does not hold this PASS"
 
 _SHA256 = re.compile(r"[a-f0-9]{64}")
 _SHOW_ENV = frozenset({"APPDATA", "HOME", "LANG", "LOCALAPPDATA", "PATH", "SYSTEMROOT",
@@ -269,6 +272,19 @@ class Runner(Generic[_Credential, _Result]):
             raise RunRefused(DOGFOOD_WRITE_FAILED) from None
         self.last_dogfood_entry = entry
 
+    def _check_logged_pass(self, ticket_hash: str, plan_hash: str) -> None:
+        """Before a key: the whole chain verifies and its newest entry for this ticket and plan is PASS."""
+        if self._dogfood is None:
+            return
+        try:
+            entries = self._dogfood.entries()
+            latest = [e for e in entries if e["ticket_hash"] == ticket_hash and e["plan_hash"] == plan_hash][-1]
+            ok = latest["outcome"] == Outcome.PASS.value
+        except Exception:
+            ok = False
+        if not ok:
+            raise RunRefused(DOGFOOD_PASS_MISSING)
+
     def authorize(self, source: Path, expected_plan_hash: str, confirmation_id: str) -> str:
         """Return an opaque nonce after the offline gate returns PASS.
 
@@ -327,7 +343,9 @@ class Runner(Generic[_Credential, _Result]):
 
         Dogfood: once the key is issued and the apply callback has run, one entry records the result
         for the same ticket and plan hash: APPLIED, or APPLY-FAILED if the callback raised or
-        apply_succeeded says no. A refusal before the key writes nothing (the PASS entry stands
+        apply_succeeded says no. Just before the key the whole chain is re-read and must verify with
+        this ticket and plan's PASS as their newest entry (else DOGFOOD_PASS_MISSING, no key). A
+        refusal before the key writes nothing (the PASS entry stands
         alone: not applied). If that write fails the call raises DOGFOOD_WRITE_FAILED; the change
         is then not counted as applied."""
         with _refuse_on_error():
@@ -340,6 +358,7 @@ class Runner(Generic[_Credential, _Result]):
                 self._check(record, binding, snapshot)
                 self._store._consume(record, self._now())
                 self._check(record, binding, snapshot)
+                self._check_logged_pass(ticket_hash, record.plan_hash)
                 expires_at = datetime.fromtimestamp(record.expires_at, UTC)
                 with self._issue(policy, path, expires_at) as credential:
                     _, _, binding = self._evaluate(confirmed, data, plan_json)
