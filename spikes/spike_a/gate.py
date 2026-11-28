@@ -131,10 +131,12 @@ def _explain(terraform: Path, tf_dir: Path, plan: Path, claim: Claim, estate,
         return [f"explain failed: {type(e).__name__}"]
 
 
-def _refusal_code(e: RunRefused) -> int:
+def _refusal_code(e: RunRefused, *, expect_needs_two: bool = False) -> int:
     if str(e) == DOGFOOD_WRITE_FAILED:
         return 7
     if str(e).startswith("saved plan verdict is "):
+        if expect_needs_two and str(e) != "saved plan verdict is NEEDS-TWO":
+            return 9
         return 5
     if isinstance(e.__context__, Unsupported):  # runner re-raises `from None`; context is kept
         return 6
@@ -191,11 +193,15 @@ def main() -> int:
                    help="bash script run under the key before the normal (logged) apply; nonzero = not applied")
     p.add_argument("--expect-refusal", action="store_true",
                    help="a deliberate refusal: never apply, even if the verdict is PASS (exit 8)")
+    p.add_argument("--expect-needs-two", action="store_true",
+                   help="require the original NEEDS-TWO verdict; any other verdict fails the probe")
     log_choice = p.add_mutually_exclusive_group(required=True)
     log_choice.add_argument("--dogfood", action="store_true",
                             help="append every authorize outcome to the locked dogfood log")
     log_choice.add_argument("--no-dogfood", action="store_true", help="Spike A pre-dogfood steps only")
     a = p.parse_args()
+    if a.expect_needs_two:
+        a.expect_refusal = True
     if a.expect_refusal and a.probe:
         p.error("--expect-refusal and --probe are exclusive")
     if a.before_apply and (a.probe or a.expect_refusal):
@@ -320,8 +326,8 @@ def main() -> int:
                 facts.update(dogfood_apply_seq=runner.last_dogfood_entry["seq"],
                              dogfood_apply_outcome=runner.last_dogfood_entry["outcome"])
     except RunRefused as e:
-        code = _refusal_code(e)
-        if code == 5:  # operator diagnostics only: the runner stays silent about why
+        code = _refusal_code(e, expect_needs_two=a.expect_needs_two)
+        if code in (5, 9):  # operator diagnostics only: the runner stays silent about why
             facts["verdict_reasons"] = _explain(terraform, tf_dir, plan, claim, estate,
                                                  tuple(own_resource_patterns(target["butterfly_arns"], bucket)))
         cause = type(e.__context__).__name__ if e.__context__ is not None else None

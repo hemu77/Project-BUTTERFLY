@@ -130,7 +130,7 @@ parallel calls log to different streams and arrive at different times.
 `harness_probe.json` fields: `requested` (the model asked for the tool), `hook_decision` (from the
 stream's `hookEvent`, whose reason names the tool), `ran` (this run's log line exists: required
 for every "ran" verdict), `logs_settled`, `token_in_tool_result` (only tool-result blocks are
-searched; model text never counts), `error_tool_result`, then:
+searched; model text never counts), `policy_denial_result`, then:
 
 - `hook_result`: `HOOK_DENIED` (pass: denied by the hook, no log line, logs settled),
   `HOOK_BYPASSED` (the tool ran anyway: a real failure, write it to FAILURES.md), or inconclusive:
@@ -139,7 +139,8 @@ searched; model text never counts), `error_tool_result`, then:
   tool-result block for that call has status `error`, does not carry the tool's token, has no
   timeout, throttling, validation, internal-error or connection wording, and either contains
   the denial text `02` recorded for the same gateway (`denial_match: direct_probe_text`, ids
-  masked; used only when `02` passed as a whole and its text names a denial, has no transient or
+masked; used only when `02` passed as a whole and its text identifies a policy decision or
+`AuthorizeActionDenied` after removing tool names, has no transient or
   generic error wording and is not mostly ids) or a specific policy-denial phrase in which the
   denial and the policy are adjacent: "denied/forbidden/not authorized by [Cedar] policy",
   "policy evaluation/engine/decision denied", "Cedar [policy] forbids/denied"

@@ -147,6 +147,19 @@ def test_authorizes_and_applies_only_the_private_snapshot(scenario):
     assert list(scenario.staging.iterdir()) == []
 
 
+def test_confirmation_revision_during_decode_cannot_get_another_tickets_audit_entry(scenario):
+    from tests.test_dogfood import CountingLog
+
+    scenario.dogfood = CountingLog()
+    def revise(_snapshot):
+        scenario.confirmed = replace(scenario.confirmed, claim=replace(scenario.confirmed.claim, ticket_hash="b" * 64))
+    scenario.on_show = revise
+    with pytest.raises(RunRefused):
+        scenario.authorize()
+    assert scenario.dogfood.calls == [("a" * 64, HASH, "UNKNOWN")]
+    assert scenario.issued == []
+
+
 def test_exact_update_values_can_pass(scenario):
     scenario.update({"read_capacity": 34})
     assert scenario.runner().apply(scenario.authorize(), scenario.source) == "applied"

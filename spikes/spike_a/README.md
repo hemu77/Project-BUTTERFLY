@@ -56,6 +56,7 @@ policy, one AssumeRole). `gate.py` exit codes:
 | 6 | policy builder refused the action (`Unsupported`) |
 | 7 | dogfood log write failed: fail closed (before a PASS: no authorization, no key; after an apply: the change is not counted as applied) |
 | 8 | `--expect-refusal` (deliberate refusals) and the verdict was PASS: not applied, no key minted |
+| 9 | the Lambda update probe received a refusal other than its required NEEDS-TWO verdict |
 
 `gate` writes to the locked dogfood log by default (`--dogfood`; the bucket from `infra/envs/sandbox/dogfood` must exist, or gate exits 7). `DOGFOOD=off` opts out and is printed as a warning on every gate call; `04` and `05` set it because a probe tests a key rather than makes a change (`gate.py` refuses `--probe` with `--dogfood`, and a probe never sees the saved plan, so it is not handed the snapshot (the key still permits in-plan actions; probe scripts must not mutate)). `06` is a real 20-function delete: it runs on the normal, logged gate path, with `--before-apply` waiting under the same key for the per-change role's policy to propagate. To rerun `03` before the log bucket exists, run it with `DOGFOOD=off`. See `spikes/dogfood/README.md`. Exit 2 means the caller is root. Each gate run appends a record (status, reason, cause, policy
 

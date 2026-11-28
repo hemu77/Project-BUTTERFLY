@@ -20,6 +20,7 @@ break-glass path are in infra/README.md and spikes/dogfood/README.md.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import datetime as dt
 import hashlib
 import json
@@ -252,20 +253,7 @@ class DogfoodLog:
             raise ValueError(f"outcome must be one of {OUTCOMES}")
         time = _fmt_time(now)
 
-        keys = self._store.list_keys(_PREFIX)
-        if _first_version_anomaly(self._store) is not None:
-            raise ChainError("object versions show a deleted or overwritten entry; refusing to append")
-        seq, prev = len(keys), GENESIS_HASH
-        if keys:
-            try:
-                head_raw = self._store.get(keys[-1])
-                before = json.loads(self._store.get(keys[-2]))["entry_hash"] if seq > 1 else GENESIS_HASH
-                head = self._check(head_raw, seq - 1, before) if keys[-1] == _key(seq - 1) else None
-            except (ValueError, KeyError, TypeError, UnicodeDecodeError):
-                head = None
-            if head is None:
-                raise ChainError("existing log head is not valid; refusing to append")
-            prev = head["entry_hash"]
+        seq, prev = self.snapshot().head
         entry = {
             "seq": seq, "time": time, "ticket_hash": ticket_hash, "plan_hash": plan_hash,
             "outcome": outcome, "prev_hash": prev,
@@ -278,8 +266,8 @@ class DogfoodLog:
 
     def _walk(self):
         """(entries, first_bad_seq): chain check over current objects, then object versions."""
-        keys = self._store.list_keys(_PREFIX)
         try:
+            keys = self._store.list_keys(_PREFIX)
             anomaly = _first_version_anomaly(self._store)
         except Exception:
             return [], 0
@@ -309,10 +297,10 @@ class DogfoodLog:
     def head(self) -> tuple[int, str]:
         """(number of entries, entry_hash of the newest entry); (0, GENESIS_HASH) when empty.
         Raises ChainError when the chain does not verify: never anchor a broken log."""
-        entries, bad = self._walk()
-        if bad is not None:
-            raise ChainError(f"chain does not verify at seq {bad}; no head")
-        return (len(entries), entries[-1]["entry_hash"] if entries else GENESIS_HASH)
+        return self.snapshot().head
+
+    def snapshot(self) -> DogfoodSnapshot:
+        return DogfoodSnapshot(self.entries())
 
     def entries(self) -> list[dict]:
         """Every entry of the verified chain, oldest first. Raises ChainError when it does not verify."""
@@ -330,38 +318,60 @@ class DogfoodLog:
         """True when an independently recorded head (count entries, newest hash) is still in the
         verified chain: entry count-1 exists and has that hash. False on truncation below it,
         on any rewrite of history up to it, or when the chain does not verify."""
-        if not isinstance(count, int) or count < 0 or not isinstance(head_hash, str):
-            return False
         entries, bad = self._walk()
-        if bad is not None:
-            return False
-        if count == 0:
-            return head_hash == GENESIS_HASH
-        return len(entries) >= count and entries[count - 1]["entry_hash"] == head_hash
+        return bad is None and DogfoodSnapshot(entries).has_anchor(count, head_hash)
 
     def export_markdown(self) -> str:
         entries, bad = self._walk()
-        lines = [
-            "# DOGFOOD",
-            "",
-            "Exported from the Object Lock log by scripts/export_dogfood.py. Do not edit by hand:",
-            "`python scripts/export_dogfood.py --verify-file DOGFOOD.md` recomputes every hash below.",
-            "",
-            _MD_HEADER,
-            "|---|---|---|---|---|---|---|",
-        ]
-        for e in entries:
-            lines.append("| " + " | ".join(str(e[k]) for k in _MD_COLUMNS) + " |")
+        return _render_markdown(entries, bad)
+
+
+@dataclass
+class DogfoodSnapshot:
+    """Verified entries from one store read or one export file."""
+    entries: list[dict]
+
+    @property
+    def head(self) -> tuple[int, str]:
+        return len(self.entries), self.entries[-1]["entry_hash"] if self.entries else GENESIS_HASH
+
+    @property
+    def applied_count(self) -> int:
+        return len(_applied(self.entries))
+
+    def has_anchor(self, count: int, head_hash: str) -> bool:
+        if not isinstance(count, int) or count < 0 or not isinstance(head_hash, str):
+            return False
+        if count == 0:
+            return head_hash == GENESIS_HASH
+        return count <= len(self.entries) and self.entries[count - 1]["entry_hash"] == head_hash
+
+    def markdown(self) -> str:
+        return _render_markdown(self.entries, None)
+
+
+def _render_markdown(entries: list[dict], bad: int | None) -> str:
+    lines = [
+        "# DOGFOOD",
+        "",
+        "Exported from the Object Lock log by scripts/export_dogfood.py. Do not edit by hand:",
+        "`python scripts/export_dogfood.py --verify-file DOGFOOD.md --expect-head COUNT:HASH` recomputes every hash below.",
+        "",
+        _MD_HEADER,
+        "|---|---|---|---|---|---|---|",
+    ]
+    for e in entries:
+        lines.append("| " + " | ".join(str(e[k]) for k in _MD_COLUMNS) + " |")
+    lines.append("")
+    if bad is None:
+        head = entries[-1]["entry_hash"] if entries else GENESIS_HASH
+        lines.append(f"Chain verified: {len(entries)} entries, head {head}")
+        lines.append(f"Applied changes: {len(_applied(entries))} distinct plan hashes")
         lines.append("")
-        if bad is None:
-            head = entries[-1]["entry_hash"] if entries else GENESIS_HASH
-            lines.append(f"Chain verified: {len(entries)} entries, head {head}")
-            lines.append(f"Applied changes: {len(_applied(entries))} distinct plan hashes")
-            lines.append("")
-            lines.append(f"Dogfood-Head: {len(entries)} {head}")
-        else:
-            lines.append(f"Chain NOT VERIFIED: first bad seq {bad}")
-        return "\n".join(lines) + "\n"
+        lines.append(f"Dogfood-Head: {len(entries)} {head}")
+    else:
+        lines.append(f"Chain NOT VERIFIED: first bad seq {bad}")
+    return "\n".join(lines) + "\n"
 
 
 _MD_COLUMNS = ("seq", "time", "outcome", "ticket_hash", "plan_hash", "prev_hash", "entry_hash")
@@ -380,27 +390,23 @@ def _applied(entries: list[dict]) -> set[str]:
     return applied
 
 
-def verify_markdown(text: str, expect_head: tuple[int, str] | None = None) -> tuple[bool, str | None]:
-    """Re-verify an exported DOGFOOD.md: every row's entry_hash is recomputed, the chain must link from
-    genesis, and the summary lines must match, so an edit that does not recompute the hashes fails.
-    Without `expect_head` this proves only self-consistency: a rewrite of the whole history with
-    recomputed hashes also verifies. Only an anchor recorded outside the file (a published
-    Dogfood-Head, a stored head) ties it to the real log. Returns (True, None) or (False, problem)."""
+def read_markdown(text: str) -> DogfoodSnapshot:
+    """Parse and verify the chain and summary in an exported file."""
     lines = text.splitlines()
     if _MD_HEADER not in lines:
-        return False, "table header missing"
+        raise ChainError("table header missing")
     start = lines.index(_MD_HEADER) + 2
     entries, prev, i = [], GENESIS_HASH, start
     while i < len(lines) and lines[i].startswith("|"):
         m = _MD_ROW.match(lines[i])
         if not m:
-            return False, f"line {i + 1}: not an entry row"
+            raise ChainError(f"line {i + 1}: not an entry row")
         e = dict(zip(_MD_COLUMNS, m.groups()))
         e["seq"] = int(e["seq"])
         e["time"] = e["time"].strip()
         if (e["seq"] != len(entries) or e["prev_hash"] != prev or e["entry_hash"] != entry_hash(e)
                 or not _ENTRY_V.is_valid(e)):
-            return False, f"seq {len(entries)}: entry does not verify"
+            raise ChainError(f"seq {len(entries)}: entry does not verify")
         entries.append(e)
         prev = e["entry_hash"]
         i += 1
@@ -409,12 +415,18 @@ def verify_markdown(text: str, expect_head: tuple[int, str] | None = None) -> tu
             f"Applied changes: {len(_applied(entries))} distinct plan hashes",
             f"Dogfood-Head: {len(entries)} {prev}"]
     if summary != want:
-        return False, "summary lines do not match the entries"
-    if expect_head is not None:
-        count, head = expect_head
-        if not (count == 0 and head == GENESIS_HASH) and not (
-                0 < count <= len(entries) and entries[count - 1]["entry_hash"] == head):
-            return False, f"anchor {count}:{head} is not in the file"
+        raise ChainError("summary lines do not match the entries")
+    return DogfoodSnapshot(entries)
+
+
+def verify_markdown(text: str, expect_head: tuple[int, str] | None = None) -> tuple[bool, str | None]:
+    """Verify the file's internal consistency. An independent terminal anchor attests the full export."""
+    try:
+        snapshot = read_markdown(text)
+    except ChainError as exc:
+        return False, str(exc)
+    if expect_head is not None and snapshot.head != expect_head:
+        return False, "expected anchor does not match the file's final head"
     return True, None
 
 

@@ -37,6 +37,10 @@ esac
 # update only, so the runner must REFUSE a create or a replacement, and a Lambda update (NEEDS-TWO:
 # Terraform's read-back needs lambda:GetFunction, which every key denies).
 write_claim "$K" "$P.claim.json"
+case "$K" in
+  update) GATE_EXPECT_REFUSAL=NEEDS-TWO ;;
+  create|replace) GATE_EXPECT_REFUSAL=1 ;;
+esac
 set +e
 gate "$K" "$P.claim.json" "$P.tfplan" "$OUT"
 rc=$?

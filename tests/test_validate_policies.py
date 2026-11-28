@@ -233,3 +233,20 @@ def test_api_error_fails_closed_and_is_recorded(tmp_path, monkeypatch):
 
 def test_no_documents_is_not_a_pass():
     assert vp.validate_all(FakeAA(), [])["pass"] is False
+
+
+@pytest.mark.parametrize("page", [{}, {"findings": {}}, {"findings": ""}, {"findings": [], "nextToken": 0}])
+def test_incomplete_analyzer_page_cannot_certify_a_document(page):
+    class Incomplete:
+        def validate_policy(self, **kwargs):
+            return page
+
+    result = vp.validate_all(Incomplete(), entries("a"))
+    assert result["pass"] is False and result["errored_documents"] == ["e0:a"]
+
+
+def test_documented_inventory_excludes_the_separate_dogfood_bucket_policy():
+    assert (ROOT / "infra/modules/dogfood_log/main.tf").is_file()
+    for text in (vp.__doc__, (ROOT / "README.md").read_text()):
+        assert "dogfood bucket policy" in text.lower()
+        assert "every policy Butterfly writes" not in text
