@@ -1113,6 +1113,19 @@ def test_denial_text_recorded_by_02_is_matched():
     assert _cedar_result_for(text + " (timed out)", direct=DIRECT_DENIED)["cedar_result"] == "NO_DENIAL_EVIDENCE"
 
 
+@pytest.mark.parametrize("message", [
+    "The tool bf_cedar_denied failed to complete",
+    "User is not authorized to perform: lambda:InvokeFunction with an explicit deny in identity-based policy",
+    "The service is temporarily unavailable",
+])
+def test_unrelated_direct_errors_cannot_certify_cedar(message):
+    reply = {"error": {"code": -32002, "message": message}}
+    assert sb.classify_direct(reply, sb.CEDAR_DENIED, TOK[sb.CEDAR_DENIED]) == "UNCLEAR"
+    result = _cedar_result_for(message, direct=_direct_with(message))
+    assert result["cedar_result"] == "NO_DENIAL_EVIDENCE"
+    assert result["direct_denial_text_available"] is False
+
+
 def test_direct_denial_text_needs_a_denied_outcome():
     allowed = json.loads(json.dumps(DIRECT_DENIED))
     allowed["calls"]["bf_cedar_denied"]["outcome"] = "ALLOWED"

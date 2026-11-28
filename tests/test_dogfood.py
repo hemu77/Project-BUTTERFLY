@@ -944,14 +944,15 @@ def test_verify_markdown_docstring_does_not_overclaim():
 
 
 def _git_anchors() -> list[str]:
-    try:
-        r = subprocess.run(["git", "log", "--format=%B"], cwd=ROOT, capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    if r.returncode != 0:
-        return []
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                              timeout=30, check=True).stdout
+
+    if git("rev-parse", "--is-shallow-repository").strip() != "false":
+        raise RuntimeError("complete git history required to verify published Dogfood-Head trailers")
+    history = git("log", "--format=%B")
     return sorted({m.group(1) + ":" + m.group(2) for m in
-                   re.finditer(r"^Dogfood-Head: (\d+) ([a-f0-9]{64})$", r.stdout, re.M)})
+                   re.finditer(r"^Dogfood-Head: (\d+) ([a-f0-9]{64})$", history, re.M)})
 
 
 @pytest.mark.skipif(not (ROOT / "DOGFOOD.md").exists(), reason="no DOGFOOD.md committed yet")
@@ -959,7 +960,8 @@ def test_committed_dogfood_md_verifies_against_every_published_anchor():
     export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
     anchors = _git_anchors()
     args = ["--verify-file", str(ROOT / "DOGFOOD.md")]
-    args += [x for a in anchors for x in ("--expect-head", a)] or ["--no-anchor"]
+    assert anchors, "committed DOGFOOD.md requires a published Dogfood-Head trailer"
+    args += [x for a in anchors for x in ("--expect-head", a)]
     assert export.main(args) == 0
 
 
@@ -1040,3 +1042,79 @@ def test_lib_gate_passes_before_apply(fake_python):
     args = log.read_text().split()
     assert args[args.index("--before-apply") + 1] == "/w.sh" and args[args.index("--label") + 1] == "L"
     assert "--dogfood" in args
+
+
+def test_export_uses_one_verified_snapshot(tmp_path, capsys, monkeypatch):
+    store, log, _ = _applied_log()
+    expected = log.head()
+    orig = store.list_keys
+    reads = []
+
+    def list_once(prefix):
+        reads.append(prefix)
+        if len(reads) > 1:
+            raise OSError("a later read cannot describe the same snapshot")
+        return orig(prefix)
+
+    monkeypatch.setattr(store, "list_keys", list_once)
+    head, out = tmp_path / "head", tmp_path / "DOGFOOD.md"
+    assert _export(tmp_path, store, "--head-file", str(head), "--first-run", "--out", str(out)) == 0
+    assert reads == ["dogfood/"]
+    assert head.read_text().strip() == "{}:{}".format(*expected)
+    trailer = "Dogfood-Head: {} {}".format(*expected)
+    assert out.read_text().splitlines()[-1] == capsys.readouterr().out.splitlines()[-1] == trailer
+
+
+def test_verify_file_enforces_applied_threshold(exported):
+    out, log = exported
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    args = ["--verify-file", str(out), "--expect-head", "{}:{}".format(*log.head()), "--min-applied"]
+    assert export.main([*args, "2"]) == 4
+    assert export.main([*args, "1"]) == 0
+
+
+def test_file_attestation_requires_terminal_anchor(exported):
+    out, log = exported
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    earlier = (1, log.entries()[0]["entry_hash"])
+    assert verify_markdown(out.read_text(), expect_head=earlier)[0] is False
+    args = ["--verify-file", str(out), "--expect-head", "{}:{}".format(*earlier)]
+    assert export.main(args) == 3
+    assert export.main([*args, "--expect-head", "{}:{}".format(*log.head())]) == 0
+
+
+def test_overlapping_exports_cannot_roll_back_stored_head(tmp_path, monkeypatch):
+    store, log, add = _applied_log()
+    head = tmp_path / "head"
+    head.write_text("{}:{}\n".format(*log.head()))
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    write_atomic = export._write_atomic
+    args = ["--bucket", "b", "--verify-only", "--head-file", str(head)]
+    nested = []
+
+    def overlap(path, text):
+        if not nested:
+            nested.append(None)
+            add("b", "2", "REFUSE")
+            nested[0] = export.main(args, store=store)
+        write_atomic(path, text)
+
+    monkeypatch.setattr(export, "_write_atomic", overlap)
+    assert export.main(args, store=store) == 0
+    assert nested == [5]  # overlapping exporter retries instead of superseding a pending write
+    assert export.main(args, store=store) == 0
+    assert head.read_text().strip() == "{}:{}".format(*log.head())
+
+
+@pytest.mark.parametrize("shallow", [True, False])
+def test_anchor_discovery_fails_closed_on_incomplete_history(shallow, monkeypatch):
+    def git(cmd, **kw):
+        if "--is-shallow-repository" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, "true\n" if shallow else "false\n", "")
+        if shallow:
+            return subprocess.CompletedProcess(cmd, 0, "a commit without a visible anchor\n", "")
+        raise subprocess.TimeoutExpired(cmd, 1)
+
+    monkeypatch.setattr(subprocess, "run", git)
+    with pytest.raises((RuntimeError, subprocess.SubprocessError)):
+        _git_anchors()

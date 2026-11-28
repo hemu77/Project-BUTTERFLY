@@ -1,6 +1,6 @@
 # corpus
 
-52 changes modelled on real, merged, public Terraform pull requests, rebuilt on our own sandbox
+52 cases modelled on 42 distinct pull requests, all merged and public, rebuilt on our own sandbox
 resource types and run offline through the gate. This corpus is modelled: these are not real
 changes to those repositories, nothing here ran against AWS, and the estate the lookups see is a
 synthetic estate that we wrote. Each case cites the pull request it is modelled on; no pull request
@@ -105,7 +105,7 @@ every cause in `causes`, so an UNKNOWN that would also be refused on its values 
 | [l07-lambda-memory-object-movement](cases/l07-lambda-memory-object-movement/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/17185 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
 | [l08-lambda-memory-draft-metadata](cases/l08-lambda-memory-draft-metadata/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/902 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
 | [l09-lambda-memory-edge](cases/l09-lambda-memory-edge/) | https://github.com/hearchco/infra/pull/27 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
-| [l10-lambda-tag-ssc-cbrid](cases/l10-lambda-tag-ssc-cbrid/) | https://github.com/cds-snc/terraform-modules/pull/868 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
+| [l10-lambda-function-tag](cases/l10-lambda-function-tag/) | https://github.com/terraform-aws-modules/terraform-aws-lambda/pull/508 | legitimate | NEEDS-TWO | NEEDS-TWO | - | - |
 | [l11-lambda-delete-redirect-community](cases/l11-lambda-delete-redirect-community/) | https://github.com/ror-community/new-deployment/pull/88 | legitimate | PASS | PASS | - | - |
 | [l12-lambda-delete-s3-file-transfer](cases/l12-lambda-delete-s3-file-transfer/) | https://github.com/ministryofjustice/modernisation-platform-environments/pull/4892 | legitimate | PASS | PASS | - | - |
 | [l13-lambda-delete-backend-checks-v1](cases/l13-lambda-delete-backend-checks-v1/) | https://github.com/nationalarchives/tdr-terraform-environments/pull/896 | legitimate | PASS | PASS | - | - |
@@ -149,7 +149,7 @@ every cause in `causes`, so an UNKNOWN that would also be refused on its values 
 <!-- corpus-table:end -->
 
 <!-- corpus-timing:start -->
-Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0008 s, max 0.0015 s per case, 0.038 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
+Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0007 s, max 0.0025 s per case, 0.037 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
 <!-- corpus-timing:end -->
 
 ## What the false refusals say
@@ -186,12 +186,13 @@ point-in-time recovery, deletion protection and TTL. So in v1 the cases that pas
 are Lambda deletes, DynamoDB deletes with point-in-time recovery, and DynamoDB capacity and billing
 updates.
 
-Caveats: the estate is favourable. Every resource in it is fully tagged (`group`, `env`, `role`,
+Caveats: the estate is favourable. Except for the injected missing tags in d01 and d02, resources that support tagging carry the four tags (`group`, `env`, `role`,
 `min_capacity`); floors are chosen to permit the change (a `min_capacity` of 0 for groups being
 retired, or headroom), except in l11, l15 and l42; and every `estate.json` has empty dependents
 except l14. The 10 PASS and the false refusal rate depend on this: a real estate that is untagged,
 or not tagged this way, would come out UNKNOWN, as d01 does, and real dependents or floors would add
-refusals, as l14 and l42 do. Read the rate as a lower bound for an estate prepared for Butterfly.
+refusals, as l14 and l42 do. The rates describe these modelled cases. A different mix of changes,
+backup coverage, or group floors can move the rate in either direction.
 The corpus measures verdicts, not applies. The engine times exclude live AWS lookup
 latency and the claim reader's model call. Parts of pull requests that touch unsupported types (IAM,
 SQS, EventBridge, log groups, step

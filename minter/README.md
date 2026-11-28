@@ -103,9 +103,9 @@ Entries newer than the last published anchor can still be removed without detect
 - A NEEDS-TWO verdict for a protected-tag change (`group`, `env`, `role`, `min_capacity`) has no
   apply path: the builder refuses it (`Unsupported`) and the deploy role and boundary deny those tag
   keys. Co-signed tag changes are should-tier.
-- Object Lock retention is one day, GOVERNANCE mode: a principal with
-  `s3:BypassGovernanceRetention` can delete or overwrite an entry inside that day, and anyone can
-  once it expires. Detection, not prevention, covers this: the version checks catch a delete marker,
+- Object Lock GOVERNANCE retention is 35 days. A sufficiently authorized principal with
+  `s3:BypassGovernanceRetention` can remove a protected version during that period. After expiry,
+  deletion still requires permission. Version checks catch a delete marker,
   an overwrite or a reused mint nonce; the published head anchor catches permanent version deletion
   below it. Entries newer than the last anchor and permanently deleted leave no trace.
 - If `publish = true` and configuration changes, the provider may call `lambda:PublishVersion`,

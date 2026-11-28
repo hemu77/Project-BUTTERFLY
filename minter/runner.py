@@ -232,10 +232,12 @@ class Runner(Generic[_Credential, _Result]):
             raise RunRefused("trusted author confirmed a different saved plan")
         return confirmed
 
-    def _evaluate(self, confirmation_id: str, data: bytes, plan_json: Any,
+    def _evaluate(self, expected: ConfirmedClaim, data: bytes, plan_json: Any,
                   seen: dict | None = None) -> tuple[str, CredentialPath, str]:
         plan_hash = _digest(data)
-        confirmed = self._confirmed(confirmation_id, plan_hash)
+        confirmed = self._confirmed(expected.confirmation_id, plan_hash)
+        if _json_digest(asdict(confirmed)) != _json_digest(asdict(expected)):
+            raise RunRefused("confirmation changed during evaluation")
         claim = confirmed.claim
         effect = effect_from_plan(plan_json, data, self._provider_schema, claim)
         lookups = run_mandatory(effect, self._estate, claim=claim, now=self._now())
@@ -285,12 +287,13 @@ class Runner(Generic[_Credential, _Result]):
                 raise RunRefused("invalid saved plan hash")
             if not isinstance(confirmation_id, str) or not 0 < len(confirmation_id) <= 256:
                 raise RunRefused("invalid confirmation id")
-            ticket_hash = self._confirmed(confirmation_id, expected_plan_hash).claim.ticket_hash
+            confirmed = self._confirmed(confirmation_id, expected_plan_hash)
+            ticket_hash = confirmed.claim.ticket_hash
             seen: dict = {}
             logged = False
             try:
                 with self._snapshot(source, expected_plan_hash) as (snapshot, data, plan_json):
-                    _, _, binding = self._evaluate(confirmation_id, data, plan_json, seen)
+                    _, _, binding = self._evaluate(confirmed, data, plan_json, seen)
                     _check_snapshot(snapshot, expected_plan_hash)
                     expires_at = self._now() + timedelta(seconds=KEY_TTL_SECONDS)
                     record = _Authorization(str(uuid4()), confirmation_id, expected_plan_hash, binding,
@@ -330,15 +333,16 @@ class Runner(Generic[_Credential, _Result]):
         with _refuse_on_error():
             record = self._store._load(nonce)
             _check_expiry(record, self._now())
-            ticket_hash = self._confirmed(record.confirmation_id, record.plan_hash).claim.ticket_hash
+            confirmed = self._confirmed(record.confirmation_id, record.plan_hash)
+            ticket_hash = confirmed.claim.ticket_hash
             with self._snapshot(source, record.plan_hash) as (snapshot, data, plan_json):
-                policy, path, binding = self._evaluate(record.confirmation_id, data, plan_json)
+                policy, path, binding = self._evaluate(confirmed, data, plan_json)
                 self._check(record, binding, snapshot)
                 self._store._consume(record, self._now())
                 self._check(record, binding, snapshot)
                 expires_at = datetime.fromtimestamp(record.expires_at, UTC)
                 with self._issue(policy, path, expires_at) as credential:
-                    _, _, binding = self._evaluate(record.confirmation_id, data, plan_json)
+                    _, _, binding = self._evaluate(confirmed, data, plan_json)
                     self._check(record, binding, snapshot)
                     try:
                         result = self._apply(snapshot, credential)

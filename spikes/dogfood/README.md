@@ -118,7 +118,9 @@ EXPECT_HEAD="34:<hash>" ./run_changes.sh export
 ```
 
 `run` resumes: finished changes are listed in `~/.butterfly-spike-a/dogfood/progress`, written
-right after the gate's exit 0, before anything else. If an earlier run applied a change but
+right after the gate's exit 0, before anything else. A pending drift check runs again on resume
+before any later change. Starting a fresh estate after teardown also starts fresh progress.
+If an earlier run applied a change but
 stopped before recording it, a rerun finds an empty plan, records `applied-earlier` and does not
 gate again, so no new entry is written. The usual cause is gate exit 7 after the apply (the
 APPLIED write failed). In that case the change marked `applied-earlier` permanently has no APPLIED entry and never counts
@@ -138,10 +140,10 @@ message.
   locked entries. The bucket policy denies that bypass to everyone, but it does not deny
   `s3:PutBucketPolicy` or `s3:DeleteBucketPolicy`. That is the documented break-glass: an
   administrator can delete the policy (CloudTrail records it) and then bypass retention. The hash
-  chain, the version check (a delete marker or a second version fails verification) and every
-  stored or published `Dogfood-Head` detect a removed entry. They do not prevent it.
-- Retention is 35 days, to cover judging. After that, only the bucket policy protects entries,
-  and the anchors still detect a removal.
+  chain and version check detect broken links, delete markers and extra versions. An independently
+  stored or published `Dogfood-Head` detects changes through the anchored head. Removing an entire
+  suffix newer than that head can leave verification passing.
+- Retention is 35 days, to cover judging. After that, the bucket policy still protects entries.
 - Lambda **updates** are not used: the provider's post-update read calls `lambda:GetFunction`,
   which every key denies (FAILURES.md 2026-11-22, open). The table tag updates and the table
   deletes have not run live yet. Their read-backs need only the configuration reads the key grants,

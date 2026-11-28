@@ -57,11 +57,11 @@
       },
       "tags": {
        "constant_value": {
+        "Language": "python",
         "Terraform": "true",
         "env": "prod",
         "group": "core-services",
-        "role": "worker",
-        "ssc_cbrid": "22DH"
+        "role": "worker"
        }
       }
      },
@@ -162,18 +162,18 @@
       "source_code_hash": "",
       "source_code_size": 1024,
       "tags": {
+       "Language": "python",
        "Terraform": "true",
        "env": "prod",
        "group": "core-services",
-       "role": "worker",
-       "ssc_cbrid": "22DH"
+       "role": "worker"
       },
       "tags_all": {
+       "Language": "python",
        "Terraform": "true",
        "env": "prod",
        "group": "core-services",
-       "role": "worker",
-       "ssc_cbrid": "22DH"
+       "role": "worker"
       },
       "timeout": 3,
       "timeouts": null,
@@ -191,7 +191,7 @@
  },
  "prior_state": {
   "format_version": "1.0",
-  "terraform_version": "1.9.8",
+  "terraform_version": "1.10.5",
   "values": {
    "root_module": {
     "resources": [
@@ -365,18 +365,18 @@
      "source_code_hash": "",
      "source_code_size": 1024,
      "tags": {
+      "Language": "python",
       "Terraform": "true",
       "env": "prod",
       "group": "core-services",
-      "role": "worker",
-      "ssc_cbrid": "22DH"
+      "role": "worker"
      },
      "tags_all": {
+      "Language": "python",
       "Terraform": "true",
       "env": "prod",
       "group": "core-services",
-      "role": "worker",
-      "ssc_cbrid": "22DH"
+      "role": "worker"
      },
      "timeout": 3,
      "timeouts": null,
@@ -515,5 +515,5 @@
    "type": "aws_lambda_function"
   }
  ],
- "terraform_version": "1.9.8"
+ "terraform_version": "1.10.5"
 }

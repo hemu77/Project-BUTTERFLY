@@ -37,6 +37,6 @@ offline runner has no live credential adapter.
 - Residual risk (break-glass): `s3:PutBucketPolicy` and `s3:DeleteBucketPolicy` are not denied.
   An account administrator can delete the bucket policy (recorded by CloudTrail), then bypass
   governance retention, delete entries, or change Object Lock and lifecycle settings. This is
-  the intended cleanup path, so it is not blocked. A removed entry is detected, not prevented:
-  the hash chain, the version check and every stored or published `Dogfood-Head` anchor
-  (`scripts/export_dogfood.py`) fail on it.
+  the intended cleanup path. The version check detects delete markers, and stored or published
+  heads detect removal below those anchors. Permanent deletion of an unanchored suffix can leave
+  a shorter, internally consistent chain.

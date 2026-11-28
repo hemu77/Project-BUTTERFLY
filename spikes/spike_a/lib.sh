@@ -91,7 +91,12 @@ gate() {
     *) die "DOGFOOD must be on or off (got '${DOGFOOD}')" ;;
   esac
   # GATE_EXPECT_REFUSAL=1: a deliberate refusal; the saved plan is never applied (exit 8 on PASS).
-  if [ "${GATE_EXPECT_REFUSAL:-0}" = 1 ]; then args+=(--expect-refusal); fi
+  case "${GATE_EXPECT_REFUSAL:-0}" in
+    0) ;;
+    1) args+=(--expect-refusal) ;;
+    NEEDS-TWO) args+=(--expect-needs-two) ;;
+    *) die "unexpected GATE_EXPECT_REFUSAL value" ;;
+  esac
   python3 "$SPIKE_DIR/gate.py" "${args[@]}"
 }
 

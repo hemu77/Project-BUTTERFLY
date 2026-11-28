@@ -623,3 +623,15 @@ def test_mint_nonce_reuse_after_delete_marker_refused_in_memory():
     store.simulate_delete_marker(f"mint/{n}.json")
     with pytest.raises(NonceReused):
         ml.claim(n, record(n))
+
+
+def test_append_requires_verified_history():
+    from minter.ledger import ChainError
+
+    store, log = make_log(4)
+    store._data[keys(store)[0]] = b"unreadable legacy record"
+    before = keys(store)
+    assert log.verify() == (False, 0)
+    with pytest.raises(ChainError):
+        log.append(h("ticket"), h("plan"), "PASS", T0)
+    assert keys(store) == before

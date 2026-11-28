@@ -1,10 +1,10 @@
-# Butterfly: a key only for the change the ticket asked for
+# Butterfly checks Terraform plans against the human's ticket
 
 Butterfly is for platform engineers who let AI coding agents write Terraform for AWS. A human in
 the requesters group writes a ticket. The agent writes the plan. Plain Python code compares the
 intent in the human's ticket with the plan's real effect. Only on PASS does a minter issue a
-short-lived AWS key scoped to that one plan, and only a trusted runner uses it. The coding agent
-never holds a key. Why I built it: <<TODO author: one line in your own words, for example "I want
+short-lived AWS key with the actions and resource ARNs needed for the change. The trusted runner
+verifies and applies the approved saved plan. The coding agent never holds a key. Why I built it: <<TODO author: one line in your own words, for example "I want
 to hand an agent real infrastructure work without handing it a key.">>
 
 > **Note on headings.** We could not find the official hackathon page by web search on 2026-11-25.
@@ -19,7 +19,7 @@ Status words used below: **live** = run against real AWS, result recorded in the
 ## 1. The agent and its one job
 
 **Job:** decide whether an AI-written Terraform plan does what the human's ticket asked, and nothing
-more. If it does, get the plan applied with a key that can do only that plan.
+more. On a match, authorize the trusted runner to apply the approved saved plan.
 
 The flow (diagram in [architecture.md](architecture.md)):
 
@@ -51,8 +51,10 @@ first paid run is still pending (`docs/PAID_RUN_RUNBOOK.md`). <<PENDING: live Ha
 - The coding agent never holds an AWS key. Agent, developer and plan roles get no permission that
   changes anything.
 - Only the minter may assume the deploy role. Only the trusted runner uses a minted key.
-- A minted key lasts 15 minutes and covers only the resources and actions in one plan. It cannot read
-  data: no object, secret, parameter, table row, log event, or Lambda code.
+- A minted key lasts 15 minutes. IAM limits the allowed writes to selected actions and resource ARNs.
+  Some actions accept several parameter values, such as DynamoDB `UpdateTable`. The trusted runner
+  enforces the exact values by verifying the saved plan hash and applying those bytes. The key cannot
+  read object data, secrets, parameters, table rows, log events, or Lambda code. [AWS UpdateTable API](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_UpdateTable.html)
 - A minted key cannot touch Butterfly's own resources, and cannot do anything in IAM.
 - Intent comes only from a ticket written by a human in the requesters group. Comments and pull
   request text never reach the claim reader.
@@ -89,7 +91,7 @@ first paid run is still pending (`docs/PAID_RUN_RUNBOOK.md`). <<PENDING: live Ha
 | Developer and plan roles cannot change or read data | IAM roles in `infra/modules/iam_workload/main.tf` | live: Spike A step 05, 26/26 PASS (`spikes/spike_a/results/SUMMARY.md`); offline: `tests/test_infra.py` |
 | Agent identity has no ticket write and no key | Design only; agent role not built | **missing** (see limits) |
 | Only the runner can use a minted key; only the minter assumes the deploy role | Trust policies; SCP `DenyAssumeChangeRoleUnlessRunner` (`infra/org/scp_*.json`) | live: Spike A step 08, 21/21 PASS (trust part). SCPs: **prepared** (Spike C) |
-| Key covers only the plan | `minter/policy.py`, `minter/action_map.py`, `check_no_wildcard_grants` | live: Spike A step 04, 12/12 PASS; offline: `tests/test_policy.py::test_example3_exact_policy`, `::test_wildcard_guard_refuses` |
+| Minted policy limits write actions and resource ARNs | `minter/policy.py`, `minter/action_map.py`, `check_no_wildcard_grants` | live: Spike A step 04, 12/12 PASS; offline: `tests/test_policy.py::test_example3_exact_policy`, `::test_wildcard_guard_refuses` |
 | Key cannot read data | Deny list in `minter/policy.py` and `infra/modules/iam_workload` | live: Spike A step 05; offline: `tests/test_policy.py::test_deny_data_reads_present`, `::test_lambda_getfunction_never_allowed` |
 | No IAM, no Butterfly resources | Deploy role and boundary deny `iam:*`; policy denies Butterfly ARNs | live: Spike A step 08; offline: `tests/test_policy.py::test_butterfly_and_iam_denied`, `tests/test_infra.py::test_rendered_boundary_denies_all_iam` |
 | No key is minted for Butterfly's own resources | Comparator refuses with `SIG-SELF` (`engine/signatures.py::is_butterfly_resource`, `own_resource_patterns`); builder refuses before any Allow (`minter/policy.py::check_not_butterfly`) | offline: `tests/test_comparator.py::test_butterfly_own_resource_is_refused_with_sig_self`, `tests/test_policy.py::test_no_allow_on_the_state_bucket`, attack A20 (`tests/test_attacks.py::test_a20_butterfly_own_resource_is_refused_before_any_key`) |
@@ -301,8 +303,9 @@ Summaries are from each product's public documentation, not from our own testing
 - **Not connected yet.** The runner's credential issuer, ticket service, requesters group check and
   hosted authorization store are offline doubles (`minter/README.md`).
 - **Locked log not live.** The hash-chained log is built and tested offline; no Object Lock bucket
-  exists yet and there are no real entries. Retention is one day in GOVERNANCE mode; entries newer
-  than the last published anchor can be deleted without detection.
+  exists yet and there are no real entries. The configured GOVERNANCE retention is 35 days.
+  An independent anchor verifies entries through its recorded head. Removing the entire suffix
+  after the last published anchor can leave a chain that still verifies.
 - **Key lifetime.** STS issues keys for at least 900 seconds, so a key can outlive its runner
   authorization by the seconds already used (`spikes/spike_a/README.md`).
 - **Idle evidence.** The current CloudWatch diagnostic cannot prove account and window provenance, so
