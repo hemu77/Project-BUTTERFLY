@@ -10,6 +10,14 @@
 - The replay report checks control and no-call records, preserves declared source provenance and protects the input transcript from overwrite. The submission now describes credential scope, the runner’s saved-plan binding, governance retention and the limits of a published head.
 - The corpus still produces 19 false refusals in 44 legitimate cases, including 16 in 41 after removing three injected estate conditions. All eight overreach cases are refused. These are measurements on this authored sample. One upstream attribution changed and one was narrowed. See the source notes below.
 
+## Findings from the independent PR review
+
+Astra returned **DISAGREE** on the first PR head, `5953479`. Three additional regressions now cover its findings.
+
+- The direct gateway probe distinguishes a denied call from proof Cedar denied it. Its signing and session test keeps both token controls and now checks bare denials alongside a policy-specific denial. The original test expected bare `denied` to prove enforcement.
+- Removing the exported file after publishing a Git head now fails CI. A temporary full clone exercises the actual pytest skip and failure behavior.
+- If the logs show both forbidden tools executed, the harness report says so. A shell entry-point regression also checks that a Lambda update requests the exact NEEDS-TWO mode all the way to the runner adapter.
+
 ## What to verify before merge
 
 1. Read `AGENTS.md` and `docs/CODEX_REVIEW_BRIEF.md`. Inspect the PR findings table and the appended rows in `FAILURES.md`. Review the exact SHA in the PR conversation.

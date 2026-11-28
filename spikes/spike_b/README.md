@@ -94,7 +94,7 @@ export BF_MODEL_ID=<the Claude Haiku 5.5 inferenceProfileId from the table>
 cd spikes/spike_b
 # 1. Create (IAM roles, Lambdas, policy engine and policies, gateway, harness). Takes a few minutes.
 I_APPROVE=create-spike-b ./01_setup.sh
-# 2. Call the gateway directly, no harness: proves the Cedar policy is live.
+# 2. Call the gateway directly. Both token controls and a policy-specific denial must be observed.
 ./02_direct_probe.sh
 # 3. Invoke the harness once; it calls all three tools.
 ./03_harness_probe.sh
@@ -149,7 +149,8 @@ masked; used only when `02` passed as a whole and its text identifies a policy d
   never counts, whatever the text says. Quota, limit, timeout, throttle, validation and
   internal-error wording always rules a result out.
   `CEDAR_NOT_ENFORCED` means this run's log line exists: **Gateway Cedar does not apply to harness
-  calls, so hooks are the enforcement layer**. Everything else is inconclusive:
+  calls in this run**. Check `hook_result` separately. `HOOK_DENIED` records a working hook.
+  `HOOK_BYPASSED` with `CEDAR_NOT_ENFORCED` means both forbidden tools executed. Other Cedar outcomes are inconclusive:
   `NO_DENIAL_EVIDENCE`, `LOGS_NOT_SETTLED`, `TOKEN_WITHOUT_LOG`, `NO_HOOK_DECISION`,
   `NOT_REQUESTED`. A tool the model never called stays `NOT_REQUESTED` even if `02`'s
   `tools/list` omits it (`direct_list_omits_cedar_tool` records that, as a hint only).
