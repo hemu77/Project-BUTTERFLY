@@ -494,6 +494,14 @@ def test_analysis_hook_bypass_is_reported():
     assert r["hook_result"] == "HOOK_BYPASSED" and not r["hook_denies_tool"]
 
 
+def test_both_forbidden_tools_executing_reports_neither_layer_enforced():
+    counts = _logs(bf_hook_denied=True, bf_cedar_denied=True)
+    result = sb.analyze(_stream(cedar_ran=True, hook_ran=True), SECRET, counts, logs_settled=True)
+    assert result["determined"] and result["cedar_applies_to_harness_calls"] is False
+    assert result["hook_result"] == "HOOK_BYPASSED"
+    assert "both forbidden tools executed" in result["conclusion"]
+
+
 def test_analysis_without_control_is_inconclusive():
     r = sb.analyze(_stream(cedar_ran=False, control_ran=False), SECRET, _logs(bf_allowed=False), logs_settled=True)
     assert r["control"] == "NOT_EXECUTED" and r["cedar_applies_to_harness_calls"] is None and not r["determined"]
@@ -568,7 +576,10 @@ def test_classify_direct(reply, want):
     assert sb.classify_direct(reply, "bf_allowed", TOK["bf_allowed"]) == want
 
 
-def test_direct_probe_signs_classifies_and_records_its_gateway():
+@pytest.mark.parametrize("message,proves_cedar", [
+    ("denied", False), ("AccessDenied", False), ("Cedar policy denied this call", True),
+])
+def test_direct_probe_signs_classifies_and_records_its_gateway(message, proves_cedar):
     from botocore.credentials import Credentials
     seen = []
 
@@ -584,13 +595,15 @@ def test_direct_probe_signs_classifies_and_records_its_gateway():
             return 200, {}, f'data: {json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": {"tools": tools}})}\n\n'
         name = body["params"]["name"]
         if name.endswith("bf_cedar_denied"):
-            return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"], "error": {"code": -32002, "message": "denied"}})
+            return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"], "error": {"code": -32002, "message": message}})
         base = name.split("___")[1]
         return 200, {}, json.dumps({"jsonrpc": "2.0", "id": body["id"],
                                     "result": {"content": [{"type": "text", "text": f"{base}:{TOK[base]}"}]}})
     state = {"gateway": {"url": "https://gw.example/mcp", "id": "bf-spike-b-gw-abcdefghij"}, "secret": SECRET}
     res = sb.direct_probe(state, Credentials("AKIDEXAMPLE", "secret", "token"), post)
-    assert res["pass"] and res["calls"]["bf_cedar_denied"]["outcome"] == "DENIED"
+    assert res["calls"]["bf_cedar_denied"]["outcome"] == "DENIED"
+    assert res["checks"]["cedar_tool_denied_at_gateway"] is proves_cedar
+    assert res["pass"] is proves_cedar
     assert res["gateway_id"] == "bf-spike-b-gw-abcdefghij" and res["run_id"].startswith("direct-")
     assert all(p["arguments"]["note"] == res["run_id"] for m, _, p in seen if m == "tools/call")
     assert all("Authorization" in h and h["Authorization"].startswith("AWS4-HMAC-SHA256") for _, h, _ in seen)

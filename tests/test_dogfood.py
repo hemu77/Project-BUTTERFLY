@@ -955,11 +955,14 @@ def _git_anchors() -> list[str]:
                    re.finditer(r"^Dogfood-Head: (\d+) ([a-f0-9]{64})$", history, re.M)})
 
 
-@pytest.mark.skipif(not (ROOT / "DOGFOOD.md").exists(), reason="no DOGFOOD.md committed yet")
 def test_committed_dogfood_md_verifies_against_every_published_anchor():
-    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
     anchors = _git_anchors()
-    args = ["--verify-file", str(ROOT / "DOGFOOD.md")]
+    path = ROOT / "DOGFOOD.md"
+    if not path.is_file():
+        assert not anchors, "published Dogfood-Head requires DOGFOOD.md"
+        pytest.skip("no DOGFOOD.md committed yet")
+    export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
+    args = ["--verify-file", str(path)]
     assert anchors, "committed DOGFOOD.md requires a published Dogfood-Head trailer"
     args += [x for a in anchors for x in ("--expect-head", a)]
     assert export.main(args) == 0
@@ -1118,3 +1121,21 @@ def test_anchor_discovery_fails_closed_on_incomplete_history(shallow, monkeypatc
     monkeypatch.setattr(subprocess, "run", git)
     with pytest.raises((RuntimeError, subprocess.SubprocessError)):
         _git_anchors()
+
+def test_published_anchor_requires_the_export_even_after_file_removal(tmp_path):
+    """Run the committed-evidence check as pytest collects it, including any skip markers."""
+    import shutil
+    import sys
+
+    checkout = tmp_path / "checkout"
+    subprocess.run(["git", "clone", "--quiet", "--local", str(ROOT), str(checkout)], check=True)
+    shutil.copyfile(__file__, checkout / "tests/test_dogfood.py")
+    (checkout / "DOGFOOD.md").unlink(missing_ok=True)
+    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm",
+                    "Publish fixture head", "-m", "Dogfood-Head: 1 " + "a" * 64], cwd=checkout, check=True)
+    check = "tests/test_dogfood.py::test_committed_dogfood_md_verifies_against_every_published_anchor"
+    result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", check],
+                            cwd=checkout, text=True, capture_output=True, timeout=60)
+    assert result.returncode == 1
+    assert "published Dogfood-Head requires DOGFOOD.md" in result.stdout

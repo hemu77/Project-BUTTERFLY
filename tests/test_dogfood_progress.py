@@ -122,3 +122,34 @@ def test_partial_step_list_aborts_before_any_gate(dogfood, command):
 def test_spike_a_requires_the_named_negative_verdict(outcome, code):
     refusal = RunRefused(f"saved plan verdict is {outcome}")
     assert gate._refusal_code(refusal, expect_needs_two=True) == code
+
+
+def test_spike_a_update_passes_exact_refusal_flag_to_runner(tmp_path):
+    spike = ROOT / "spikes/spike_a"
+    shutil.copyfile(spike / "03_apply.sh", tmp_path / "03_apply.sh")
+    lib = (spike / "lib.sh").read_text()
+    # Keep the real shell gate adapter. Replace each external operation before invoking the entry point.
+    (tmp_path / "lib.sh").write_text(lib + r'''
+STATE="$SPIKE_DIR"
+guard_not_root() { :; }
+load_ids() { :; }
+live_state() { :; }
+kind_vars() { :; }
+write_claim() { :; }
+rec() { :; }
+aws() { return 91; }
+terraform() {
+  case "$2" in plan|show) return 0 ;; *) return 92 ;; esac
+}
+python3() {
+  case "$1" in
+    -) echo update:1 ;;
+    */gate.py) printf '%s\n' "$@" > "$SPIKE_DIR/gate-args"; return 5 ;;
+    *) return 93 ;;
+  esac
+}
+''')
+    result = subprocess.run(["bash", str(tmp_path / "03_apply.sh"), "update"],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert "--expect-needs-two" in (tmp_path / "gate-args").read_text().splitlines()
