@@ -576,6 +576,13 @@ def test_classify_direct(reply, want):
     assert sb.classify_direct(reply, "bf_allowed", TOK["bf_allowed"]) == want
 
 
+def test_documented_direct_pass_requires_policy_evidence_even_for_an_unlisted_tool():
+    readme = (Path(sb.__file__).parent / "README.md").read_text(encoding="utf-8")
+    row, = (line for line in readme.splitlines() if line.startswith("| 02 |"))
+    assert "policy-specific denial" in row
+    assert "or missing from" not in row
+
+
 @pytest.mark.parametrize("message,proves_cedar", [
     ("denied", False), ("AccessDenied", False), ("Cedar policy denied this call", True),
 ])

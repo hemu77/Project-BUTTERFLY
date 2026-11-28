@@ -117,7 +117,7 @@ and other hex strings are left as they are.
 | Step | File | Pass |
 |---|---|---|
 | 01 | `results/setup.json` | exits 0; engine, gateway (READY, ENFORCE), target, both policies ACTIVE, harness READY |
-| 02 | `results/direct_probe.json` | `pass: true`: `bf_allowed` and `bf_hook_denied` return their tokens; `bf_cedar_denied` is denied (or missing from `tools/list`) |
+| 02 | `results/direct_probe.json` | `pass: true`: `bf_allowed` and `bf_hook_denied` return their tokens; `bf_cedar_denied` returns a policy-specific denial, including when the list omits it |
 | 03 | `results/harness_events.jsonl`, `results/harness_probe.json` | `determined: true` (exit 0). `conclusion` is the answer |
 | 99 | `results/teardown.json` | `tagged_resources_left: 0`. `untagged_runtime_log_groups` lists the `/aws/bedrock-agentcore/runtimes/...` log groups the harness runtime made for `bf_spike_b` (untagged, no retention): teardown reports them and prints the `aws logs delete-log-group` command; deleting them is your call |
 
