@@ -553,6 +553,16 @@ def test_head_file_anchors_later_exports(tmp_path, capsys):
     assert not out.exists() or out.unlink() is None
 
 
+@pytest.mark.parametrize("first_run", [False, True])
+def test_head_file_in_a_missing_directory_is_a_clean_refusal(tmp_path, capsys, first_run):
+    store, _, _ = _applied_log()
+    head = tmp_path / "no-such-dir" / "head"
+    args = ["--verify-only", "--head-file", str(head)] + (["--first-run"] if first_run else [])
+    assert _export(tmp_path, store, *args) == 5
+    assert "no-such-dir" in capsys.readouterr().err
+    assert not head.parent.exists()
+
+
 def test_export_needs_a_bucket_or_a_file():
     export = _load("export_dogfood", ROOT / "scripts" / "export_dogfood.py")
     with pytest.raises(SystemExit):

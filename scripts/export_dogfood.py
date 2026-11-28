@@ -108,6 +108,9 @@ def main(argv=None, store=None) -> int:
             return 3
         anchors.append(anchor)
     head_file = pathlib.Path(a.head_file) if a.head_file else None
+    if head_file is not None and not a.verify_file and not head_file.parent.is_dir():
+        print(f"head file directory {head_file.parent} does not exist; refusing", file=sys.stderr)
+        return 5
     try:
         with (_hold_head(head_file) if head_file and not a.verify_file else nullcontext()):
             return _run(a, store, anchors, head_file)
