@@ -315,7 +315,7 @@ class Boto3Estate:
         if ":function:" in arn and arn.startswith("arn:aws:lambda"):
             self._mappings({"FunctionName": arn}, "EventSourceArn", found)  # what feeds this function
         elif not is_table:
-            # Lambda rejects a table ARN here (InvalidParameterValueException, seen live 2026-11-29);
+            # Lambda rejects a table ARN here (InvalidParameterValueException, seen live 2026-11-29 UTC);
             # tables are covered below through their stream ARNs.
             self._mappings({"EventSourceArn": arn}, "FunctionArn", found)  # functions consuming this source
         if is_table:

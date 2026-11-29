@@ -323,7 +323,8 @@ def test_dependents_dynamodb_table_never_lists_mappings_by_table_arn(stubs):
         "TableName": "orders", "KinesisDataStreamDestinations": []}, {"TableName": "orders"})
     st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
     assert est.dependents(TBL_ARN) == ()
-    st["dynamodb"].assert_no_pending_responses()
+    for name in ("dynamodb", "dynamodbstreams", "tagging"):
+        st[name].assert_no_pending_responses()
 
 
 def test_boto3_estate_requires_streams_client():
