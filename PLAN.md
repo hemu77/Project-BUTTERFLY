@@ -55,7 +55,7 @@ Pass when:
 - the minter cannot create a role without the boundary; a per-change role cannot create a user,
   role or access key, cannot remove its boundary, and cannot be assumed by anyone but the runner.
 If it fails: record why in FAILURES.md. Creates and replacements are should tier (NEEDS-TWO at most).
-Decided 2026-11-25, pending the human's confirmation: Lambda updates are NEEDS-TWO in v1 (the provider's update waiter and read-back call `lambda:GetFunction`, which stays denied), so the Lambda must tier is delete only;
+Decided 2026-11-25, confirmed by the author on 2026-11-28 (Phoenix time): Lambda updates are NEEDS-TWO in v1 (the provider's update waiter and read-back call `lambda:GetFunction`, which stays denied), so the Lambda must tier is delete only;
 the live update is the DynamoDB `table_class` step, and `03_apply.sh update` must be refused (FAILURES.md 2026-11-25, "DECIDED").
 
 ## Spike B: harness, hooks and policy
