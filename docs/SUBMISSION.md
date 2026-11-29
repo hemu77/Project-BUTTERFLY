@@ -107,7 +107,7 @@ first paid run is still pending (`docs/PAID_RUN_RUNBOOK.md`). <<PENDING: live Ha
 | 11 to 40 resources use a per-change role; over 40 refuse | `engine/types.py` thresholds in code; `minter/policy.py::credential_path_for` | live: Spike A step 06, 20 deletes under a per-change role, role deleted; offline: `tests/test_decision_integration.py::test_41_deletes_refused` |
 | UNKNOWN on missing lookup or bad plan | `engine/comparator.py`, `engine/effect.py` | offline: `tests/test_decision_integration.py::test_any_missing_mandatory_lookup_unknown`, `tests/test_effect.py::test_malformed_never_raises_and_is_unknown` |
 | Plan or ticket edited after confirmation; single use | `minter/runner.py` binds binary plan SHA-256, ticket revision and a single-use record | offline: `tests/test_runner.py::test_cannot_authorize_without_confirmed_passing_plan`, `::test_consume_commits_before_credential_callback_and_cannot_be_reauthorized` |
-| Locked log of every change | `minter/ledger.py` hash chain on S3 Object Lock, head anchor | offline: `tests/test_ledger.py`; live: 41 chained entries, 17 distinct applied plans ([DOGFOOD.md](../DOGFOOD.md)) |
+| Locked log of every change | `minter/ledger.py` hash chain on S3 Object Lock, head anchor | offline: `tests/test_ledger.py`; live: 41 entries as exported (head 41), 17 distinct applied plans ([DOGFOOD.md](../DOGFOOD.md)); later Spike A re-run entries (seq 41 on) are in the log but not yet exported |
 | Tool-call denial in the agent | AgentCore `before_tool_call` hook (`spikes/spike_b/lambda/hook.py`); Gateway Cedar policy | **prepared** (Spike B not run). Whether Gateway Cedar applies to harness calls is not known yet |
 
 ## 4. Adversarial prompts
@@ -250,7 +250,7 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
 - The first live IAM Access Analyzer run failed: 18 ERROR and 1 SECURITY_WARNING, from API operation
   names used where IAM action names are required (`results/access_analyzer.json`, FAILURES.md
   2026-11-28). After the fix, run 2 passed: 0 ERROR, 0 SECURITY_WARNING, 8 SUGGESTION
-  (`results/access_analyzer_2.json`).
+  (`results/access_analyzer_2.json`; recorded `git_head` `21f0a33-dirty`, a working tree with uncommitted changes).
 - A review rejected the first create path: it granted wildcard ARNs. Creates were removed from
   version 1, and `check_no_wildcard_grants` now refuses any `*` resource except reads that have no
   resource-level support.
