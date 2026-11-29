@@ -21,3 +21,14 @@ Raw JSON records stay in CloudShell under `~/bf/spikes/spike_a/results/`.
 Harness bug found live (FAILURES.md 2026-11-22): the first 07 run used the operator's own
 credentials after a failed role assumption and changed real protected tags; they were
 restored with a tag-only Terraform apply and the helpers now fail closed.
+
+## Re-run on 2026-11-29 (after the estate reset, FAILURES.md 2026-11-28)
+
+Records: `applies.json`, `data_reads.json`; raw logs in `results/live_2026-11-29/`.
+
+| Step | What | Result |
+|---|---|---|
+| 03 delete | 1 Lambda delete, session policy 1,271 chars | applied (`spike_a_delete2.log`) |
+| 03 update | Lambda fn-0 update | refused by the runner, verdict NEEDS-TWO (R6: needs `lambda:GetFunction` read-back), as decided in FAILURES.md 2026-11-25 (`spike_a_update2.log`) |
+| 03 update_table | DynamoDB `table_class` change, session policy 1,344 chars | applied (`spike_a_update_table.log`) |
+| 05 | data reads incl. PartiQL SELECT and TransactGetItems: deploy key, plan role, developer role | 32/32 denied (`spike_a_05_data_reads2.log`) |

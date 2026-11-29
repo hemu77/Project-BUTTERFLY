@@ -2,9 +2,10 @@
 
 The target layout from [AGENTS.md](../AGENTS.md): management account empty, tooling account runs
 the minter, runner and agent, workload account holds the estate, deploy role, boundary and
-per-change roles. **Today every live run has been in one account** (the Organization's management
-account, before member accounts existed). The three-account split is prepared in
-`spikes/spike_c/` and not yet run.
+per-change roles. **Today the minter, runner, estate and dogfood log still run in one account** (the
+Organization's management account). The two member accounts exist and their SCPs are live:
+13/13 SCP probes denied on 2026-11-28 (`spikes/spike_c/results/probes.json`). Moving the minter,
+runner and estate into them is not done.
 
 ```mermaid
 flowchart TB
@@ -76,6 +77,6 @@ saved plan hash. The 15-minute STS credentials limit write actions and resource 
 | Minter, session-policy path | tooling, assumes deploy role in workload | `minter/policy.py`, `spikes/spike_a/gate.py` | live in one account (Spike A 03, 04, 05) |
 | Minter, per-change role path | tooling, via `butterfly-minter-iam` in workload | `infra/modules/iam_workload/main.tf`, `spikes/spike_a/06_per_change_role.sh` | live in one account (Spike A 06, 20 deletes) |
 | Trusted runner | tooling | `minter/runner.py` | live via `gate.py` in one account; production adapters not connected |
-| Dogfood log | the spike's single account (bucket `butterfly-dogfood-<account>`; AGENTS.md does not name the account) | `minter/ledger.py`, `minter/runner.py`, `infra/modules/dogfood_log`, `spikes/dogfood/`, `scripts/export_dogfood.py` | offline tested; bucket not applied, no entries yet |
+| Dogfood log | the spike's single account (bucket `butterfly-dogfood-<account>`; AGENTS.md does not name the account) | `minter/ledger.py`, `minter/runner.py`, `infra/modules/dogfood_log`, `spikes/dogfood/`, `scripts/export_dogfood.py` | live in one account: 41 entries, 17 applied plans (`DOGFOOD.md`) |
 | Deploy role, boundary, plan and developer roles | workload | `infra/modules/iam_workload/` | live in one account (Spike A setup) |
-| SCPs | management (stored), attached to tooling and workload | `infra/org/`, `spikes/spike_c/` | prepared, not run |
+| SCPs | management (stored), attached to tooling and workload | `infra/org/`, `spikes/spike_c/` | live: attached to both member accounts, 13/13 probes denied (`spikes/spike_c/results/probes.json`) |
