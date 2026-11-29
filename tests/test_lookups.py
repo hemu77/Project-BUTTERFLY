@@ -250,9 +250,7 @@ def _table_desc(stream=True):
 
 def test_dependents_dynamodb_table_finds_stream_consumer_and_kinesis_destination(stubs):
     est, st, _ = stubs
-    # mappings on the table ARN itself: none (they are keyed by the STREAM ARN)
-    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
-                               {"EventSourceArn": TBL_ARN})
+    # no mapping call on the table ARN itself: Lambda rejects it (mappings are keyed by STREAM ARN)
     st["dynamodb"].add_response("describe_table", _table_desc(), {"TableName": "orders"})
     st["dynamodbstreams"].add_response("list_streams", {"Streams": [
         {"StreamArn": STREAM_ARN, "TableName": "orders", "StreamLabel": "l"}]}, {"TableName": "orders"})
@@ -276,8 +274,6 @@ FN2 = "arn:aws:lambda:us-east-1:111122223333:function:old-consumer"
 
 def test_dependents_dynamodb_checks_every_stream_not_only_latest(stubs):
     est, st, _ = stubs
-    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
-                               {"EventSourceArn": TBL_ARN})
     st["dynamodb"].add_response("describe_table", _table_desc(stream=False), {"TableName": "orders"})
     # two pages; the consumer sits on an OLDER stream, and the table has no latest stream now
     st["dynamodbstreams"].add_response("list_streams", {"Streams": [
@@ -302,18 +298,32 @@ def test_dependents_list_streams_failure_or_loop_is_missing(stubs):
     est, st, _ = stubs
     c = Change(address="aws_dynamodb_table.orders", type="aws_dynamodb_table", action=Action.DELETE,
                env="prod", group="g", role=None, arn=TBL_ARN, name="orders", reversible=False)
-    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []})
     st["dynamodb"].add_response("describe_table", _table_desc())
     st["dynamodbstreams"].add_client_error("list_streams", service_error_code="LimitExceededException")
     with pytest.raises(ClientError):
         est.dependents(TBL_ARN)
     # a paging token that repeats must not loop forever and must not pass silently
-    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []})
     st["dynamodb"].add_response("describe_table", _table_desc())
     for _ in range(2):
         st["dynamodbstreams"].add_response("list_streams", {"Streams": [], "LastEvaluatedStreamArn": OLD1})
     with pytest.raises(RuntimeError):
         est.dependents(TBL_ARN)
+
+
+def test_dependents_dynamodb_table_never_lists_mappings_by_table_arn(stubs):
+    """Live finding 2026-11-29 (dogfood 15): real Lambda rejects ListEventSourceMappings with a
+    table ARN (InvalidParameterValueException), which made every live table update UNKNOWN."""
+    est, st, _ = stubs
+    st["lambda_"].add_client_error("list_event_source_mappings",
+                                   service_error_code="InvalidParameterValueException",
+                                   expected_params={"EventSourceArn": TBL_ARN})
+    st["dynamodb"].add_response("describe_table", _table_desc(stream=False), {"TableName": "orders"})
+    st["dynamodbstreams"].add_response("list_streams", {"Streams": []}, {"TableName": "orders"})
+    st["dynamodb"].add_response("describe_kinesis_streaming_destination", {
+        "TableName": "orders", "KinesisDataStreamDestinations": []}, {"TableName": "orders"})
+    st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
+    assert est.dependents(TBL_ARN) == ()
+    st["dynamodb"].assert_no_pending_responses()
 
 
 def test_boto3_estate_requires_streams_client():
@@ -330,8 +340,6 @@ def test_dependents_dynamodb_stream_lookup_failure_is_missing(stubs):
         res("x")]}, {"TagFilters": [{"Key": "group", "Values": ["g"]}], "ResourceTypeFilters": ["dynamodb:table"]})
     st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": [
         res("x", min_capacity="0")]}, {"TagFilters": [{"Key": "group", "Values": ["g"]}]})
-    st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []},
-                               {"EventSourceArn": TBL_ARN})
     st["dynamodb"].add_client_error("describe_table", service_error_code="ThrottlingException",
                                     expected_params={"TableName": "orders"})
     st["dynamodb"].add_response("describe_continuous_backups", {"ContinuousBackupsDescription": {
