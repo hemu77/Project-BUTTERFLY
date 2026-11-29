@@ -70,7 +70,7 @@ written and tested offline, not run.
 | Claim reader and attacks on live Haiku 5.5 | not run. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>> | `scripts/eval_claims.py`, `attacks/run.py --mode live` |
 | AgentCore managed harness agent | prepared, not run | `spikes/spike_b/`, `tests/test_spike_b.py` |
 | Three accounts with SCPs | live: member accounts created, SCPs attached, 13/13 SCP probes denied. Minter, runner and estate still in the management account | `spikes/spike_c/results/probes.json`, `infra/org/`, `tests/test_spike_c.py` |
-| Locked dogfood log | live, one account: 41 chained entries, 17 distinct applied plans | [DOGFOOD.md](DOGFOOD.md), `results/live_2026-11-29/` |
+| Locked dogfood log | live, one account: 41 entries as exported (head 41), 17 distinct applied plans; later Spike A re-run entries (seq 41 on) are in the log but not yet exported | [DOGFOOD.md](DOGFOOD.md), `results/live_2026-11-29/` |
 | Public repo, screenshot, video | missing; video script ready | `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md` |
 
 Known limits, stated plainly: grounding is literal, so a value written in the author's own ticket
@@ -91,7 +91,7 @@ With `--live` it calls `accessanalyzer ValidatePolicy` (read-only, no charge) on
 `IDENTITY_POLICY` for session, inline and boundary policies, `RESOURCE_POLICY` with
 `AWS::IAM::AssumeRolePolicyDocument` for trust policies, `SERVICE_CONTROL_POLICY` for SCPs. It writes
 `results/access_analyzer.json` (never overwritten) listing every finding. Live results: run 1 failed
-(`results/access_analyzer.json`), run 2 passed (`results/access_analyzer_2.json`). Pass: zero `ERROR` and zero
+(`results/access_analyzer.json`), run 2 passed (`results/access_analyzer_2.json`, recorded `git_head` `21f0a33-dirty`: a working tree with uncommitted changes). Pass: zero `ERROR` and zero
 `SECURITY_WARNING`. Exit 0 pass, 1 findings fail the rule, 2 refused, 4 render or API error.
 
 In AWS CloudShell (us-east-1, any identity allowed `access-analyzer:ValidatePolicy`; Terraform and

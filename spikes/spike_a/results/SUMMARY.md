@@ -24,11 +24,11 @@ restored with a tag-only Terraform apply and the helpers now fail closed.
 
 ## Re-run on 2026-11-29 (after the estate reset, FAILURES.md 2026-11-28)
 
-Records: `applies.json`, `data_reads.json`; raw logs in `results/live_2026-11-29/`.
+Records: `applies.json`; raw logs in `results/live_2026-11-29/`. `data_reads.json` holds 54 records: 22 from an earlier pass at 01:08Z, then the 32 of this run.
 
 | Step | What | Result |
 |---|---|---|
 | 03 delete | 1 Lambda delete, session policy 1,271 chars | applied (`spike_a_delete2.log`) |
 | 03 update | Lambda fn-0 update | refused by the runner, verdict NEEDS-TWO (R6: needs `lambda:GetFunction` read-back), as decided in FAILURES.md 2026-11-25 (`spike_a_update2.log`) |
 | 03 update_table | DynamoDB `table_class` change, session policy 1,344 chars | applied (`spike_a_update_table.log`) |
-| 05 | data reads incl. PartiQL SELECT and TransactGetItems: deploy key, plan role, developer role | 32/32 denied (`spike_a_05_data_reads2.log`) |
+| 05 | data reads incl. PartiQL SELECT and TransactGetItems: deploy key, plan role, developer role | 32/32 denied: 30 data-read probes and 2 write probes (`lambda:UpdateFunctionConfiguration`) (`spike_a_05_data_reads2.log`) |
