@@ -57,7 +57,9 @@ def test_terraform_validate(root, tmp_path_factory):
     cache = Path(os.environ.get("TF_PLUGIN_CACHE_DIR") or Path.home() / ".terraform.d" / "plugin-cache")
     cache.mkdir(parents=True, exist_ok=True)
     env["TF_PLUGIN_CACHE_DIR"] = str(cache)
-    init = _run([TF, "init", "-backend=false", "-input=false", "-no-color"], root, env)
+    lock = root / ".terraform.lock.hcl"
+    lock_before = lock.read_bytes() if lock.exists() else None
+    init = _run([TF, "init", "-backend=false", "-input=false", "-no-color", "-lockfile=readonly"], root, env)
     if init.returncode != 0:
         out = init.stdout + init.stderr
         if any(m in out for m in NETWORK_MARKERS):
@@ -65,6 +67,18 @@ def test_terraform_validate(root, tmp_path_factory):
         pytest.fail(out)
     val = _run([TF, "validate", "-no-color"], root, env)
     assert val.returncode == 0, val.stdout + val.stderr
+    assert (lock.read_bytes() if lock.exists() else None) == lock_before, f"{lock} changed"
+
+
+def test_validate_init_cannot_rewrite_tracked_lock_files():
+    """Pre-paid audit 2026-11-28: a full-suite run beside another pytest (shared plugin cache) added
+    an h1 hash to infra/envs/sandbox/iam/.terraform.lock.hcl. A dirty tree makes the live attack
+    run refuse and the claim eval record `-dirty`. test_terraform_validate inits in the repo, so
+    its init must be read-only on the lock file, and it checks the bytes afterwards."""
+    import inspect
+    src = inspect.getsource(test_terraform_validate)
+    assert '"-lockfile=readonly"' in src
+    assert "lock_before" in src
 
 
 def _statements(doc):
