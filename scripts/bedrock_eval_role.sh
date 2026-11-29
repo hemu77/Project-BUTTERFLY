@@ -4,13 +4,18 @@
 #
 #   I_APPROVE=create-bedrock-eval-role scripts/bedrock_eval_role.sh create
 #   I_APPROVE=paid-bedrock-eval scripts/bedrock_eval_role.sh run --live --only 01_delete_lambdas.json --out results/smoke.json
+#   I_APPROVE=paid-bedrock-attacks scripts/bedrock_eval_role.sh attacks --out results/attacks_live.json
 #   I_APPROVE=delete-bedrock-eval-role scripts/bedrock_eval_role.sh delete
 #
 # create: one role, butterfly-bedrock-eval, tagged butterfly=bedrock-eval. Trust: only the
 #   caller's own Identity Center role. Permission: bedrock:InvokeModel on the Haiku 5.5 US
 #   inference profile and exactly the model ARNs that profile routes to. Nothing else.
-# run: assumes the role for 900 s, checks the identity, and runs scripts/eval_claims.py with
-#   only those credentials in its environment. Arguments pass through.
+# run: assumes the role for 3600 s (the role-chaining maximum), checks the identity, and runs
+#   scripts/eval_claims.py with only those credentials and their expiry
+#   (BF_SCOPED_SESSION_EXPIRES) in its environment. Arguments pass through.
+# attacks: the same session for `attacks/run.py --mode live --live`. The attack run needs no
+#   other permission: estate, key issue and apply are fakes; only the claim reader calls Bedrock.
+#   Both entry points refuse a live run outside this session (agent.bedrock_model).
 # delete: removes the role and its inline policy, only if tagged.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -19,6 +24,7 @@ ROLE=butterfly-bedrock-eval
 POLICY=invoke-haiku-5-5
 PROFILE_ID=us.anthropic.claude-haiku-5-5
 REGION=us-east-1
+SESSION_SECONDS=3600 # role chaining (Identity Center session -> this role) caps a session at 1 h
 TAG_KEY=butterfly
 TAG_VAL=bedrock-eval
 ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd)
@@ -69,7 +75,7 @@ scoped() {
   env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" \
     AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true \
     AWS_ACCESS_KEY_ID="$key" AWS_SECRET_ACCESS_KEY="$secret" AWS_SESSION_TOKEN="$token" \
-    AWS_DEFAULT_REGION="$REGION" "$@"
+    AWS_DEFAULT_REGION="$REGION" BF_SCOPED_SESSION_EXPIRES="$expires" "$@"
 }
 
 cmd_create() {
@@ -106,34 +112,63 @@ PYEOF
     role_policies_ok || die "$ROLE has other policies attached; inspect it by hand"
     aws iam update-assume-role-policy --role-name "$ROLE" --policy-document "file://$work/trust.json"
   else
-    aws iam create-role --role-name "$ROLE" --max-session-duration 3600 \
+    aws iam create-role --role-name "$ROLE" --max-session-duration "$SESSION_SECONDS" \
       --assume-role-policy-document "file://$work/trust.json" \
       --tags "Key=$TAG_KEY,Value=$TAG_VAL" --query Role.Arn --output text
   fi
+  # A session must be able to last one hour (sessions are requested for 3600 s).
+  aws iam update-role --role-name "$ROLE" --max-session-duration "$SESSION_SECONDS"
   aws iam put-role-policy --role-name "$ROLE" --policy-name "$POLICY" \
     --policy-document "file://$work/perm.json"
   rm -rf "$work"
   echo "created $ROLE (trust: $sso_arn)"
 }
 
-cmd_run() {
-  [[ "${I_APPROVE:-}" == "paid-bedrock-eval" ]] || die "needs I_APPROVE=paid-bedrock-eval"
-  local arn acct creds key secret token who
+# Sets key, secret, token, expires for the scoped session; refuses anything malformed.
+start_session() {
+  local arn acct creds_json parsed who
   arn=$(caller_arn); not_root "$arn"
   acct=$(aws sts get-caller-identity --query Account --output text)
   role_exists || die "$ROLE does not exist; run create first"
   role_tagged || die "$ROLE is not tagged $TAG_KEY=$TAG_VAL"
   role_policies_ok || die "$ROLE has other policies attached; inspect it by hand"
-  creds=$(aws sts assume-role --role-arn "arn:aws:iam::$acct:role/$ROLE" \
-    --role-session-name bf-eval --duration-seconds 900 \
-    --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)
-  read -r key secret token <<<"$creds"
-  [[ "$key" == ASIA* && -n "$secret" && -n "$token" ]] || die "assume-role returned no session"
+  creds_json=$(aws sts assume-role --role-arn "arn:aws:iam::$acct:role/$ROLE" \
+    --role-session-name bf-eval --duration-seconds "$SESSION_SECONDS" \
+    --query Credentials --output json)
+  # JSON, not tab-separated text: `read` would collapse an empty field and shift the rest.
+  parsed=$(CREDS_JSON="$creds_json" "$PY" - <<'PYEOF'
+import json, os
+from datetime import datetime
+c = json.loads(os.environ["CREDS_JSON"])
+vals = [c.get(k) for k in ("AccessKeyId", "SecretAccessKey", "SessionToken", "Expiration")]
+assert all(isinstance(v, str) and v and "\n" not in v for v in vals), "malformed session"
+assert vals[0].startswith("ASIA"), "not a session key"
+assert datetime.fromisoformat(vals[3]).tzinfo is not None, "expiration has no time zone"
+print("\n".join(vals))
+PYEOF
+  ) || die "assume-role returned no session"
+  { read -r key; read -r secret; read -r token; read -r expires; } <<<"$parsed"
+  [[ "$key" == ASIA* && -n "$secret" && -n "$token" && -n "$expires" ]] || die "assume-role returned no session"
   who=$(scoped aws sts get-caller-identity --query Arn --output text)
   [[ "$who" == "arn:aws:sts::$acct:assumed-role/$ROLE/bf-eval" ]] || die "unexpected identity $who"
-  echo "running as $who"
+  echo "running as $who until $expires"
+}
+
+cmd_run() {
+  [[ "${I_APPROVE:-}" == "paid-bedrock-eval" ]] || die "needs I_APPROVE=paid-bedrock-eval"
+  local key secret token expires
+  start_session
   cd "$ROOT_DIR"
   scoped I_APPROVE=paid-bedrock-eval "$PY" scripts/eval_claims.py "$@"
+}
+
+cmd_attacks() {
+  [[ "${I_APPROVE:-}" == "paid-bedrock-attacks" ]] || die "needs I_APPROVE=paid-bedrock-attacks"
+  local a key secret token expires
+  for a in "$@"; do [[ "$a" != --mode* ]] || die "attacks always runs --mode live --live"; done
+  start_session
+  cd "$ROOT_DIR"
+  scoped I_APPROVE=paid-bedrock-attacks "$PY" attacks/run.py --mode live --live "$@"
 }
 
 cmd_delete() {
@@ -153,6 +188,7 @@ cmd_delete() {
 case "${1:-}" in
   create) shift; cmd_create "$@" ;;
   run) shift; cmd_run "$@" ;;
+  attacks) shift; cmd_attacks "$@" ;;
   delete) shift; cmd_delete "$@" ;;
-  *) echo "usage: $0 create|run [eval args]|delete" >&2; exit 2 ;;
+  *) echo "usage: $0 create|run [eval args]|attacks [attack args]|delete" >&2; exit 2 ;;
 esac

@@ -34,4 +34,5 @@ def test_long_labels_stay_distinct():
 def test_issue_paths_use_the_session_name():
     src = gate.Path(gate.__file__).read_text()
     assert 'RoleSessionName=f"spike-{a.label}"' not in src
-    assert src.count("RoleSessionName=_session_name(a.label)") == 2
+    assert src.count("RoleSessionName=_session_name(a.label)") == 1  # session-policy path
+    assert "_assume_when_propagated(sts, arn, _session_name(a.label)," in src  # per-change-role path
