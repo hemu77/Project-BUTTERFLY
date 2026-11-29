@@ -1,0 +1,6 @@
+plan for update_table -> update:1
+[0m[1maws_dynamodb_table.t: Modifying... [id=bf-spike-a-table][0m[0m
+[0m[1maws_dynamodb_table.t: Modifications complete after 6s [id=bf-spike-a-table][0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+[0m{"label": "update_table", "plan_hash": "b046eff452a6fbc25d02bdca96f3d659d4a51dbe2aa7739cb78e9d635246056d", "ticket_hash": "52394f5971e2d653ba2cbb5c89454c548ee608834b4689d8993cc3b8735d6f15", "dogfood": "written", "dogfood_seq": 44, "dogfood_outcome": "PASS", "dogfood_entry_hash": "bea2d3ad8119c64edfff36e080af918b0baeb325b5d87fba543b49debf1ec215", "credential_path": "session_policy", "policy_chars": 1344, "authorization_seconds_left": 892.6, "packed_policy_size_percent": 36, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 9.0, "key_discarded": true, "dogfood_apply_seq": 45, "dogfood_apply_outcome": "APPLIED"}

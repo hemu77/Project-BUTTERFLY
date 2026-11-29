@@ -1,0 +1,13 @@
+{
+  "step": "01_accounts",
+  "time": "2026-11-28T23:15:57Z",
+  "management": "881490115211",
+  "tooling": {
+    "name": "butterfly-tooling",
+    "id": "060723736160"
+  },
+  "workload": {
+    "name": "butterfly-workload",
+    "id": "556240277569"
+  }
+}
