@@ -246,9 +246,14 @@ def test_factory_disables_all_sdk_retries(monkeypatch):
     import boto3
     from unittest.mock import Mock
     factory = Mock()
+    factory.return_value.get_caller_identity.return_value = {
+        "Arn": "arn:aws:sts::123456789012:assumed-role/butterfly-bedrock-eval/bf-eval"}
     monkeypatch.setattr(boto3, "client", factory)
+    monkeypatch.setenv(bm.SESSION_EXPIRES_ENV, "2099-01-01T00:00:00+00:00")
     bm.make_bedrock_model(Budget(0.10, 1))
-    assert factory.call_args.kwargs["config"].retries == {"total_max_attempts": 1, "mode": "standard"}
+    assert [c.args[0] for c in factory.call_args_list] == ["sts", "bedrock-runtime"]
+    for call in factory.call_args_list:
+        assert call.kwargs["config"].retries == {"total_max_attempts": 1, "mode": "standard"}
 
 
 def test_timeout_consumes_reservation_before_transport_and_prevents_another_send():

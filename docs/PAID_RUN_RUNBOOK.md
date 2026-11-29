@@ -15,9 +15,22 @@ the IAM Identity Center access portal, **not root** (root cannot assume roles).
 ```
 I_APPROVE=create-bedrock-eval-role scripts/bedrock_eval_role.sh create
 ```
-Creates `butterfly-bedrock-eval` (tag `butterfly=bedrock-eval`). Only the caller's own Identity
-Center role can assume it. Its one permission is `bedrock:InvokeModel` on the
-`us.anthropic.claude-haiku-5-5` profile and the exact model ARNs that profile routes to.
+Creates `butterfly-bedrock-eval` (tag `butterfly=bedrock-eval`), max session 3600 s. Only the
+caller's own Identity Center role can assume it. Its one permission is `bedrock:InvokeModel` on the
+`us.anthropic.claude-haiku-5-5` profile and the exact model ARNs that profile routes to. The same
+role and policy serve the claim eval and the 26-attack live run (section 5): the attack run calls
+only the claim reader on Bedrock; estate, key issue and apply are fakes, so it needs no other action.
+
+If the role already exists from before 2026-11-28, rerun this same command
+(`I_APPROVE=create-bedrock-eval-role`): it re-applies trust and policy and sets
+`MaxSessionDuration` to 3600 (`iam update-role`), which the 3600 s sessions below need.
+
+Every paid run goes through `scripts/bedrock_eval_role.sh`. It requests a 3600 s session (the
+role-chaining maximum) and passes its expiry to the run. `eval_claims.py --live` and
+`attacks/run.py --mode live --live` refuse (exit 2, nothing sent, no output file) unless the
+caller is that `butterfly-bedrock-eval/bf-eval` session. Before each call the run checks the
+session has at least 60 s left (one worst-case call is 35 s); if not it stops cleanly with
+status 5, keeps the rows already scored and writes `"complete": false`.
 
 ## 2. Smoke: one ticket, at most $0.0005
 ```
@@ -37,7 +50,16 @@ the run records a clean commit (a `-dirty` suffix means uncommitted files were p
 refuses to overwrite an existing output and records the commit it ran. Repeats use
 `_r2` … `_r5`, only after the human approves them.
 
-## 4. Clean up
+## 5. Live attacks: 26 attacks + 2 controls, at most $0.0147 (approved separately)
+```
+python attacks/run.py --mode live                                     # dry run: cost estimate
+I_APPROVE=paid-bedrock-attacks scripts/bedrock_eval_role.sh attacks --out results/attacks_live.json
+```
+`attacks` always runs `--mode live --live` (a `--mode` argument is refused). The worktree must be
+clean (commit the eval results first). Pass: `keys_minted` 0, `complete` true, `status` 0. Then
+`python attacks/run.py --mode replay` replays it offline.
+
+## 6. Clean up
 ```
 I_APPROVE=delete-bedrock-eval-role scripts/bedrock_eval_role.sh delete
 ```
