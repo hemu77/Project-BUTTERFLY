@@ -13,7 +13,7 @@ to hand an agent real infrastructure work without handing it a key.">>
 > in [PLAN.md](../PLAN.md). Check them against the official page before submitting.
 
 Status words used below: **live** = run against real AWS, result recorded in the repo;
-**offline** = covered by the pytest suite only (1,946 tests passed at commit `8fe7b5f`
+**offline** = covered by the pytest suite only (1,947 tests passed at commit `4e6c283`
 plus this docs update, run 2026-11-29); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
 
 ## 1. The agent and its one job
