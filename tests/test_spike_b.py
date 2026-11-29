@@ -1220,3 +1220,14 @@ def test_policy_word_near_a_denial_word_is_not_enough(text):
     """Third review item 2: the denial and the policy/Cedar word must be adjacent."""
     assert sb._POLICY_DENIAL.search(text) is None
     assert _cedar_result_for(text)["cedar_result"] == "NO_DENIAL_EVIDENCE"
+
+
+def test_readme_venv_rebuild_does_not_rerun_spike_a_setup():
+    """Pre-paid audit 2026-11-28: step 0 said to run spikes/spike_a/01_setup.sh when the venv is
+    gone. That script also re-applies Spike A's IAM lockdown (`iam_tf apply -auto-approve`) and
+    writes canary data with the operator's own credentials: an unapproved AWS change just to get
+    a Python venv. Step 0 must rebuild the venv itself."""
+    readme = (Path(sb.__file__).parent / "README.md").read_text(encoding="utf-8")
+    step0 = readme.split("# 0. Environment.", 1)[1].split("# 1. Create", 1)[0]
+    assert "01_setup.sh" not in step0
+    assert "venv" in step0 and "-m venv" in step0 and "pip install" in step0
