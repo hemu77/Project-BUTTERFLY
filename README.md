@@ -45,30 +45,32 @@ variables and a cost cap ([attacks/README.md](attacks/README.md),
 | `spikes/` | Spike A (live apply under a minted key), Spike B (AgentCore harness), Spike C (three accounts) |
 | `replays/` | Three miniatures of public incidents, each refused, each fix passing |
 | `attacks/` | 26 attacks and 2 controls, three run modes |
-| `results/` | Committed run results (`attacks_fake.json`) |
+| `results/` | Committed run results (`attacks_fake.json`, Access Analyzer runs, raw live logs in `live_2026-11-29/`) |
 | `scripts/` | Claim-reader eval, eval role setup, dogfood export |
 | `tests/` | pytest suite |
 | `docs/` | Submission write-up, checklist, architecture diagram, demo script, paid-run runbook |
 | `FAILURES.md` | Every break found, with cause and fix. Append only |
 | `AGENTS.md` | Fixed decisions and working rules. Coding agents read this first |
 
-## Status (2026-11-25)
+## Status (2026-11-29)
 
 **Live** = run on real AWS, result in the repo. **Offline** = pytest only. **Prepared** = scripts
 written and tested offline, not run.
 
 | Part | Status | Evidence |
 |---|---|---|
-| Offline suite | 1,524 tests pass | `python3 -m pytest -q` at commit `7c5cb15` |
+| Offline suite | 1,946 tests pass | `python3 -m pytest -q` at commit `8fe7b5f` plus this docs update |
 | Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
-| Lambda update | live, blocked: 403 on `lambda:GetFunction`, decision open | `FAILURES.md` 2026-11-22 |
+| Lambda update | live: refused NEEDS-TWO by the runner, as decided (decision awaits the author's confirmation) | `results/live_2026-11-29/spike_a_update2.log`, `FAILURES.md` 2026-11-25 |
+| DynamoDB table update (`table_class`) | live, applied | `results/live_2026-11-29/spike_a_update_table.log`, `spikes/spike_a/results/applies.json` |
+| Policies checked by IAM Access Analyzer (23 documents) | live: run 1 failed (18 ERROR, 1 SECURITY_WARNING), fixed; run 2 passed (0 ERROR, 0 SECURITY_WARNING, 8 SUGGESTION) | `results/access_analyzer.json`, `results/access_analyzer_2.json`, `FAILURES.md` 2026-11-28 |
 | Three incident replays | offline, done | `replays/README.md`, `tests/test_replays.py` |
 | 26 attacks, fake mode: 0 keys from attacks, controls 1 key each | offline, done | `results/attacks_fake.json`, `tests/test_attacks.py` |
 | A20 self-target bug | found by the attack suite, fixed (`SIG-SELF` in comparator and builder, state bucket follow-up) | `FAILURES.md` 2026-11-25, `docs/SUBMISSION.md` section 5 |
 | Claim reader and attacks on live Haiku 5.5 | not run. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>> | `scripts/eval_claims.py`, `attacks/run.py --mode live` |
 | AgentCore managed harness agent | prepared, not run | `spikes/spike_b/`, `tests/test_spike_b.py` |
-| Three accounts with SCPs | prepared, not run | `spikes/spike_c/`, `infra/org/`, `tests/test_spike_c.py` |
-| Locked dogfood log | offline only; no bucket, no entries | `minter/ledger.py`, `tests/test_ledger.py` |
+| Three accounts with SCPs | live: member accounts created, SCPs attached, 13/13 SCP probes denied. Minter, runner and estate still in the management account | `spikes/spike_c/results/probes.json`, `infra/org/`, `tests/test_spike_c.py` |
+| Locked dogfood log | live, one account: 41 entries as exported (head 41), 17 distinct applied plans; later Spike A re-run entries (seq 41 on) are in the log but not yet exported | [DOGFOOD.md](DOGFOOD.md), `results/live_2026-11-29/` |
 | Public repo, screenshot, video | missing; video script ready | `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md` |
 
 Known limits, stated plainly: grounding is literal, so a value written in the author's own ticket
@@ -88,7 +90,8 @@ it makes no AWS call. The separate dogfood bucket policy and other spike setup p
 With `--live` it calls `accessanalyzer ValidatePolicy` (read-only, no charge) once per document:
 `IDENTITY_POLICY` for session, inline and boundary policies, `RESOURCE_POLICY` with
 `AWS::IAM::AssumeRolePolicyDocument` for trust policies, `SERVICE_CONTROL_POLICY` for SCPs. It writes
-`results/access_analyzer.json` (never overwritten) listing every finding. Pass: zero `ERROR` and zero
+`results/access_analyzer.json` (never overwritten) listing every finding. Live results: run 1 failed
+(`results/access_analyzer.json`), run 2 passed (`results/access_analyzer_2.json`, recorded `git_head` `21f0a33-dirty`: a working tree with uncommitted changes). Pass: zero `ERROR` and zero
 `SECURITY_WARNING`. Exit 0 pass, 1 findings fail the rule, 2 refused, 4 render or API error.
 
 In AWS CloudShell (us-east-1, any identity allowed `access-analyzer:ValidatePolicy`; Terraform and

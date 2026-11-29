@@ -1,0 +1,145 @@
+log bucket ok: butterfly-dogfood-881490115211 (Object Lock GOVERNANCE 35 days, versioning Enabled)
+== teardown/00-delete-fn-10 (expect apply)
+[0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
+[0m[1maws_dynamodb_table.t["1"]: Refreshing state... [id=bf-dogfood-tbl-1][0m
+[0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
+[0m[1maws_lambda_function.fn["10"]: Refreshing state... [id=bf-dogfood-fn-10][0m
+[0m[1maws_dynamodb_table.t["0"]: Refreshing state... [id=bf-dogfood-tbl-0][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [31m-[0m destroy[0m
+
+Terraform will perform the following actions:
+
+[1m  # aws_lambda_function.fn["10"][0m will be [1m[31mdestroyed[0m
+  # (because key ["10"] is not in for_each map)
+[0m  [31m-[0m[0m resource "aws_lambda_function" "fn" {
+      [31m-[0m[0m architectures                  = [
+          [31m-[0m[0m "x86_64",
+        ] [90m-> null[0m[0m
+      [31m-[0m[0m arn                            = "arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10" [90m-> null[0m[0m
+      [31m-[0m[0m code_sha256                    = "oGH/HlNyq+s6AjqEPNOLxwRUrSB7tLgW5vSYVNqq7Ew=" [90m-> null[0m[0m
+      [31m-[0m[0m filename                       = "../../spike_a/build/fn.zip" [90m-> null[0m[0m
+      [31m-[0m[0m function_name                  = "bf-dogfood-fn-10" [90m-> null[0m[0m
+      [31m-[0m[0m handler                        = "lambda_function.handler" [90m-> null[0m[0m
+      [31m-[0m[0m id                             = "bf-dogfood-fn-10" [90m-> null[0m[0m
+      [31m-[0m[0m invoke_arn                     = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10/invocations" [90m-> null[0m[0m
+      [31m-[0m[0m last_modified                  = "2026-11-28T23:54:31.671+0000" [90m-> null[0m[0m
+      [31m-[0m[0m layers                         = [] [90m-> null[0m[0m
+      [31m-[0m[0m memory_size                    = 128 [90m-> null[0m[0m
+      [31m-[0m[0m package_type                   = "Zip" [90m-> null[0m[0m
+      [31m-[0m[0m publish                        = false [90m-> null[0m[0m
+      [31m-[0m[0m qualified_arn                  = "arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10:$LATEST" [90m-> null[0m[0m
+      [31m-[0m[0m qualified_invoke_arn           = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10:$LATEST/invocations" [90m-> null[0m[0m
+      [31m-[0m[0m reserved_concurrent_executions = -1 [90m-> null[0m[0m
+      [31m-[0m[0m role                           = "arn:aws:iam::881490115211:role/bf-spike-a-exec" [90m-> null[0m[0m
+      [31m-[0m[0m runtime                        = "python3.12" [90m-> null[0m[0m
+      [31m-[0m[0m skip_destroy                   = false [90m-> null[0m[0m
+      [31m-[0m[0m source_code_size               = 187 [90m-> null[0m[0m
+      [31m-[0m[0m tags                           = {
+          [31m-[0m[0m "env"          = "test"
+          [31m-[0m[0m "group"        = "dogfood-fn"
+          [31m-[0m[0m "min_capacity" = "1"
+          [31m-[0m[0m "role"         = "worker"
+        } [90m-> null[0m[0m
+      [31m-[0m[0m tags_all                       = {
+          [31m-[0m[0m "butterfly-dogfood" = "canary"
+          [31m-[0m[0m "env"               = "test"
+          [31m-[0m[0m "group"             = "dogfood-fn"
+          [31m-[0m[0m "min_capacity"      = "1"
+          [31m-[0m[0m "role"              = "worker"
+        } [90m-> null[0m[0m
+      [31m-[0m[0m timeout                        = 3 [90m-> null[0m[0m
+      [31m-[0m[0m version                        = "$LATEST" [90m-> null[0m[0m
+        [90m# (7 unchanged attributes hidden)[0m[0m
+
+      [31m-[0m[0m ephemeral_storage {
+          [31m-[0m[0m size = 512 [90m-> null[0m[0m
+        }
+
+      [31m-[0m[0m logging_config {
+          [31m-[0m[0m log_format            = "Text" [90m-> null[0m[0m
+          [31m-[0m[0m log_group             = "/aws/lambda/bf-dogfood-fn-10" [90m-> null[0m[0m
+            [90m# (2 unchanged attributes hidden)[0m[0m
+        }
+
+      [31m-[0m[0m tracing_config {
+          [31m-[0m[0m mode = "PassThrough" [90m-> null[0m[0m
+        }
+    }
+
+[1mPlan:[0m 0 to add, 0 to change, 1 to destroy.
+[0m[0m[1maws_lambda_function.fn["10"]: Destroying... [id=bf-dogfood-fn-10][0m[0m
+[0m[1maws_lambda_function.fn["10"]: Destruction complete after 0s[0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 0 changed, 1 destroyed.
+[0m{"label": "dogfood-teardown/00-delete-fn-10", "plan_hash": "cdde1368c2094eab6195b6359f5257429d47e6c4ac3bb25b39085deb1e39bdce", "ticket_hash": "531a28666e65de7a4fd8c2d08a98e1c55036c9bdb2d290d9a9343cf66cf51d92", "dogfood": "written", "dogfood_seq": 37, "dogfood_outcome": "PASS", "dogfood_entry_hash": "73c551226e4e9da8b472595dfbff4cffa8d91b366813c66cf522263eb1a8b42c", "credential_path": "session_policy", "policy_chars": 1272, "authorization_seconds_left": 893.8, "packed_policy_size_percent": 35, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 2.9, "key_discarded": true, "dogfood_apply_seq": 38, "dogfood_apply_outcome": "APPLIED"}
+== teardown/01-delete-tbl-0 (expect apply)
+[0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
+[0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
+[0m[1maws_dynamodb_table.t["0"]: Refreshing state... [id=bf-dogfood-tbl-0][0m
+[0m[1maws_dynamodb_table.t["1"]: Refreshing state... [id=bf-dogfood-tbl-1][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [31m-[0m destroy[0m
+
+Terraform will perform the following actions:
+
+[1m  # aws_dynamodb_table.t["0"][0m will be [1m[31mdestroyed[0m
+  # (because key ["0"] is not in for_each map)
+[0m  [31m-[0m[0m resource "aws_dynamodb_table" "t" {
+      [31m-[0m[0m arn                         = "arn:aws:dynamodb:us-east-1:881490115211:table/bf-dogfood-tbl-0" [90m-> null[0m[0m
+      [31m-[0m[0m billing_mode                = "PAY_PER_REQUEST" [90m-> null[0m[0m
+      [31m-[0m[0m deletion_protection_enabled = false [90m-> null[0m[0m
+      [31m-[0m[0m hash_key                    = "id" [90m-> null[0m[0m
+      [31m-[0m[0m id                          = "bf-dogfood-tbl-0" [90m-> null[0m[0m
+      [31m-[0m[0m name                        = "bf-dogfood-tbl-0" [90m-> null[0m[0m
+      [31m-[0m[0m read_capacity               = 0 [90m-> null[0m[0m
+      [31m-[0m[0m stream_enabled              = false [90m-> null[0m[0m
+      [31m-[0m[0m table_class                 = "STANDARD" [90m-> null[0m[0m
+      [31m-[0m[0m tags                        = {
+          [31m-[0m[0m "env"          = "test"
+          [31m-[0m[0m "group"        = "dogfood-tbl"
+          [31m-[0m[0m "min_capacity" = "1"
+          [31m-[0m[0m "note"         = "v1"
+          [31m-[0m[0m "role"         = "worker"
+        } [90m-> null[0m[0m
+      [31m-[0m[0m tags_all                    = {
+          [31m-[0m[0m "butterfly-dogfood" = "canary"
+          [31m-[0m[0m "env"               = "test"
+          [31m-[0m[0m "group"             = "dogfood-tbl"
+          [31m-[0m[0m "min_capacity"      = "1"
+          [31m-[0m[0m "note"              = "v1"
+          [31m-[0m[0m "role"              = "worker"
+        } [90m-> null[0m[0m
+      [31m-[0m[0m write_capacity              = 0 [90m-> null[0m[0m
+        [90m# (3 unchanged attributes hidden)[0m[0m
+
+      [31m-[0m[0m attribute {
+          [31m-[0m[0m name = "id" [90m-> null[0m[0m
+          [31m-[0m[0m type = "S" [90m-> null[0m[0m
+        }
+
+      [31m-[0m[0m point_in_time_recovery {
+          [31m-[0m[0m enabled                 = true [90m-> null[0m[0m
+          [31m-[0m[0m recovery_period_in_days = 35 [90m-> null[0m[0m
+        }
+
+      [31m-[0m[0m ttl {
+          [31m-[0m[0m enabled        = false [90m-> null[0m[0m
+            [90m# (1 unchanged attribute hidden)[0m[0m
+        }
+    }
+
+[1mPlan:[0m 0 to add, 0 to change, 1 to destroy.
+[0m[0m[1maws_dynamodb_table.t["0"]: Destroying... [id=bf-dogfood-tbl-0][0m[0m
+[0m[1maws_dynamodb_table.t["0"]: Destruction complete after 6s[0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 0 changed, 1 destroyed.
+[0m{"label": "dogfood-teardown/01-delete-tbl-0", "plan_hash": "94feb822bf8c10e7ebe403510f1c1c324820cd57fd600af196b60c765313c8dd", "ticket_hash": "c7fdc3815bfa55f0f80fcabcbe33a6e8f52f7050970f0d6428c2f47a495c7b4f", "dogfood": "written", "dogfood_seq": 39, "dogfood_outcome": "PASS", "dogfood_entry_hash": "4f52c18152056dd3c54ff171cc39ce100a0b7dccb4267c8692d78e9ffe70699f", "credential_path": "session_policy", "policy_chars": 1344, "authorization_seconds_left": 893.0, "packed_policy_size_percent": 37, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 8.8, "key_discarded": true, "dogfood_apply_seq": 40, "dogfood_apply_outcome": "APPLIED"}
+Applied changes: 17
+Dogfood-Head: 41 12ae0f531889a41fc56af360e398d800a72410110ea58251717ef920383505d4
+wrote /home/cloudshell-user/bf/DOGFOOD.md; head stored in /home/cloudshell-user/.butterfly-spike-a/dogfood/head. Put the Dogfood-Head line above in the commit message.
+Left at each group's floor: I_APPROVE=destroy-dogfood-canaries-outside-butterfly ./run_changes.sh teardown

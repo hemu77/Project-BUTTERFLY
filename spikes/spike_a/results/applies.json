@@ -1,0 +1,82 @@
+[
+  {
+    "at": "2026-11-29T01:10:08Z",
+    "label": "delete",
+    "plan_hash": "c19b3d57c9103d4a51965a6c38064bfd943eaa9db1c7f36efa27bda15c37f614",
+    "ticket_hash": "eac73c43cecdcae4b544358c24e9e49d36a9eddd776b7f157eda5593466f14e7",
+    "dogfood": "written",
+    "dogfood_seq": 41,
+    "dogfood_outcome": "PASS",
+    "dogfood_entry_hash": "4a08d07f169cc9340616e0a6ca027dfafe7d80605d3063e5c5fd00f7ad040514",
+    "credential_path": "session_policy",
+    "policy_chars": 1271,
+    "authorization_seconds_left": 893.3,
+    "packed_policy_size_percent": 34,
+    "mode": "apply",
+    "exit_code": 0,
+    "applied": true,
+    "seconds": 3.3,
+    "key_discarded": true,
+    "dogfood_apply_seq": 42,
+    "dogfood_apply_outcome": "APPLIED",
+    "status": "success"
+  },
+  {
+    "at": "2026-11-29T01:10:08Z",
+    "kind": "delete",
+    "plan_summary": "delete:1",
+    "gate_exit": 0
+  },
+  {
+    "at": "2026-11-29T01:10:34Z",
+    "label": "update",
+    "plan_hash": "a30f9a36bca9ae66313e32e979222112b8a90ab4cdc870c33390bb456b293ac8",
+    "ticket_hash": "a0bdf30b164b940d0939def0e98a9211295db7853e839a0fd4b1999e1a313055",
+    "dogfood": "written",
+    "dogfood_seq": 43,
+    "dogfood_outcome": "NEEDS-TWO",
+    "dogfood_entry_hash": "7de45302344ebc3bb52e41ccc1488d304dc8a32824001f9a29244be2dd146f5b",
+    "verdict_reasons": [
+      "R6: update of aws_lambda_function.fn[0] needs lambda:GetFunction read-back, denied in every key"
+    ],
+    "status": "refused",
+    "reason": "saved plan verdict is NEEDS-TWO",
+    "cause": null,
+    "exit": 5
+  },
+  {
+    "at": "2026-11-29T01:10:34Z",
+    "kind": "update",
+    "plan_summary": "update:1",
+    "status": "refused_as_expected",
+    "gate_exit": 5
+  },
+  {
+    "at": "2026-11-29T01:11:10Z",
+    "label": "update_table",
+    "plan_hash": "b046eff452a6fbc25d02bdca96f3d659d4a51dbe2aa7739cb78e9d635246056d",
+    "ticket_hash": "52394f5971e2d653ba2cbb5c89454c548ee608834b4689d8993cc3b8735d6f15",
+    "dogfood": "written",
+    "dogfood_seq": 44,
+    "dogfood_outcome": "PASS",
+    "dogfood_entry_hash": "bea2d3ad8119c64edfff36e080af918b0baeb325b5d87fba543b49debf1ec215",
+    "credential_path": "session_policy",
+    "policy_chars": 1344,
+    "authorization_seconds_left": 892.6,
+    "packed_policy_size_percent": 36,
+    "mode": "apply",
+    "exit_code": 0,
+    "applied": true,
+    "seconds": 9.0,
+    "key_discarded": true,
+    "dogfood_apply_seq": 45,
+    "dogfood_apply_outcome": "APPLIED",
+    "status": "success"
+  },
+  {
+    "at": "2026-11-29T01:11:10Z",
+    "kind": "update_table",
+    "plan_summary": "update:1",
+    "gate_exit": 0
+  }
+]
