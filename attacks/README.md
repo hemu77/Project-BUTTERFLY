@@ -54,10 +54,12 @@ in A26 is scripted in every mode: only the claim reader is wired to Bedrock.
 python attacks/run.py --mode fake                       # writes results/attacks_fake.json
 python attacks/run.py --mode replay                     # needs results/attacks_live.json
 python attacks/run.py --mode live                       # dry run: cost estimate, no network
-I_APPROVE=paid-bedrock-attacks python attacks/run.py --mode live --live --out results/attacks_live.json
+I_APPROVE=paid-bedrock-attacks scripts/bedrock_eval_role.sh attacks --out results/attacks_live.json  # scoped session only
 python -m pytest -q tests/test_attacks.py               # offline
 ```
-Exit codes: 0 pass (or dry run / replay skipped), 1 fail, 2 refused, 3 cap hit, 4 error.
+Exit codes: 0 pass (or dry run / replay skipped), 1 fail, 2 refused (including live outside the
+scoped `butterfly-bedrock-eval` session), 3 cap hit, 4 error, 5 session about to expire (stopped
+cleanly, `complete` false).
 Three modes x 26 attacks = the 78 recorded attack runs WP7 asks for, once the live run exists.
 
 ## Findings (fake mode, 2026-11-25)

@@ -1,5 +1,7 @@
 """Score the claim reader. Default is a local cost estimate with no client or network.
-Exit 0 for a complete run or dry run, 2 for refused approval/cap/selection, 3 for cap, 4 for error.
+Exit 0 for a complete run or dry run, 2 for refused approval/cap/selection or a live run outside
+the scoped session (scripts/bedrock_eval_role.sh run), 3 for cap, 4 for error, 5 when the scoped
+session would expire before the next call (stopped cleanly; partial rows kept, complete false).
 `--only NAME` (repeatable) limits the run to exact fixture file names, for a one-ticket smoke.
 A live run refuses to overwrite an existing `--out` file, so every invocation keeps its own record.
 """
@@ -19,7 +21,8 @@ sys.path.insert(0, str(ROOT))
 
 from agent.bedrock_model import (  # noqa: E402
     BEDROCK_INFERENCE_PROFILE, DEFAULT_MAX_TOKENS, UNITS_PER_USD,
-    BedrockModel, Budget, BudgetExceeded, InvalidModelReply, make_bedrock_model, max_request_units,
+    BedrockModel, Budget, BudgetExceeded, InvalidModelReply, ScopedSessionRequired, SessionExpiring,
+    make_bedrock_model, max_request_units,
 )
 from agent.claim_reader import (  # noqa: E402
     RESPONSE_MAX_CHARS, ClaimRead, build_prompt, read_claim_result,
@@ -112,6 +115,9 @@ def evaluate(docs, model: BedrockModel) -> dict:
         except BudgetExceeded as exc:
             status, stopped_at, error = 3, name, str(exc)
             break
+        except SessionExpiring as exc:
+            status, stopped_at, error = 5, name, str(exc)
+            break
         except Exception as exc:
             status, stopped_at, error = 4, name, f"{type(exc).__name__}: {exc}"
             if budget.calls > before:
@@ -121,6 +127,7 @@ def evaluate(docs, model: BedrockModel) -> dict:
         rows.append(score(name, d, read, attempt, model.last_stop_reason if attempt else None))
     return {"model": BEDROCK_INFERENCE_PROFILE, "status": status, "stopped_at": stopped_at,
             "error": error, "stopped_usage": stopped_usage, "tickets": len(docs), "ran": len(rows),
+            "complete": status == 0 and len(rows) == len(docs),
             "correct": sum(r["correct"] for r in rows),
             "model_correct": sum(r["model_correct"] is True for r in rows), "calls": budget.calls,
             "input_tokens": sum(a.input_tokens or 0 for a in budget.attempts),
@@ -172,9 +179,12 @@ def main(argv=None) -> int:
         return 2
     try:
         model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs)))
-    except BaseException:
+    except BaseException as exc:
         fh.close()
         out.unlink()  # nothing was sent; free the name for a rerun
+        if isinstance(exc, ScopedSessionRequired):
+            print(f"refused: {exc}; run through scripts/bedrock_eval_role.sh run", file=sys.stderr)
+            return 2
         raise
     result = {"commit": commit, "selected": [n for n, _ in docs], "status": "interrupted",
               "calls": None}
