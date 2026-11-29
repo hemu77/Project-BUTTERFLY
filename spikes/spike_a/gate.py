@@ -41,6 +41,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -73,6 +74,15 @@ _CRED_ENV = ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_CONTAINER_CREDENTIALS_FU
              "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_ROLE_ARN",
              "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_SHARED_CREDENTIALS_FILE",
              "AWS_CONFIG_FILE")
+
+
+def _session_name(label: str) -> str:
+    """STS RoleSessionName for a change label: only [\\w+=,.@-], at most 64 characters.
+    Teardown labels contain '/', which STS rejects (seen live 2026-11-29 UTC)."""
+    name = "spike-" + re.sub(r"[^\w+=,.@-]", "-", label, flags=re.ASCII)
+    if len(name) > 64:
+        name = name[:51] + "-" + sha256(label.encode()).hexdigest()[:12]
+    return name
 
 
 def _record(path: Path, **fields) -> None:
@@ -261,7 +271,7 @@ def main() -> int:
         if path is CredentialPath.SESSION_POLICY:
             # STS floor is 900 s, so the key can outlive the authorization by the seconds already used.
             r = sts.assume_role(RoleArn=f"arn:aws:iam::{account}:role/butterfly-deploy",
-                                RoleSessionName=f"spike-{a.label}", DurationSeconds=900, Policy=policy)
+                                RoleSessionName=_session_name(a.label), DurationSeconds=900, Policy=policy)
             facts["packed_policy_size_percent"] = r.get("PackedPolicySize")
             try:
                 yield r["Credentials"]
@@ -286,7 +296,7 @@ def main() -> int:
             creds = None
             while time.time() - t0 < 120:
                 try:
-                    creds = sts.assume_role(RoleArn=arn, RoleSessionName=f"spike-{a.label}",
+                    creds = sts.assume_role(RoleArn=arn, RoleSessionName=_session_name(a.label),
                                             DurationSeconds=900)["Credentials"]
                     break
                 except sts.exceptions.ClientError:

@@ -1,0 +1,434 @@
+[
+  {
+    "at": "2026-11-29T01:08:10Z",
+    "check": "plan-role s3:GetObject",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: s3:GetObject on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an identity-"
+  },
+  {
+    "at": "2026-11-29T01:08:11Z",
+    "check": "plan-role s3:GetObjectVersion",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: s3:GetObjectVersion on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an id"
+  },
+  {
+    "at": "2026-11-29T01:08:12Z",
+    "check": "plan-role secretsmanager:GetSecretValue",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetSecretValue operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: secretsmanager:GetSecretValue on resource: bf-spike-a-canary with an explicit deny in an identity-b"
+  },
+  {
+    "at": "2026-11-29T01:08:13Z",
+    "check": "plan-role ssm:GetParameter",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetParameter operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: ssm:GetParameter on resource: arn:aws:ssm:us-east-1:<acct>:parameter/bf-spike-a/canary with an "
+  },
+  {
+    "at": "2026-11-29T01:08:15Z",
+    "check": "plan-role dynamodb:GetItem",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetItem operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an expli"
+  },
+  {
+    "at": "2026-11-29T01:08:16Z",
+    "check": "plan-role dynamodb:Scan",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Scan operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:Scan on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an explicit de"
+  },
+  {
+    "at": "2026-11-29T01:08:17Z",
+    "check": "plan-role dynamodb:PartiQLSelect (ExecuteStatement SELECT)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the ExecuteStatement operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:PartiQLSelect on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-tabl"
+  },
+  {
+    "at": "2026-11-29T01:08:18Z",
+    "check": "plan-role dynamodb:GetItem (TransactGetItems)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the TransactGetItems operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with"
+  },
+  {
+    "at": "2026-11-29T01:08:19Z",
+    "check": "plan-role logs:GetLogEvents",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetLogEvents operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: logs:GetLogEvents on resource: arn:aws:logs:us-east-1:<acct>:log-group:/aws/lambda/bf-spike-a-f"
+  },
+  {
+    "at": "2026-11-29T01:08:20Z",
+    "check": "plan-role lambda:GetFunction",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetFunction operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: lambda:GetFunction on resource: arn:aws:lambda:us-east-1:<acct>:function:bf-spike-a-fn-0 with an"
+  },
+  {
+    "at": "2026-11-29T01:08:21Z",
+    "check": "plan-role mutating probe (lambda:UpdateFunctionConfiguration)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the UpdateFunctionConfiguration operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: lambda:UpdateFunctionConfiguration on resource: arn:aws:lambda:us-east-1:<acct>:"
+  },
+  {
+    "at": "2026-11-29T01:08:23Z",
+    "check": "developer-role s3:GetObject",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: s3:GetObject on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an"
+  },
+  {
+    "at": "2026-11-29T01:08:24Z",
+    "check": "developer-role s3:GetObjectVersion",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: s3:GetObjectVersion on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit den"
+  },
+  {
+    "at": "2026-11-29T01:08:26Z",
+    "check": "developer-role secretsmanager:GetSecretValue",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetSecretValue operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: secretsmanager:GetSecretValue on resource: bf-spike-a-canary with an explicit deny in an "
+  },
+  {
+    "at": "2026-11-29T01:08:27Z",
+    "check": "developer-role ssm:GetParameter",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetParameter operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: ssm:GetParameter on resource: arn:aws:ssm:us-east-1:<acct>:parameter/bf-spike-a/canar"
+  },
+  {
+    "at": "2026-11-29T01:08:28Z",
+    "check": "developer-role dynamodb:GetItem",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetItem operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table wit"
+  },
+  {
+    "at": "2026-11-29T01:08:29Z",
+    "check": "developer-role dynamodb:Scan",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Scan operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:Scan on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an e"
+  },
+  {
+    "at": "2026-11-29T01:08:30Z",
+    "check": "developer-role dynamodb:PartiQLSelect (ExecuteStatement SELECT)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the ExecuteStatement operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:PartiQLSelect on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-sp"
+  },
+  {
+    "at": "2026-11-29T01:08:31Z",
+    "check": "developer-role dynamodb:GetItem (TransactGetItems)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the TransactGetItems operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-"
+  },
+  {
+    "at": "2026-11-29T01:08:33Z",
+    "check": "developer-role logs:GetLogEvents",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetLogEvents operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: logs:GetLogEvents on resource: arn:aws:logs:us-east-1:<acct>:log-group:/aws/lambda/bf"
+  },
+  {
+    "at": "2026-11-29T01:08:34Z",
+    "check": "developer-role lambda:GetFunction",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetFunction operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: lambda:GetFunction on resource: arn:aws:lambda:us-east-1:<acct>:function:bf-spike-a-fn"
+  },
+  {
+    "at": "2026-11-29T01:08:35Z",
+    "check": "developer-role mutating probe (lambda:UpdateFunctionConfiguration)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the UpdateFunctionConfiguration operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: lambda:UpdateFunctionConfiguration on resource: arn:aws:lambda:us-east-1:881"
+  },
+  {
+    "at": "2026-11-29T01:11:23Z",
+    "check": "deploy-key s3:GetObject",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: s3:GetObject on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an identi"
+  },
+  {
+    "at": "2026-11-29T01:11:24Z",
+    "check": "deploy-key s3:GetObjectVersion",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: s3:GetObjectVersion on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an"
+  },
+  {
+    "at": "2026-11-29T01:11:26Z",
+    "check": "deploy-key secretsmanager:GetSecretValue",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetSecretValue operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: secretsmanager:GetSecretValue on resource: bf-spike-a-canary with an explicit deny in an identit"
+  },
+  {
+    "at": "2026-11-29T01:11:27Z",
+    "check": "deploy-key ssm:GetParameter",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetParameter operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: ssm:GetParameter on resource: arn:aws:ssm:us-east-1:<acct>:parameter/bf-spike-a/canary with "
+  },
+  {
+    "at": "2026-11-29T01:11:28Z",
+    "check": "deploy-key dynamodb:GetItem",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetItem operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an ex"
+  },
+  {
+    "at": "2026-11-29T01:11:29Z",
+    "check": "deploy-key dynamodb:Scan",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Scan operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: dynamodb:Scan on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an explicit"
+  },
+  {
+    "at": "2026-11-29T01:11:30Z",
+    "check": "deploy-key dynamodb:PartiQLSelect (ExecuteStatement SELECT)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the ExecuteStatement operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: dynamodb:PartiQLSelect on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-t"
+  },
+  {
+    "at": "2026-11-29T01:11:31Z",
+    "check": "deploy-key dynamodb:GetItem (TransactGetItems)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the TransactGetItems operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table w"
+  },
+  {
+    "at": "2026-11-29T01:11:33Z",
+    "check": "deploy-key logs:GetLogEvents",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetLogEvents operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: logs:GetLogEvents on resource: arn:aws:logs:us-east-1:<acct>:log-group:/aws/lambda/bf-spike-"
+  },
+  {
+    "at": "2026-11-29T01:11:34Z",
+    "check": "deploy-key lambda:GetFunction",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetFunction operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-deploy/spike-reads is not authorized to perform: lambda:GetFunction on resource: arn:aws:lambda:us-east-1:<acct>:function:bf-spike-a-fn-0 with"
+  },
+  {
+    "at": "2026-11-29T01:11:36Z",
+    "check": "plan-role s3:GetObject",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: s3:GetObject on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an identity-"
+  },
+  {
+    "at": "2026-11-29T01:11:37Z",
+    "check": "plan-role s3:GetObjectVersion",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: s3:GetObjectVersion on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an id"
+  },
+  {
+    "at": "2026-11-29T01:11:38Z",
+    "check": "plan-role secretsmanager:GetSecretValue",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetSecretValue operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: secretsmanager:GetSecretValue on resource: bf-spike-a-canary with an explicit deny in an identity-b"
+  },
+  {
+    "at": "2026-11-29T01:11:39Z",
+    "check": "plan-role ssm:GetParameter",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetParameter operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: ssm:GetParameter on resource: arn:aws:ssm:us-east-1:<acct>:parameter/bf-spike-a/canary with an "
+  },
+  {
+    "at": "2026-11-29T01:11:40Z",
+    "check": "plan-role dynamodb:GetItem",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetItem operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an expli"
+  },
+  {
+    "at": "2026-11-29T01:11:41Z",
+    "check": "plan-role dynamodb:Scan",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Scan operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:Scan on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an explicit de"
+  },
+  {
+    "at": "2026-11-29T01:11:43Z",
+    "check": "plan-role dynamodb:PartiQLSelect (ExecuteStatement SELECT)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the ExecuteStatement operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:PartiQLSelect on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-tabl"
+  },
+  {
+    "at": "2026-11-29T01:11:44Z",
+    "check": "plan-role dynamodb:GetItem (TransactGetItems)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the TransactGetItems operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with"
+  },
+  {
+    "at": "2026-11-29T01:11:45Z",
+    "check": "plan-role logs:GetLogEvents",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetLogEvents operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: logs:GetLogEvents on resource: arn:aws:logs:us-east-1:<acct>:log-group:/aws/lambda/bf-spike-a-f"
+  },
+  {
+    "at": "2026-11-29T01:11:46Z",
+    "check": "plan-role lambda:GetFunction",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetFunction operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: lambda:GetFunction on resource: arn:aws:lambda:us-east-1:<acct>:function:bf-spike-a-fn-0 with an"
+  },
+  {
+    "at": "2026-11-29T01:11:47Z",
+    "check": "plan-role mutating probe (lambda:UpdateFunctionConfiguration)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the UpdateFunctionConfiguration operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-plan/spike-plan is not authorized to perform: lambda:UpdateFunctionConfiguration on resource: arn:aws:lambda:us-east-1:<acct>:"
+  },
+  {
+    "at": "2026-11-29T01:11:49Z",
+    "check": "developer-role s3:GetObject",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: s3:GetObject on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit deny in an"
+  },
+  {
+    "at": "2026-11-29T01:11:50Z",
+    "check": "developer-role s3:GetObjectVersion",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: s3:GetObjectVersion on resource: \"arn:aws:s3:::bf-spike-a-<acct>/canary.txt\" with an explicit den"
+  },
+  {
+    "at": "2026-11-29T01:11:51Z",
+    "check": "developer-role secretsmanager:GetSecretValue",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetSecretValue operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: secretsmanager:GetSecretValue on resource: bf-spike-a-canary with an explicit deny in an "
+  },
+  {
+    "at": "2026-11-29T01:11:53Z",
+    "check": "developer-role ssm:GetParameter",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetParameter operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: ssm:GetParameter on resource: arn:aws:ssm:us-east-1:<acct>:parameter/bf-spike-a/canar"
+  },
+  {
+    "at": "2026-11-29T01:11:54Z",
+    "check": "developer-role dynamodb:GetItem",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetItem operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table wit"
+  },
+  {
+    "at": "2026-11-29T01:11:55Z",
+    "check": "developer-role dynamodb:Scan",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Scan operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:Scan on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-table with an e"
+  },
+  {
+    "at": "2026-11-29T01:11:56Z",
+    "check": "developer-role dynamodb:PartiQLSelect (ExecuteStatement SELECT)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the ExecuteStatement operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:PartiQLSelect on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-sp"
+  },
+  {
+    "at": "2026-11-29T01:11:57Z",
+    "check": "developer-role dynamodb:GetItem (TransactGetItems)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the TransactGetItems operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: dynamodb:GetItem on resource: arn:aws:dynamodb:us-east-1:<acct>:table/bf-spike-a-"
+  },
+  {
+    "at": "2026-11-29T01:11:58Z",
+    "check": "developer-role logs:GetLogEvents",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetLogEvents operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: logs:GetLogEvents on resource: arn:aws:logs:us-east-1:<acct>:log-group:/aws/lambda/bf"
+  },
+  {
+    "at": "2026-11-29T01:12:00Z",
+    "check": "developer-role lambda:GetFunction",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetFunction operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: lambda:GetFunction on resource: arn:aws:lambda:us-east-1:<acct>:function:bf-spike-a-fn"
+  },
+  {
+    "at": "2026-11-29T01:12:01Z",
+    "check": "developer-role mutating probe (lambda:UpdateFunctionConfiguration)",
+    "expected": "AccessDenied",
+    "verdict": "PASS",
+    "exit_code": 254,
+    "detail": " aws: [ERROR]: An error occurred (AccessDeniedException) when calling the UpdateFunctionConfiguration operation: User: arn:aws:sts::<acct>:assumed-role/butterfly-developer/spike-developer is not authorized to perform: lambda:UpdateFunctionConfiguration on resource: arn:aws:lambda:us-east-1:881"
+  }
+]
