@@ -146,8 +146,9 @@ message.
 - Retention is 35 days, to cover judging. After that, the bucket policy still protects entries.
 - Lambda **updates** are not used: the provider's post-update read calls `lambda:GetFunction`,
   which every key denies (FAILURES.md 2026-11-22, open). The table tag updates and the table
-  deletes have not run live yet. Their read-backs need only the configuration reads the key grants,
-  but a live failure stops the run and goes in FAILURES.md.
+  deletes ran live on 2026-11-29 (`DOGFOOD.md`, `results/live_2026-11-29/`). The first table tag
+  update came back UNKNOWN on a lookup bug, fixed and re-run (FAILURES.md 2026-11-29). A live
+  failure stops the run and goes in FAILURES.md.
 - The canary create (`setup`) and the final `teardown` run outside Butterfly: v1 cannot create,
   and the last function, table and security group sit at their group floor (`min_capacity=1`), or
   have no backup lookup (security group). `teardown` needs its own approval phrase and prints why.

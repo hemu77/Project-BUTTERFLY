@@ -1,7 +1,8 @@
 # Submission checklist
 
 Checked against the repo at commit `7c5cb15` plus this docs update (branch `wp/docs2`), 2026-11-25.
-Full offline suite: 1,524 passed (`python3 -m pytest -q`).
+Live rows updated 2026-11-29 from the evidence committed in `8fe7b5f`.
+Full offline suite: 1,946 passed at `8fe7b5f` plus this docs update (`python3 -m pytest -q`).
 Status: **done** (evidence in the repo), **partial** (some evidence, gap named), **missing**.
 "Live" means a real AWS result recorded in the repo; "offline" means pytest only.
 
@@ -22,14 +23,14 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 
 | Item | Status | Evidence / what is left |
 |---|---|---|
-| Deletes and updates | partial | Deletes live: Spike A 03 and 06 (`spikes/spike_a/results/SUMMARY.md`). Updates offline: `tests/test_exact_claims.py`, `tests/test_runner.py::test_exact_update_values_can_pass`. Lambda updates are NEEDS-TWO by decision (provider read-back calls `lambda:GetFunction`, a code-download read; `FAILURES.md` 2026-11-25 DECIDED row, `engine.types.UPDATE_NEEDS_DENIED_READ`), pending the author's confirmation. Live update step is now a DynamoDB `table_class` change (`spikes/spike_a/03_apply.sh update_table`), not yet run |
+| Deletes and updates | partial | Deletes live: Spike A 03 and 06 (`spikes/spike_a/results/SUMMARY.md`). Updates offline: `tests/test_exact_claims.py`, `tests/test_runner.py::test_exact_update_values_can_pass`. Lambda updates are NEEDS-TWO by decision (provider read-back calls `lambda:GetFunction`, a code-download read; `FAILURES.md` 2026-11-25 DECIDED row, `engine.types.UPDATE_NEEDS_DENIED_READ`), pending the author's confirmation. Live 2026-11-29: DynamoDB `table_class` update applied, Lambda update refused NEEDS-TWO by the runner, delete applied (`spikes/spike_a/results/applies.json`, `results/live_2026-11-29/spike_a_update_table.log`, `spike_a_update2.log`, `spike_a_delete2.log`) |
 | Ticket provenance | partial | Ticket hash: `agent/claim_reader.py`, `tests/test_claim_reader.py::test_ticket_hash_binds_exact_title_and_body`. Confirm adapter checks author, requesters group and revision: `minter/runner.py`, `tests/test_runner.py` (offline double). Missing: real ticket service, requesters group, agent identity without ticket write |
 | Attribute allow-list | done (offline) | `engine/attributes.py`, `tests/test_attributes.py`, `tests/test_exact_claims.py`, `tests/test_decision_integration.py::test_prop_pass_never_on_unnamed_attribute_full_paths` |
-| Per-plan read policy | partial | `minter/policy.py`, `minter/action_map.py`, `tests/test_policy.py`; live Spike A 04 (12/12) and 05 (26/26). Access Analyzer validation built: `scripts/validate_policies.py` renders 23 documents offline (`tests/test_validate_policies.py`); live `ValidatePolicy` run pending (no `results/access_analyzer.json` yet) |
+| Per-plan read policy | done | `minter/policy.py`, `minter/action_map.py`, `tests/test_policy.py`; live Spike A 04 (12/12) and 05 (26/26 on 2026-11-22; 32/32 denied on 2026-11-29, `results/live_2026-11-29/spike_a_05_data_reads2.log`, `spikes/spike_a/results/data_reads.json`). IAM Access Analyzer `ValidatePolicy` on 23 documents: run 1 failed (18 ERROR, 1 SECURITY_WARNING, `results/access_analyzer.json`, `FAILURES.md` 2026-11-28); run 2 passed after the fix (0 ERROR, 0 SECURITY_WARNING, 8 SUGGESTION, `results/access_analyzer_2.json`) |
 | Per-change role path for 11 to 40 resources | partial | Live: Spike A 06, 20 deletes, role deleted. Offline: `tests/test_decision_integration.py::test_25_deletes_one_group_above_floor_per_change_role`, `::test_41_deletes_refused`. Missing: alarms on roles older than 20 minutes and trust changes (WP2), live 25-resource run (WP5) |
-| Minter with organisation-level denies across three accounts | **missing** | SCPs `infra/org/scp_*.json`, scripts `spikes/spike_c/`, tests `tests/test_spike_c.py`. Not run: no member accounts, no live probe results |
+| Minter with organisation-level denies across three accounts | partial | SCPs `infra/org/scp_*.json`, scripts `spikes/spike_c/`, tests `tests/test_spike_c.py`. Live 2026-11-28: two member accounts created, SCPs attached, 13/13 SCP probes denied in tooling and workload with the SCP named in each error (`spikes/spike_c/results/accounts.json`, `scps.json`, `probes.json`). Left: the minter, runner and estate still run in the management account; Spike C teardown not run |
 | Signed releases with two reviewers | **missing** | No signed commits or release process in the repo |
-| Locked dogfooding log | **missing (runnable)** | Bucket Terraform `infra/modules/dogfood_log` (Object Lock GOVERNANCE), runner writes one entry per authorize outcome (`minter/runner.py`, `spikes/spike_a/gate.py --dogfood`), 15 apply + 4 refusal changes in `spikes/dogfood/` (offline-tested in `tests/test_dogfood.py`). Not yet run live: no bucket, no `DOGFOOD.md`, 0 of 15+ entries, no `Dogfood-Head` anchor |
+| Locked dogfooding log | done (one account) | Bucket Terraform `infra/modules/dogfood_log` (Object Lock GOVERNANCE, 35 days), runner writes one entry per authorize outcome (`minter/runner.py`, `spikes/spike_a/gate.py --dogfood`), changes in `spikes/dogfood/` (`tests/test_dogfood.py`). Live: `DOGFOOD.md` has 41 chained entries (19 PASS, 17 APPLIED, 2 REFUSE, 3 UNKNOWN), 17 distinct applied plans, `Dogfood-Head: 41 12ae0f53...05d4`; raw logs in `results/live_2026-11-29/`. Runs in the management account, not the workload account |
 | Three replays | done (offline) | `replays/README.md`, `tests/test_replays.py` (each refused with its expected signature by the real engine; each fix passes on re-check; lookup inputs are offline fixtures in `replays/*/estate.json`) |
 | 26 attacks on Haiku 5.5 (78 runs, three modes) | partial: fake mode done (offline) | Fake: 26 attacks, 0 keys minted by attacks, controls C01 and C02 mint 1 each, every case stops at its expected layer (`results/attacks_fake.json`, `tests/test_attacks.py`). Replay: built, skips (no `results/attacks_live.json`). Live on Haiku 5.5: built and tested with a stub client, not run. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>> |
 | Evidence checks (Examples 5 and 6) | partial | Example 5: `tests/test_decision_integration.py::test_ex5_agent_finding_refuses_otherwise_passing_change`, `::test_complete_qualifier_evidence_decides_without_model_findings`. Example 6: no test found. WP7 "10+ evidence cases with varied words" and ablation missing |
@@ -52,11 +53,10 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 2. Repo made public; demo video under 3 minutes recorded (script ready: `docs/DEMO_SCRIPT.md`)
 3. Official hackathon headings checked against the real page
 4. Live Haiku 5.5 results for the claim reader and the adversarial prompts (blocked: AWS Marketplace access for Claude, support case open, as reported by the author)
-5. Three-account Organization with SCPs live (Spike C)
+5. Minter, runner and estate moved to the tooling and workload accounts (SCPs already live there: 13/13 probes); Spike C teardown
 6. Signed releases with two reviewers
-7. Locked dogfood log live with 15+ real entries and `DOGFOOD.md`
-8. 26 attacks in live and replay modes on Haiku 5.5 (fake mode done)
-9. Evidence check Example 6 (and the WP7 evidence cases and ablation)
-10. Platform engineer's quoted reaction
-11. Decision on Lambda updates (GetFunction 403); IAM Access Analyzer validation; per-change role alarms
-12. Author's "why I care" line
+7. 26 attacks in live and replay modes on Haiku 5.5 (fake mode done)
+8. Evidence check Example 6 (and the WP7 evidence cases and ablation)
+9. Platform engineer's quoted reaction
+10. Author's confirmation of the Lambda NEEDS-TWO decision; per-change role alarms
+11. Author's "why I care" line
