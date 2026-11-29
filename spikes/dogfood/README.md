@@ -152,6 +152,10 @@ message.
 - The canary create (`setup`) and the final `teardown` run outside Butterfly: v1 cannot create,
   and the last function, table and security group sit at their group floor (`min_capacity=1`), or
   have no backup lookup (security group). `teardown` needs its own approval phrase and prints why.
+  Done on 2026-11-29: the gated deletes, then `teardown` destroyed the last 3 canaries (fn-11, tbl-1,
+  sg-0) with the author's approval (`results/live_2026-11-29/dogfood_teardown_outside.log`). The
+  operator's follow-up AWS check found no `bf-dogfood` functions, tables or security groups left
+  (an observation, not in a log file).
 - If the runner refuses at apply time after a PASS (for example, evidence expired), no key is
   issued and no apply entry is written: the PASS stands alone and is not counted.
 - Spike A's probe steps (04, 05) run with `DOGFOOD=off`: a probe tests a key and is not a change,
