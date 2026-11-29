@@ -311,14 +311,14 @@ class Boto3Estate:
 
     def dependents(self, arn: str) -> tuple[str, ...]:
         found: set[str] = set()
+        is_table = arn.startswith("arn:aws:dynamodb:") and ":table/" in arn and "/stream/" not in arn
         if ":function:" in arn and arn.startswith("arn:aws:lambda"):
-            kw = {"FunctionName": arn}
-            field = "EventSourceArn"  # what feeds this function
-        else:
-            kw = {"EventSourceArn": arn}
-            field = "FunctionArn"  # functions consuming this source
-        self._mappings(kw, field, found)
-        if arn.startswith("arn:aws:dynamodb:") and ":table/" in arn and "/stream/" not in arn:
+            self._mappings({"FunctionName": arn}, "EventSourceArn", found)  # what feeds this function
+        elif not is_table:
+            # Lambda rejects a table ARN here (InvalidParameterValueException, seen live 2026-11-29 UTC);
+            # tables are covered below through their stream ARNs.
+            self._mappings({"EventSourceArn": arn}, "FunctionArn", found)  # functions consuming this source
+        if is_table:
             # Lambda mappings on DynamoDB are keyed by the STREAM ARN, never the table ARN, and a
             # table can also feed Kinesis Data Streams. Any failure here propagates -> missing.
             table = arn.split(":table/", 1)[1].split("/", 1)[0]
