@@ -6,7 +6,7 @@ import pytest
 
 from spikes.spike_a import gate
 
-STS_SESSION_NAME = re.compile(r"[\w+=,.@-]{2,64}")
+STS_SESSION_NAME = re.compile(r"[\w+=,.@-]{2,64}", re.ASCII)
 
 
 @pytest.mark.parametrize("label", [
@@ -14,6 +14,9 @@ STS_SESSION_NAME = re.compile(r"[\w+=,.@-]{2,64}")
     "dogfood-15-tag-tbl-0-note-v2",
     "a" * 200,
     "x y:z/é",
+    "",
+    "b" * 58,
+    "b" * 59,
 ])
 def test_session_name_is_valid_for_sts(label):
     name = gate._session_name(label)
