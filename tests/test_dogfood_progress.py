@@ -47,7 +47,7 @@ terraform() {
   shift
   echo "terraform $*" >> "$FIXTURE/calls"
   case "$1" in
-    init|state|apply) return 0 ;;
+    init|state|apply|destroy) return 0 ;;
     plan)
       case " $* " in *" -out="*) return 2 ;; esac
       return "$DRIFT"
@@ -75,8 +75,8 @@ python3() {
     calls = tmp_path / "calls"
     calls.touch()
 
-    def run(command, *, drift=0, list_rc=0):
-        env = dict(os.environ, FIXTURE=str(tmp_path), I_APPROVE="run-dogfood-changes",
+    def run(command, *, drift=0, list_rc=0, approve="run-dogfood-changes"):
+        env = dict(os.environ, FIXTURE=str(tmp_path), I_APPROVE=approve,
                    DRIFT=str(drift), LIST_RC=str(list_rc))
         env.pop("DOGFOOD_RESET", None)
         return subprocess.run(["bash", str(dog / "run_changes.sh"), command], env=env,
@@ -153,3 +153,15 @@ python3() {
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
     assert "--expect-needs-two" in (tmp_path / "gate-args").read_text().splitlines()
+
+
+def test_outside_teardown_initialises_terraform_before_destroy(dogfood):
+    """Live 2026-11-29 UTC: after CloudShell restarted, /tmp's plugin cache was gone and
+    `teardown` (the only step without `tf init`) failed with "Required plugins are not installed"."""
+    run, _, calls = dogfood
+    r = run("teardown", approve="destroy-dogfood-canaries-outside-butterfly")
+    assert r.returncode == 0, r.stderr
+    lines = calls.read_text().splitlines()
+    assert any(l.startswith("terraform destroy") for l in lines)
+    first_destroy = next(i for i, l in enumerate(lines) if l.startswith("terraform destroy"))
+    assert any(l.startswith("terraform init") for l in lines[:first_destroy])

@@ -269,6 +269,7 @@ case "$CMD" in
   teardown)
     echo "$OUTSIDE_WHY"
     echo "== destroying the remaining canaries OUTSIDE Butterfly (the log bucket is untouched)"
+    tf init -input=false >/dev/null # the plugin cache is in /tmp, which a CloudShell restart empties
     tf_vars "$CHANGES" 00-setup
     tf destroy -input=false -auto-approve "${TFV[@]}"
     ;;
