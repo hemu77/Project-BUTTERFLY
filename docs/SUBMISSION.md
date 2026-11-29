@@ -107,7 +107,7 @@ first paid run is still pending (`docs/PAID_RUN_RUNBOOK.md`). <<PENDING: live Ha
 | 11 to 40 resources use a per-change role; over 40 refuse | `engine/types.py` thresholds in code; `minter/policy.py::credential_path_for` | live: Spike A step 06, 20 deletes under a per-change role, role deleted; offline: `tests/test_decision_integration.py::test_41_deletes_refused` |
 | UNKNOWN on missing lookup or bad plan | `engine/comparator.py`, `engine/effect.py` | offline: `tests/test_decision_integration.py::test_any_missing_mandatory_lookup_unknown`, `tests/test_effect.py::test_malformed_never_raises_and_is_unknown` |
 | Plan or ticket edited after confirmation; single use | `minter/runner.py` binds binary plan SHA-256, ticket revision and a single-use record | offline: `tests/test_runner.py::test_cannot_authorize_without_confirmed_passing_plan`, `::test_consume_commits_before_credential_callback_and_cannot_be_reauthorized` |
-| Locked log of every change | `minter/ledger.py` hash chain on S3 Object Lock, head anchor | offline: `tests/test_ledger.py`; live: 41 entries as exported (head 41), 17 distinct applied plans ([DOGFOOD.md](../DOGFOOD.md)); later Spike A re-run entries (seq 41 on) are in the log but not yet exported |
+| Locked log of every change | `minter/ledger.py` hash chain on S3 Object Lock, head anchor | offline: `tests/test_ledger.py`; live: 46 entries as exported (head 46, including the Spike A re-run entries), 19 distinct applied plans ([DOGFOOD.md](../DOGFOOD.md)) |
 | Tool-call denial in the agent | AgentCore `before_tool_call` hook (`spikes/spike_b/lambda/hook.py`); Gateway Cedar policy | **prepared** (Spike B not run). Whether Gateway Cedar applies to harness calls is not known yet |
 
 ## 4. Adversarial prompts
@@ -309,7 +309,7 @@ Summaries are from each product's public documentation, not from our own testing
   moved there yet.
 - **Not connected yet.** The runner's credential issuer, ticket service, requesters group check and
   hosted authorization store are offline doubles (`minter/README.md`).
-- **Locked log in one account.** The Object Lock bucket is live in the management account, with 41
+- **Locked log in one account.** The Object Lock bucket is live in the management account, with 46
   chained entries exported to `DOGFOOD.md`. The configured GOVERNANCE retention is 35 days.
   An independent anchor verifies entries through its recorded head. Removing the entire suffix
   after the last published anchor can leave a chain that still verifies.

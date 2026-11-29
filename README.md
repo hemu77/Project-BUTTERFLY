@@ -70,7 +70,7 @@ written and tested offline, not run.
 | Claim reader and attacks on live Haiku 5.5 | not run. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>> | `scripts/eval_claims.py`, `attacks/run.py --mode live` |
 | AgentCore managed harness agent | prepared, not run | `spikes/spike_b/`, `tests/test_spike_b.py` |
 | Three accounts with SCPs | live: member accounts created, SCPs attached, 13/13 SCP probes denied. Minter, runner and estate still in the management account | `spikes/spike_c/results/probes.json`, `infra/org/`, `tests/test_spike_c.py` |
-| Locked dogfood log | live, one account: 41 entries as exported (head 41), 17 distinct applied plans; later Spike A re-run entries (seq 41 on) are in the log but not yet exported | [DOGFOOD.md](DOGFOOD.md), `results/live_2026-11-29/` |
+| Locked dogfood log | live, one account: 46 entries as exported (head 46, including the Spike A re-run entries), 19 distinct applied plans; canaries torn down 2026-11-29 | [DOGFOOD.md](DOGFOOD.md), `results/live_2026-11-29/` |
 | Public repo, screenshot, video | missing; video script ready | `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md` |
 
 Known limits, stated plainly: grounding is literal, so a value written in the author's own ticket
