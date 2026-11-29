@@ -1,0 +1,37 @@
+WARNING: DOGFOOD=off: gate run 'reads' is NOT written to the locked dogfood log
+WARNING: --no-dogfood: gate run reads is NOT written to the locked dogfood log
+PASS  denied   deploy-key s3:GetObject
+PASS  denied   deploy-key s3:GetObjectVersion
+PASS  denied   deploy-key secretsmanager:GetSecretValue
+PASS  denied   deploy-key ssm:GetParameter
+PASS  denied   deploy-key dynamodb:GetItem
+PASS  denied   deploy-key dynamodb:Scan
+PASS  denied   deploy-key dynamodb:PartiQLSelect (ExecuteStatement SELECT)
+PASS  denied   deploy-key dynamodb:GetItem (TransactGetItems)
+PASS  denied   deploy-key logs:GetLogEvents
+PASS  denied   deploy-key lambda:GetFunction
+All checks passed.
+{"label": "reads", "plan_hash": "b046eff452a6fbc25d02bdca96f3d659d4a51dbe2aa7739cb78e9d635246056d", "ticket_hash": "52394f5971e2d653ba2cbb5c89454c548ee608834b4689d8993cc3b8735d6f15", "dogfood": "off", "credential_path": "session_policy", "policy_chars": 1344, "authorization_seconds_left": 897.3, "packed_policy_size_percent": 36, "mode": "probe", "exit_code": 0, "seconds": 11.7, "key_discarded": true}
+PASS  denied   plan-role s3:GetObject
+PASS  denied   plan-role s3:GetObjectVersion
+PASS  denied   plan-role secretsmanager:GetSecretValue
+PASS  denied   plan-role ssm:GetParameter
+PASS  denied   plan-role dynamodb:GetItem
+PASS  denied   plan-role dynamodb:Scan
+PASS  denied   plan-role dynamodb:PartiQLSelect (ExecuteStatement SELECT)
+PASS  denied   plan-role dynamodb:GetItem (TransactGetItems)
+PASS  denied   plan-role logs:GetLogEvents
+PASS  denied   plan-role lambda:GetFunction
+PASS  denied   plan-role mutating probe (lambda:UpdateFunctionConfiguration)
+PASS  denied   developer-role s3:GetObject
+PASS  denied   developer-role s3:GetObjectVersion
+PASS  denied   developer-role secretsmanager:GetSecretValue
+PASS  denied   developer-role ssm:GetParameter
+PASS  denied   developer-role dynamodb:GetItem
+PASS  denied   developer-role dynamodb:Scan
+PASS  denied   developer-role dynamodb:PartiQLSelect (ExecuteStatement SELECT)
+PASS  denied   developer-role dynamodb:GetItem (TransactGetItems)
+PASS  denied   developer-role logs:GetLogEvents
+PASS  denied   developer-role lambda:GetFunction
+PASS  denied   developer-role mutating probe (lambda:UpdateFunctionConfiguration)
+All checks passed.

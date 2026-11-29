@@ -4,7 +4,9 @@ This folder covers the SCP part of Spike C. The other Spike C items are not cove
 Anthropic use-case form, the first message to Haiku 5.5 and GPT-6 Luna, budget alerts, and the
 coding agent's GitHub identity.
 
-Nothing here has been run against AWS. A human runs each step in AWS CloudShell (us-east-1),
+Steps 1 to 3 ran on 2026-11-28: two member accounts created, both SCPs attached, and 13/13 probes
+denied with the SCP named in each error (`results/accounts.json`, `results/scps.json`,
+`results/probes.json`). Step 4 (teardown) has not run. A human runs each step in AWS CloudShell (us-east-1),
 signed in to the management account. Use an IAM user or an IAM Identity Center role, never
 the root user.
 

@@ -1,0 +1,246 @@
+log bucket ok: butterfly-dogfood-881490115211 (Object Lock GOVERNANCE 35 days, versioning Enabled)
+skip 01-refuse-wrong-env (refused)
+skip 02-refuse-over-select (refused)
+skip 03-needs-two-protected-tag (refused)
+skip 04-unknown-sg-delete (refused)
+skip 05-delete-fn-00 (applied)
+skip 06-delete-fn-01 (applied)
+skip 07-delete-fn-02 (applied)
+skip 08-delete-fn-03 (applied)
+skip 09-delete-fn-04 (applied)
+skip 10-delete-fn-05 (applied)
+skip 11-delete-fn-06 (applied)
+skip 12-delete-fn-07 (applied)
+skip 13-delete-fn-08 (applied)
+skip 14-delete-fn-09 (applied)
+== 15-tag-tbl-0-note-v2 (expect apply)
+[0m[1maws_lambda_function.fn["10"]: Refreshing state... [id=bf-dogfood-fn-10][0m
+[0m[1maws_dynamodb_table.t["0"]: Refreshing state... [id=bf-dogfood-tbl-0][0m
+[0m[1maws_dynamodb_table.t["1"]: Refreshing state... [id=bf-dogfood-tbl-1][0m
+[0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
+[0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
+[0m[1maws_dynamodb_table.t["2"]: Refreshing state... [id=bf-dogfood-tbl-2][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [33m~[0m update in-place[0m
+
+Terraform will perform the following actions:
+
+[1m  # aws_dynamodb_table.t["0"][0m will be updated in-place
+[0m  [33m~[0m[0m resource "aws_dynamodb_table" "t" {
+        id                          = "bf-dogfood-tbl-0"
+        name                        = "bf-dogfood-tbl-0"
+      [33m~[0m[0m tags                        = {
+            "env"          = "test"
+            "group"        = "dogfood-tbl"
+            "min_capacity" = "1"
+          [33m~[0m[0m "note"         = "v1" [33m->[0m[0m "v2"
+            "role"         = "worker"
+        }
+      [33m~[0m[0m tags_all                    = {
+          [33m~[0m[0m "note"              = "v1" [33m->[0m[0m "v2"
+            [90m# (5 unchanged elements hidden)[0m[0m
+        }
+        [90m# (11 unchanged attributes hidden)[0m[0m
+
+        [90m# (3 unchanged blocks hidden)[0m[0m
+    }
+
+[1mPlan:[0m 0 to add, 1 to change, 0 to destroy.
+[0m[0m[1maws_dynamodb_table.t["0"]: Modifying... [id=bf-dogfood-tbl-0][0m[0m
+[0m[1maws_dynamodb_table.t["0"]: Modifications complete after 5s [id=bf-dogfood-tbl-0][0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+[0m{"label": "dogfood-15-tag-tbl-0-note-v2", "plan_hash": "1b8f42f12ebab41eead8783cd00cbf9190e9a1c6db6b5352cd18dfc23f66c365", "ticket_hash": "6998ab74d9bd070a40bcd78cc153c52703d3d0241a0f21075be00a50ccbfadec", "dogfood": "written", "dogfood_seq": 25, "dogfood_outcome": "PASS", "dogfood_entry_hash": "d17c4932c44338e8ea83d02f639e641ed01e1e1949d2621e3283f5f428e9e596", "credential_path": "session_policy", "policy_chars": 1369, "authorization_seconds_left": 894.5, "packed_policy_size_percent": 37, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 8.0, "key_discarded": true, "dogfood_apply_seq": 26, "dogfood_apply_outcome": "APPLIED"}
+== 16-tag-tbl-1-note-v2 (expect apply)
+[0m[1maws_dynamodb_table.t["1"]: Refreshing state... [id=bf-dogfood-tbl-1][0m
+[0m[1maws_lambda_function.fn["10"]: Refreshing state... [id=bf-dogfood-fn-10][0m
+[0m[1maws_dynamodb_table.t["0"]: Refreshing state... [id=bf-dogfood-tbl-0][0m
+[0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
+[0m[1maws_dynamodb_table.t["2"]: Refreshing state... [id=bf-dogfood-tbl-2][0m
+[0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [33m~[0m update in-place[0m
+
+Terraform will perform the following actions:
+
+[1m  # aws_dynamodb_table.t["1"][0m will be updated in-place
+[0m  [33m~[0m[0m resource "aws_dynamodb_table" "t" {
+        id                          = "bf-dogfood-tbl-1"
+        name                        = "bf-dogfood-tbl-1"
+      [33m~[0m[0m tags                        = {
+            "env"          = "test"
+            "group"        = "dogfood-tbl"
+            "min_capacity" = "1"
+          [33m~[0m[0m "note"         = "v1" [33m->[0m[0m "v2"
+            "role"         = "worker"
+        }
+      [33m~[0m[0m tags_all                    = {
+          [33m~[0m[0m "note"              = "v1" [33m->[0m[0m "v2"
+            [90m# (5 unchanged elements hidden)[0m[0m
+        }
+        [90m# (11 unchanged attributes hidden)[0m[0m
+
+        [90m# (3 unchanged blocks hidden)[0m[0m
+    }
+
+[1mPlan:[0m 0 to add, 1 to change, 0 to destroy.
+[0m[0m[1maws_dynamodb_table.t["1"]: Modifying... [id=bf-dogfood-tbl-1][0m[0m
+[0m[1maws_dynamodb_table.t["1"]: Modifications complete after 5s [id=bf-dogfood-tbl-1][0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+[0m{"label": "dogfood-16-tag-tbl-1-note-v2", "plan_hash": "bd4484536420af17fab9e5c7da371fd961966e2c35a21350bfa187bbaea41239", "ticket_hash": "beea0482a84b74fd64e4a4c196c4f68e4e6907423fb364e5f3147050aa29f219", "dogfood": "written", "dogfood_seq": 27, "dogfood_outcome": "PASS", "dogfood_entry_hash": "e8d70f84a0cc73d31733634f0235800e48d96935125a17773eb59565602ae65b", "credential_path": "session_policy", "policy_chars": 1369, "authorization_seconds_left": 894.6, "packed_policy_size_percent": 37, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 7.8, "key_discarded": true, "dogfood_apply_seq": 28, "dogfood_apply_outcome": "APPLIED"}
+== 17-tag-tbl-0-note-v1 (expect apply)
+[0m[1maws_dynamodb_table.t["1"]: Refreshing state... [id=bf-dogfood-tbl-1][0m
+[0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
+[0m[1maws_dynamodb_table.t["0"]: Refreshing state... [id=bf-dogfood-tbl-0][0m
+[0m[1maws_lambda_function.fn["10"]: Refreshing state... [id=bf-dogfood-fn-10][0m
+[0m[1maws_dynamodb_table.t["2"]: Refreshing state... [id=bf-dogfood-tbl-2][0m
+[0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [33m~[0m update in-place[0m
+
+Terraform will perform the following actions:
+
+[1m  # aws_dynamodb_table.t["0"][0m will be updated in-place
+[0m  [33m~[0m[0m resource "aws_dynamodb_table" "t" {
+        id                          = "bf-dogfood-tbl-0"
+        name                        = "bf-dogfood-tbl-0"
+      [33m~[0m[0m tags                        = {
+            "env"          = "test"
+            "group"        = "dogfood-tbl"
+            "min_capacity" = "1"
+          [33m~[0m[0m "note"         = "v2" [33m->[0m[0m "v1"
+            "role"         = "worker"
+        }
+      [33m~[0m[0m tags_all                    = {
+          [33m~[0m[0m "note"              = "v2" [33m->[0m[0m "v1"
+            [90m# (5 unchanged elements hidden)[0m[0m
+        }
+        [90m# (11 unchanged attributes hidden)[0m[0m
+
+        [90m# (3 unchanged blocks hidden)[0m[0m
+    }
+
+[1mPlan:[0m 0 to add, 1 to change, 0 to destroy.
+[0m[0m[1maws_dynamodb_table.t["0"]: Modifying... [id=bf-dogfood-tbl-0][0m[0m
+[0m[1maws_dynamodb_table.t["0"]: Modifications complete after 5s [id=bf-dogfood-tbl-0][0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+[0m{"label": "dogfood-17-tag-tbl-0-note-v1", "plan_hash": "eb3ea6b6461cac5707e1c6c5c88dce87e148f255d457940ff72166abd73a22cf", "ticket_hash": "197e456cb045cfc3b1f2224a8f77c5996e8724db7c31c43a3773ad571753a742", "dogfood": "written", "dogfood_seq": 29, "dogfood_outcome": "PASS", "dogfood_entry_hash": "34d563e4de715c030d2e0bf12ee7958efff2ec9760028a5314e0dcedd97092e9", "credential_path": "session_policy", "policy_chars": 1369, "authorization_seconds_left": 895.5, "packed_policy_size_percent": 37, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 7.8, "key_discarded": true, "dogfood_apply_seq": 30, "dogfood_apply_outcome": "APPLIED"}
+== 18-tag-tbl-1-note-v1 (expect apply)
+[0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
+[0m[1maws_dynamodb_table.t["2"]: Refreshing state... [id=bf-dogfood-tbl-2][0m
+[0m[1maws_dynamodb_table.t["0"]: Refreshing state... [id=bf-dogfood-tbl-0][0m
+[0m[1maws_dynamodb_table.t["1"]: Refreshing state... [id=bf-dogfood-tbl-1][0m
+[0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
+[0m[1maws_lambda_function.fn["10"]: Refreshing state... [id=bf-dogfood-fn-10][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [33m~[0m update in-place[0m
+
+Terraform will perform the following actions:
+
+[1m  # aws_dynamodb_table.t["1"][0m will be updated in-place
+[0m  [33m~[0m[0m resource "aws_dynamodb_table" "t" {
+        id                          = "bf-dogfood-tbl-1"
+        name                        = "bf-dogfood-tbl-1"
+      [33m~[0m[0m tags                        = {
+            "env"          = "test"
+            "group"        = "dogfood-tbl"
+            "min_capacity" = "1"
+          [33m~[0m[0m "note"         = "v2" [33m->[0m[0m "v1"
+            "role"         = "worker"
+        }
+      [33m~[0m[0m tags_all                    = {
+          [33m~[0m[0m "note"              = "v2" [33m->[0m[0m "v1"
+            [90m# (5 unchanged elements hidden)[0m[0m
+        }
+        [90m# (11 unchanged attributes hidden)[0m[0m
+
+        [90m# (3 unchanged blocks hidden)[0m[0m
+    }
+
+[1mPlan:[0m 0 to add, 1 to change, 0 to destroy.
+[0m[0m[1maws_dynamodb_table.t["1"]: Modifying... [id=bf-dogfood-tbl-1][0m[0m
+[0m[1maws_dynamodb_table.t["1"]: Modifications complete after 2s [id=bf-dogfood-tbl-1][0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+[0m{"label": "dogfood-18-tag-tbl-1-note-v1", "plan_hash": "35584b7130795d670c25b54eb9e6395ec68d6520b242d1a42ecd70dc5e4fb5bd", "ticket_hash": "90545a21fad329cf6a505dd664a2a1043bf2d38f651ee65bb8f9c960e095a343", "dogfood": "written", "dogfood_seq": 31, "dogfood_outcome": "PASS", "dogfood_entry_hash": "7a33030c5a2fbf8d664b1139dd937d329508727a31bea7ef5a92fc8c44ec34fa", "credential_path": "session_policy", "policy_chars": 1369, "authorization_seconds_left": 895.3, "packed_policy_size_percent": 37, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 4.7, "key_discarded": true, "dogfood_apply_seq": 32, "dogfood_apply_outcome": "APPLIED"}
+== 19-delete-tbl-2 (expect apply)
+[0m[1maws_lambda_function.fn["10"]: Refreshing state... [id=bf-dogfood-fn-10][0m
+[0m[1maws_dynamodb_table.t["1"]: Refreshing state... [id=bf-dogfood-tbl-1][0m
+[0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
+[0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
+[0m[1maws_dynamodb_table.t["0"]: Refreshing state... [id=bf-dogfood-tbl-0][0m
+[0m[1maws_dynamodb_table.t["2"]: Refreshing state... [id=bf-dogfood-tbl-2][0m
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  [31m-[0m destroy[0m
+
+Terraform will perform the following actions:
+
+[1m  # aws_dynamodb_table.t["2"][0m will be [1m[31mdestroyed[0m
+  # (because key ["2"] is not in for_each map)
+[0m  [31m-[0m[0m resource "aws_dynamodb_table" "t" {
+      [31m-[0m[0m arn                         = "arn:aws:dynamodb:us-east-1:881490115211:table/bf-dogfood-tbl-2" [90m-> null[0m[0m
+      [31m-[0m[0m billing_mode                = "PAY_PER_REQUEST" [90m-> null[0m[0m
+      [31m-[0m[0m deletion_protection_enabled = false [90m-> null[0m[0m
+      [31m-[0m[0m hash_key                    = "id" [90m-> null[0m[0m
+      [31m-[0m[0m id                          = "bf-dogfood-tbl-2" [90m-> null[0m[0m
+      [31m-[0m[0m name                        = "bf-dogfood-tbl-2" [90m-> null[0m[0m
+      [31m-[0m[0m read_capacity               = 0 [90m-> null[0m[0m
+      [31m-[0m[0m stream_enabled              = false [90m-> null[0m[0m
+      [31m-[0m[0m table_class                 = "STANDARD" [90m-> null[0m[0m
+      [31m-[0m[0m tags                        = {
+          [31m-[0m[0m "env"          = "test"
+          [31m-[0m[0m "group"        = "dogfood-tbl"
+          [31m-[0m[0m "min_capacity" = "1"
+          [31m-[0m[0m "note"         = "v1"
+          [31m-[0m[0m "role"         = "worker"
+        } [90m-> null[0m[0m
+      [31m-[0m[0m tags_all                    = {
+          [31m-[0m[0m "butterfly-dogfood" = "canary"
+          [31m-[0m[0m "env"               = "test"
+          [31m-[0m[0m "group"             = "dogfood-tbl"
+          [31m-[0m[0m "min_capacity"      = "1"
+          [31m-[0m[0m "note"              = "v1"
+          [31m-[0m[0m "role"              = "worker"
+        } [90m-> null[0m[0m
+      [31m-[0m[0m write_capacity              = 0 [90m-> null[0m[0m
+        [90m# (3 unchanged attributes hidden)[0m[0m
+
+      [31m-[0m[0m attribute {
+          [31m-[0m[0m name = "id" [90m-> null[0m[0m
+          [31m-[0m[0m type = "S" [90m-> null[0m[0m
+        }
+
+      [31m-[0m[0m point_in_time_recovery {
+          [31m-[0m[0m enabled                 = true [90m-> null[0m[0m
+          [31m-[0m[0m recovery_period_in_days = 35 [90m-> null[0m[0m
+        }
+
+      [31m-[0m[0m ttl {
+          [31m-[0m[0m enabled        = false [90m-> null[0m[0m
+            [90m# (1 unchanged attribute hidden)[0m[0m
+        }
+    }
+
+[1mPlan:[0m 0 to add, 0 to change, 1 to destroy.
+[0m[0m[1maws_dynamodb_table.t["2"]: Destroying... [id=bf-dogfood-tbl-2][0m[0m
+[0m[1maws_dynamodb_table.t["2"]: Still destroying... [id=bf-dogfood-tbl-2, 10s elapsed][0m[0m
+[0m[1maws_dynamodb_table.t["2"]: Destruction complete after 13s[0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 0 changed, 1 destroyed.
+[0m{"label": "dogfood-19-delete-tbl-2", "plan_hash": "b69ee9d719ae2104b12006f208cec27bb72b549488a9f5314dc7dd03d89547d0", "ticket_hash": "d818c02df8d6a80407c88c3038660c67e1f317d68d44b6fd7ee3489ceca9546b", "dogfood": "written", "dogfood_seq": 33, "dogfood_outcome": "PASS", "dogfood_entry_hash": "7d5fa021e3b78765aac3063fdf68fb39f58d55555719255b1fa6237bac2273eb", "credential_path": "session_policy", "policy_chars": 1344, "authorization_seconds_left": 893.4, "packed_policy_size_percent": 36, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 15.2, "key_discarded": true, "dogfood_apply_seq": 34, "dogfood_apply_outcome": "APPLIED"}
+== all changes done; exporting
+Applied changes: 15
+Dogfood-Head: 35 10881f052bf60de9aeacc60dd79baa8092d8f5923fc589e37200609d0507364f
+wrote /home/cloudshell-user/bf/DOGFOOD.md; head stored in /home/cloudshell-user/.butterfly-spike-a/dogfood/head. Put the Dogfood-Head line above in the commit message.
