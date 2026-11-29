@@ -1,0 +1,18 @@
+[
+  {
+    "at": "2026-11-29T01:11:34Z",
+    "label": "reads",
+    "plan_hash": "b046eff452a6fbc25d02bdca96f3d659d4a51dbe2aa7739cb78e9d635246056d",
+    "ticket_hash": "52394f5971e2d653ba2cbb5c89454c548ee608834b4689d8993cc3b8735d6f15",
+    "dogfood": "off",
+    "credential_path": "session_policy",
+    "policy_chars": 1344,
+    "authorization_seconds_left": 897.3,
+    "packed_policy_size_percent": 36,
+    "mode": "probe",
+    "exit_code": 0,
+    "seconds": 11.7,
+    "key_discarded": true,
+    "status": "success"
+  }
+]

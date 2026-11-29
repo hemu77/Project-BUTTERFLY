@@ -1,0 +1,6 @@
+plan for delete -> delete:1
+[0m[1maws_lambda_function.fn[3]: Destroying... [id=bf-spike-a-fn-3][0m[0m
+[0m[1maws_lambda_function.fn[3]: Destruction complete after 0s[0m
+[0m[1m[32m
+Apply complete! Resources: 0 added, 0 changed, 1 destroyed.
+[0m{"label": "delete", "plan_hash": "c19b3d57c9103d4a51965a6c38064bfd943eaa9db1c7f36efa27bda15c37f614", "ticket_hash": "eac73c43cecdcae4b544358c24e9e49d36a9eddd776b7f157eda5593466f14e7", "dogfood": "written", "dogfood_seq": 41, "dogfood_outcome": "PASS", "dogfood_entry_hash": "4a08d07f169cc9340616e0a6ca027dfafe7d80605d3063e5c5fd00f7ad040514", "credential_path": "session_policy", "policy_chars": 1271, "authorization_seconds_left": 893.3, "packed_policy_size_percent": 34, "mode": "apply", "exit_code": 0, "applied": true, "seconds": 3.3, "key_discarded": true, "dogfood_apply_seq": 42, "dogfood_apply_outcome": "APPLIED"}
