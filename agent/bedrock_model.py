@@ -2,14 +2,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
-from typing import Any
+import os
+import re
+import time
+from typing import Any, Callable
 
 from agent.claim_reader import BEDROCK_MODEL_ID_HAIKU_5_5  # re-exported model ID
 
 BEDROCK_INFERENCE_PROFILE = "us." + BEDROCK_MODEL_ID_HAIKU_5_5
 BEDROCK_REGION = "us-east-1"
 DEFAULT_MAX_TOKENS = 600
+CONNECT_TIMEOUT_S = 5
+READ_TIMEOUT_S = 30
+# A call is not started unless the session outlives one worst-case call by this much.
+SESSION_MARGIN_S = 60
+# scripts/bedrock_eval_role.sh starts the only session a paid run may use, and passes its expiry.
+SESSION_EXPIRES_ENV = "BF_SCOPED_SESSION_EXPIRES"
+SCOPED_ROLE_ARN = re.compile(r"arn:aws:sts::\d{12}:assumed-role/butterfly-bedrock-eval/bf-eval", re.ASCII)
 
 # One unit is $0.0000001. At the reviewed rates input costs 1 unit/token, output 5.
 UNITS_PER_USD = 10_000_000
@@ -25,6 +36,14 @@ def max_request_units(prompt: str, max_tokens: int) -> int:
 
 class BudgetExceeded(RuntimeError):
     """The next request was refused before transmission."""
+
+
+class SessionExpiring(RuntimeError):
+    """The scoped session could expire during the next call; it was not sent."""
+
+
+class ScopedSessionRequired(RuntimeError):
+    """A paid run outside the butterfly-bedrock-eval session from scripts/bedrock_eval_role.sh."""
 
 
 class InvalidModelReply(ValueError):
@@ -109,10 +128,13 @@ class Budget:
 
 
 class BedrockModel:
-    def __init__(self, client: Any, budget: Budget, max_tokens: int = DEFAULT_MAX_TOKENS):
+    def __init__(self, client: Any, budget: Budget, max_tokens: int = DEFAULT_MAX_TOKENS, *,
+                 deadline: float | None = None, clock: Callable[[], float] = time.time):
         if type(max_tokens) is not int or not 1 <= max_tokens <= 2000:
             raise ValueError("max_tokens must be 1-2000")
         self._client = client
+        self.deadline = deadline  # the credential expiry, epoch seconds; None: no session check
+        self._clock = clock
         self.budget = budget
         self.max_tokens = max_tokens
         self.last_stop_reason: str | None = None
@@ -121,6 +143,8 @@ class BedrockModel:
         if type(prompt) is not str:
             raise TypeError("prompt must be str")
         self.last_stop_reason = None
+        if self.deadline is not None and self.deadline - self._clock() < SESSION_MARGIN_S:
+            raise SessionExpiring("scoped session expires before the next call could finish; not sent")
         attempt = self.budget.reserve(prompt, self.max_tokens)
         resp = self._client.converse(
             modelId=BEDROCK_INFERENCE_PROFILE,
@@ -140,13 +164,33 @@ class BedrockModel:
         return text
 
 
+def _session_deadline(environ, sts) -> float:
+    raw = environ.get(SESSION_EXPIRES_ENV)
+    try:
+        expires = datetime.fromisoformat(raw or "")
+    except ValueError:
+        expires = None
+    if expires is None or expires.tzinfo is None:
+        raise ScopedSessionRequired(f"{SESSION_EXPIRES_ENV} is missing or not a zoned time")
+    try:
+        arn = sts.get_caller_identity()["Arn"]
+    except Exception as exc:
+        raise ScopedSessionRequired(f"cannot read the caller identity ({type(exc).__name__})") from None
+    if not isinstance(arn, str) or not SCOPED_ROLE_ARN.fullmatch(arn):
+        raise ScopedSessionRequired("caller is not the butterfly-bedrock-eval session")
+    return expires.timestamp()
+
+
 def make_bedrock_model(budget: Budget) -> BedrockModel:
-    """The paid entry point has no external model, temperature or token-limit settings."""
+    """The paid entry point has no external model, temperature or token-limit settings. It runs
+    only inside the scoped session (checked with sts:GetCallerIdentity, which needs no
+    permission) and stops before any call that could outlive that session."""
     import boto3
     from botocore.config import Config
 
-    client = boto3.client(
-        "bedrock-runtime", region_name=BEDROCK_REGION,
-        config=Config(retries={"total_max_attempts": 1, "mode": "standard"},
-                      connect_timeout=5, read_timeout=30, ignore_configured_endpoint_urls=True))
-    return BedrockModel(client, budget)
+    config = Config(retries={"total_max_attempts": 1, "mode": "standard"},
+                    connect_timeout=CONNECT_TIMEOUT_S, read_timeout=READ_TIMEOUT_S,
+                    ignore_configured_endpoint_urls=True)
+    deadline = _session_deadline(os.environ, boto3.client("sts", region_name=BEDROCK_REGION, config=config))
+    client = boto3.client("bedrock-runtime", region_name=BEDROCK_REGION, config=config)
+    return BedrockModel(client, budget, deadline=deadline)

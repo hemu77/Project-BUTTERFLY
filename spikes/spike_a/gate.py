@@ -141,6 +141,50 @@ def _explain(terraform: Path, tf_dir: Path, plan: Path, claim: Claim, estate,
         return [f"explain failed: {type(e).__name__}"]
 
 
+_AWS_CODE = re.compile(r"[A-Za-z][A-Za-z0-9.]{0,63}", re.ASCII)
+
+
+def _aws_error_code(exc: BaseException | None) -> str | None:
+    """The AWS error code of a botocore ClientError, if it is a plain identifier; never the message."""
+    response = getattr(exc, "response", None)
+    error = response.get("Error") if isinstance(response, dict) else None
+    code = error.get("Code") if isinstance(error, dict) else None
+    return code if isinstance(code, str) and _AWS_CODE.fullmatch(code) else None
+
+
+def _cause(e: RunRefused) -> str | None:
+    """Operator diagnostic for a refusal: the class of the error the runner hid (`from None` keeps
+    __context__), plus the AWS error code for a ClientError (ClientError:ValidationError). Only
+    the class name and the code, never the message, so no ARN or credential reaches the record."""
+    ctx = e.__context__
+    if ctx is None:
+        return None
+    code = _aws_error_code(ctx)
+    return f"{type(ctx).__name__}:{code}" if code else type(ctx).__name__
+
+
+# AssumeRole on a just-created role fails with AccessDenied until IAM propagates it; nothing else
+# is a propagation symptom, so every other error is raised at once.
+_PROPAGATION_CODES = frozenset({"AccessDenied"})
+
+
+def _assume_when_propagated(sts, arn: str, session_name: str, facts: dict, *, t0: float,
+                            deadline_s: float = 120, clock=time.time, sleep=time.sleep) -> dict:
+    retries = 0
+    while clock() - t0 < deadline_s:
+        try:
+            return sts.assume_role(RoleArn=arn, RoleSessionName=session_name, DurationSeconds=900)["Credentials"]
+        except Exception as exc:
+            code = _aws_error_code(exc)
+            facts["assume_last_error"] = code or type(exc).__name__
+            if code not in _PROPAGATION_CODES:
+                raise
+            retries += 1
+            facts["assume_retries"] = retries
+            sleep(1)
+    raise RunRefused("per-change role never became assumable")
+
+
 def _refusal_code(e: RunRefused, *, expect_needs_two: bool = False) -> int:
     if str(e) == DOGFOOD_WRITE_FAILED:
         return 7
@@ -293,16 +337,7 @@ def main() -> int:
         try:
             iam.put_role_policy(RoleName=name, PolicyName="change", PolicyDocument=policy)
             facts.update(role=name, role_created_to_policy_attached_s=round(time.time() - t0, 1))
-            creds = None
-            while time.time() - t0 < 120:
-                try:
-                    creds = sts.assume_role(RoleArn=arn, RoleSessionName=_session_name(a.label),
-                                            DurationSeconds=900)["Credentials"]
-                    break
-                except sts.exceptions.ClientError:
-                    time.sleep(1)
-            if creds is None:
-                raise RunRefused("per-change role never became assumable")
+            creds = _assume_when_propagated(sts, arn, _session_name(a.label), facts, t0=t0)
             facts["role_created_to_first_assume_s"] = round(time.time() - t0, 1)
             yield creds
         finally:
@@ -340,7 +375,7 @@ def main() -> int:
         if code in (5, 9):  # operator diagnostics only: the runner stays silent about why
             facts["verdict_reasons"] = _explain(terraform, tf_dir, plan, claim, estate,
                                                  tuple(own_resource_patterns(target["butterfly_arns"], bucket)))
-        cause = type(e.__context__).__name__ if e.__context__ is not None else None
+        cause = _cause(e)
         _record(out, **facts, status="refused", reason=str(e), cause=cause, exit=code)
         print(f"RUNNER REFUSED {a.label} (exit {code}): {e} [{cause}]", file=sys.stderr)
         for line in facts.get("verdict_reasons", ()):

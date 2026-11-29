@@ -63,11 +63,14 @@ if (svc, op) == ("iam", "create-role"):
 if (svc, op) == ("iam", "update-assume-role-policy"):
     st["roles"][arg("--role-name")]["trust"] = json.load(open(arg("--policy-document")[7:]))
     out("")
+if (svc, op) == ("iam", "update-role"):
+    out("")
 if (svc, op) == ("iam", "put-role-policy"):
     st["roles"][arg("--role-name")]["perm"] = json.load(open(arg("--policy-document")[7:]))
     out("")
 if (svc, op) == ("sts", "assume-role"):
-    out(st.get("assume", "ASIAFAKE\tsecret\ttoken"))
+    vals = st.get("assume", "ASIAFAKE\tsecret\ttoken\t2026-11-28T13:00:00+00:00").split("\t")
+    out(json.dumps(dict(zip(["AccessKeyId", "SecretAccessKey", "SessionToken", "Expiration"], vals))))
 if (svc, op) == ("iam", "delete-role-policy"):
     st["roles"][arg("--role-name")].pop("perm", None); out("")
 if (svc, op) == ("iam", "delete-role"):
@@ -121,6 +124,7 @@ def test_syntax_and_strict_mode():
 
 @pytest.mark.parametrize("cmd,good", [("create", "create-bedrock-eval-role"),
                                       ("run", "paid-bedrock-eval"),
+                                      ("attacks", "paid-bedrock-attacks"),
                                       ("delete", "delete-bedrock-eval-role")])
 def test_every_command_needs_its_own_approval(env, cmd, good):
     e, state, _ = env
@@ -132,6 +136,7 @@ def test_every_command_needs_its_own_approval(env, cmd, good):
 
 @pytest.mark.parametrize("cmd,ok", [("create", "create-bedrock-eval-role"),
                                     ("run", "paid-bedrock-eval"),
+                                    ("attacks", "paid-bedrock-attacks"),
                                     ("delete", "delete-bedrock-eval-role")])
 def test_root_is_refused(env, cmd, ok):
     e, state, _ = env
@@ -201,12 +206,16 @@ def test_run_uses_only_the_scoped_session(env):
         "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_DEFAULT_REGION",
         "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_EC2_METADATA_DISABLED"}
     assert "FAKE_STATE" not in child
+    assert (tmp / "eval.args").read_text().split()[0].endswith("scripts/eval_claims.py")
     assert (tmp / "eval.args").read_text().split()[1:] == ["--live", "--only", "01_delete_lambdas.json"]
     assume = next(c for c in st(state)["calls"] if c["args"][:2] == ["sts", "assume-role"])
-    assert "900" in assume["args"]
+    assert assume["args"][assume["args"].index("--duration-seconds") + 1] == "3600"
+    assert child["BF_SCOPED_SESSION_EXPIRES"] == "2026-11-28T13:00:00+00:00"
 
 
-@pytest.mark.parametrize("assume", ["AKIALONG\tsecret\ttoken", "ASIAFAKE\t\ttoken", "None\tNone\tNone"])
+@pytest.mark.parametrize("assume", ["AKIALONG\tsecret\ttoken\t2026-11-28T13:00:00+00:00",
+                                    "ASIAFAKE\t\ttoken\t2026-11-28T13:00:00+00:00", "None\tNone\tNone\tNone",
+                                    "ASIAFAKE\tsecret\ttoken", "ASIAFAKE\tsecret\ttoken\tsoon"])
 def test_run_refuses_a_bad_session(env, assume):
     e, state, tmp = env
     assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
@@ -254,3 +263,38 @@ def test_policy_listing_errors_refuse(env, op):
     assert run(e, "create", approve="create-bedrock-eval-role").returncode == 2
     r = run(e, "run", "--live", approve="paid-bedrock-eval")
     assert r.returncode == 2 and not (tmp / "eval.args").exists()
+
+
+def test_attacks_run_live_only_in_the_scoped_session(env):
+    """Pre-paid audit 2026-11-28: the 26-attack live run had no scoped path and would have used the
+    operator's admin credentials. It needs only bedrock:InvokeModel (estate, issue and apply are
+    fakes), so it runs under the same role and policy as the eval."""
+    e, state, tmp = env
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    r = run(e, "attacks", "--out", "results/attacks_live.json", approve="paid-bedrock-attacks")
+    assert r.returncode == 0, r.stderr
+    child = dict(line.split("=", 1) for line in (tmp / "eval.env").read_text().splitlines() if "=" in line)
+    assert child["AWS_ACCESS_KEY_ID"] == "ASIAFAKE" and child["I_APPROVE"] == "paid-bedrock-attacks"
+    assert "AWS_PROFILE" not in child and "AWS_CONTAINER_CREDENTIALS_FULL_URI" not in child
+    assert child["BF_SCOPED_SESSION_EXPIRES"] == "2026-11-28T13:00:00+00:00"
+    args = (tmp / "eval.args").read_text().split()
+    assert args[0].endswith("attacks/run.py")
+    assert args[1:] == ["--mode", "live", "--live", "--out", "results/attacks_live.json"]
+    role = st(state)["roles"]["butterfly-bedrock-eval"]
+    assert [s["Action"] for s in role["perm"]["Statement"]] == ["bedrock:InvokeModel"]
+
+
+def test_attacks_refuses_a_mode_override(env):
+    e, state, tmp = env
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    for extra in (["--mode", "fake"], ["--mode=replay"]):
+        r = run(e, "attacks", *extra, approve="paid-bedrock-attacks")
+        assert r.returncode == 2 and not (tmp / "eval.args").exists()
+
+
+def test_create_keeps_max_session_duration_at_one_hour(env):
+    e, state, _ = env
+    s = st(state); s["roles"]["butterfly-bedrock-eval"] = {"tag": "bedrock-eval"}; state.write_text(json.dumps(s))
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    upd = [c["args"] for c in st(state)["calls"] if c["args"][:2] == ["iam", "update-role"]]
+    assert upd and upd[0][upd[0].index("--max-session-duration") + 1] == "3600"
