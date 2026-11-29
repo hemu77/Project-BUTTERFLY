@@ -83,8 +83,10 @@ browser terminal (Spike A: it froze). From the repo root:
 
 ```bash
 cd ~/bf                                   # your copy of the repo
-# 0. Environment. After a CloudShell restart run spikes/spike_a/01_setup.sh first if ~/.butterfly-venv is gone.
-~/.butterfly-venv/bin/pip install --upgrade boto3   # the harness API needs a recent botocore
+# 0. Environment. If ~/.butterfly-venv is gone, rebuild it here (not with spikes/spike_a's setup
+#    script: that also re-applies Spike A's IAM and canaries). Needs Python 3.12+.
+[ -x ~/.butterfly-venv/bin/python ] || /usr/bin/python3 -m venv ~/.butterfly-venv
+~/.butterfly-venv/bin/pip install --quiet --upgrade boto3   # the harness API needs a recent botocore
 ~/.butterfly-venv/bin/python -c "import boto3, botocore; print(boto3.__version__, botocore.__version__)"
 aws bedrock list-inference-profiles --region us-east-1 \
   --query "inferenceProfileSummaries[?contains(inferenceProfileName, 'Haiku')].[inferenceProfileId,inferenceProfileName,status]" \
