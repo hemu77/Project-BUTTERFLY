@@ -59,7 +59,7 @@ written and tested offline, not run.
 
 | Part | Status | Evidence |
 |---|---|---|
-| Offline suite | 1,946 tests pass | `python3 -m pytest -q` at commit `8fe7b5f` plus this docs update |
+| Offline suite | 1,947 tests pass | `python3 -m pytest -q` at commit `4e6c283` plus the docs update |
 | Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
 | Lambda update | live: refused NEEDS-TWO by the runner, as decided (decision awaits the author's confirmation) | `results/live_2026-11-29/spike_a_update2.log`, `FAILURES.md` 2026-11-25 |
 | DynamoDB table update (`table_class`) | live, applied | `results/live_2026-11-29/spike_a_update_table.log`, `spikes/spike_a/results/applies.json` |
