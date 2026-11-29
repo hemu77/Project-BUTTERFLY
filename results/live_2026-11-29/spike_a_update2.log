@@ -1,0 +1,4 @@
+plan for update -> update:1
+RUNNER REFUSED update (exit 5): saved plan verdict is NEEDS-TWO [None]
+  reason: R6: update of aws_lambda_function.fn[0] needs lambda:GetFunction read-back, denied in every key
+Lambda update refused by the trusted runner (NEEDS-TWO), as v1 requires.

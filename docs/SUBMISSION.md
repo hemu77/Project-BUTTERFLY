@@ -13,8 +13,8 @@ to hand an agent real infrastructure work without handing it a key.">>
 > in [PLAN.md](../PLAN.md). Check them against the official page before submitting.
 
 Status words used below: **live** = run against real AWS, result recorded in the repo;
-**offline** = covered by the pytest suite only (1,524 tests passed at commit `7c5cb15`, run
-2026-11-25); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
+**offline** = covered by the pytest suite only (1,946 tests passed at commit `8fe7b5f`
+plus this docs update, run 2026-11-29); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
 
 ## 1. The agent and its one job
 
@@ -88,9 +88,9 @@ first paid run is still pending (`docs/PAID_RUN_RUNBOOK.md`). <<PENDING: live Ha
 
 | Rule | Enforced by | Evidence |
 |---|---|---|
-| Developer and plan roles cannot change or read data | IAM roles in `infra/modules/iam_workload/main.tf` | live: Spike A step 05, 26/26 PASS (`spikes/spike_a/results/SUMMARY.md`); offline: `tests/test_infra.py` |
+| Developer and plan roles cannot change or read data | IAM roles in `infra/modules/iam_workload/main.tf` | live: Spike A step 05, 26/26 PASS (`spikes/spike_a/results/SUMMARY.md`), re-run 2026-11-29 with PartiQL and TransactGetItems probes, 32/32 denied (`results/live_2026-11-29/spike_a_05_data_reads2.log`); offline: `tests/test_infra.py` |
 | Agent identity has no ticket write and no key | Design only; agent role not built | **missing** (see limits) |
-| Only the runner can use a minted key; only the minter assumes the deploy role | Trust policies; SCP `DenyAssumeChangeRoleUnlessRunner` (`infra/org/scp_*.json`) | live: Spike A step 08, 21/21 PASS (trust part). SCPs: **prepared** (Spike C) |
+| Only the runner can use a minted key; only the minter assumes the deploy role | Trust policies; SCP `DenyAssumeChangeRoleUnlessRunner` (`infra/org/scp_*.json`) | live: Spike A step 08, 21/21 PASS (trust part). SCPs: live in the tooling and workload accounts, 13/13 probes denied (`spikes/spike_c/results/probes.json`) |
 | Minted policy limits write actions and resource ARNs | `minter/policy.py`, `minter/action_map.py`, `check_no_wildcard_grants` | live: Spike A step 04, 12/12 PASS; offline: `tests/test_policy.py::test_example3_exact_policy`, `::test_wildcard_guard_refuses` |
 | Key cannot read data | Deny list in `minter/policy.py` and `infra/modules/iam_workload` | live: Spike A step 05; offline: `tests/test_policy.py::test_deny_data_reads_present`, `::test_lambda_getfunction_never_allowed` |
 | No IAM, no Butterfly resources | Deploy role and boundary deny `iam:*`; policy denies Butterfly ARNs | live: Spike A step 08; offline: `tests/test_policy.py::test_butterfly_and_iam_denied`, `tests/test_infra.py::test_rendered_boundary_denies_all_iam` |
@@ -107,7 +107,7 @@ first paid run is still pending (`docs/PAID_RUN_RUNBOOK.md`). <<PENDING: live Ha
 | 11 to 40 resources use a per-change role; over 40 refuse | `engine/types.py` thresholds in code; `minter/policy.py::credential_path_for` | live: Spike A step 06, 20 deletes under a per-change role, role deleted; offline: `tests/test_decision_integration.py::test_41_deletes_refused` |
 | UNKNOWN on missing lookup or bad plan | `engine/comparator.py`, `engine/effect.py` | offline: `tests/test_decision_integration.py::test_any_missing_mandatory_lookup_unknown`, `tests/test_effect.py::test_malformed_never_raises_and_is_unknown` |
 | Plan or ticket edited after confirmation; single use | `minter/runner.py` binds binary plan SHA-256, ticket revision and a single-use record | offline: `tests/test_runner.py::test_cannot_authorize_without_confirmed_passing_plan`, `::test_consume_commits_before_credential_callback_and_cannot_be_reauthorized` |
-| Locked log of every change | `minter/ledger.py` hash chain on S3 Object Lock, head anchor | offline: `tests/test_ledger.py`; live: **missing** (no bucket, no entries) |
+| Locked log of every change | `minter/ledger.py` hash chain on S3 Object Lock, head anchor | offline: `tests/test_ledger.py`; live: 41 entries as exported (head 41), 17 distinct applied plans ([DOGFOOD.md](../DOGFOOD.md)); later Spike A re-run entries (seq 41 on) are in the log but not yet exported |
 | Tool-call denial in the agent | AgentCore `before_tool_call` hook (`spikes/spike_b/lambda/hook.py`); Gateway Cedar policy | **prepared** (Spike B not run). Whether Gateway Cedar applies to harness calls is not known yet |
 
 ## 4. Adversarial prompts
@@ -243,8 +243,14 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
 
 **Other real failures (FAILURES.md):**
 - The live Lambda update landed in AWS, but Terraform's read-back called `lambda:GetFunction`, which
-  every minted key denies on purpose. Result: 403. Still an open decision; Lambda updates are not
-  counted as passing.
+  every minted key denies on purpose. Result: 403. Decided 2026-11-25 (pending the author's
+  confirmation): Lambda updates are NEEDS-TWO. On 2026-11-29 the runner refused the live Lambda
+  update with NEEDS-TWO, and a DynamoDB table update applied (`results/live_2026-11-29/spike_a_update2.log`,
+  `spike_a_update_table.log`).
+- The first live IAM Access Analyzer run failed: 18 ERROR and 1 SECURITY_WARNING, from API operation
+  names used where IAM action names are required (`results/access_analyzer.json`, FAILURES.md
+  2026-11-28). After the fix, run 2 passed: 0 ERROR, 0 SECURITY_WARNING, 8 SUGGESTION
+  (`results/access_analyzer_2.json`; recorded `git_head` `21f0a33-dirty`, a working tree with uncommitted changes).
 - A review rejected the first create path: it granted wildcard ARNs. Creates were removed from
   version 1, and `check_no_wildcard_grants` now refuses any `*` resource except reads that have no
   resource-level support.
@@ -274,7 +280,7 @@ Summaries are from each product's public documentation, not from our own testing
 | OPA / Conftest | Runs Rego policies against plan JSON or config files in CI | Rules are written in advance for all changes; no per-ticket intent; issues no credentials |
 | HashiCorp Sentinel | Policy as code in HCP Terraform / Terraform Enterprise, with advisory, soft and hard enforcement levels | Same: fixed policies, not a comparison with what one human asked for; apply uses the workspace's own credentials |
 | Atlantis | Runs `plan` and `apply` from pull request comments, with apply requirements such as approval | The Atlantis server holds long-lived apply credentials; approval is a human reading the plan, not code comparing it with a ticket |
-| AWS IAM Access Analyzer | Validates policies, finds external and unused access, can generate policies from CloudTrail activity | Does not read a Terraform plan or a ticket; Butterfly plans to use it to validate minted policies (not done yet) |
+| AWS IAM Access Analyzer | Validates policies, finds external and unused access, can generate policies from CloudTrail activity | Does not read a Terraform plan or a ticket; Butterfly uses `ValidatePolicy` on 23 of its policy documents (`results/access_analyzer_2.json`) |
 | HCP Terraform run tasks | Calls an external service during a run, which can pass or fail it | An integration point, not a check by itself. Butterfly could run as one; not built |
 | Amazon Bedrock Guardrails | Filters model input and output: content filters, denied topics, prompt-attack detection, sensitive information | Works on text, not on infrastructure effects; cannot tell whether a plan matches a ticket |
 | AgentCore Policy (Cedar) | Allows or forbids agent tool calls at the AgentCore Gateway, with Cedar policies | Decides which tool may be called, not whether a Terraform plan matches intent; issues no scoped AWS keys. Spike B will test whether it applies to harness tool calls |
@@ -294,16 +300,17 @@ Summaries are from each product's public documentation, not from our own testing
   (27 of 30 correct, under $0.02 per run) is unverified. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>>
 - **The AgentCore harness agent is not running.** Spike B is prepared, not run, so it is not known
   whether Gateway Cedar applies to harness tool calls. Until then, hooks are the planned enforcement.
-- **Lambda updates.** The live update hit a 403 on `lambda:GetFunction`. Open decision (FAILURES.md):
-  verify with `GetFunctionConfiguration` and mark unverified, find a provider option that skips the
-  read-back, or keep Lambda updates NEEDS-TWO so the must tier for Lambda is delete only.
-- **One account so far.** All live runs were in a single account, which is the Organization's
-  management account. The three-account plan (management empty, tooling, workload) and its SCPs are
-  prepared in `spikes/spike_c/` but not run. SCP denies are not yet shown to bite.
+- **Lambda updates.** The live update hit a 403 on `lambda:GetFunction`. Decision (FAILURES.md
+  2026-11-25, pending the author's confirmation): Lambda updates are NEEDS-TWO, so the must tier for
+  Lambda is delete only. The live runner refused a Lambda update this way on 2026-11-29.
+- **Minter still in one account.** Spike A and the dogfood runs were in the Organization's
+  management account. The tooling and workload member accounts exist and their SCPs bite: 13/13
+  probes denied (`spikes/spike_c/results/probes.json`). The minter, runner and estate have not
+  moved there yet.
 - **Not connected yet.** The runner's credential issuer, ticket service, requesters group check and
   hosted authorization store are offline doubles (`minter/README.md`).
-- **Locked log not live.** The hash-chained log is built and tested offline; no Object Lock bucket
-  exists yet and there are no real entries. The configured GOVERNANCE retention is 35 days.
+- **Locked log in one account.** The Object Lock bucket is live in the management account, with 41
+  chained entries exported to `DOGFOOD.md`. The configured GOVERNANCE retention is 35 days.
   An independent anchor verifies entries through its recorded head. Removing the entire suffix
   after the last published anchor can leave a chain that still verifies.
 - **Key lifetime.** STS issues keys for at least 900 seconds, so a key can outlive its runner

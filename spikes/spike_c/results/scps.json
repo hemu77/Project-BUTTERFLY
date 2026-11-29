@@ -1,0 +1,23 @@
+{
+  "step": "02_attach_scps",
+  "time": "2026-11-28T23:53:15Z",
+  "root": "r-ayh1",
+  "policies": [
+    {
+      "label": "tooling",
+      "policy_name": "butterfly-spike-c-scp-tooling",
+      "policy_id": "p-0lr42a6i",
+      "target_account": "060723736160",
+      "file": "infra/org/scp_tooling.json",
+      "file_chars": 3678
+    },
+    {
+      "label": "workload",
+      "policy_name": "butterfly-spike-c-scp-workload",
+      "policy_id": "p-zv81e5c6",
+      "target_account": "556240277569",
+      "file": "infra/org/scp_workload.json",
+      "file_chars": 4322
+    }
+  ]
+}
