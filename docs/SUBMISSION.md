@@ -243,8 +243,8 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
 
 **Other real failures (FAILURES.md):**
 - The live Lambda update landed in AWS, but Terraform's read-back called `lambda:GetFunction`, which
-  every minted key denies on purpose. Result: 403. Decided 2026-11-25 (pending the author's
-  confirmation): Lambda updates are NEEDS-TWO. On 2026-11-29 the runner refused the live Lambda
+  every minted key denies on purpose. Result: 403. Decided 2026-11-25 (confirmed by the
+  author on 2026-11-28, Phoenix time): Lambda updates are NEEDS-TWO. On 2026-11-29 the runner refused the live Lambda
   update with NEEDS-TWO, and a DynamoDB table update applied (`results/live_2026-11-29/spike_a_update2.log`,
   `spike_a_update_table.log`).
 - The first live IAM Access Analyzer run failed: 18 ERROR and 1 SECURITY_WARNING, from API operation
@@ -301,7 +301,7 @@ Summaries are from each product's public documentation, not from our own testing
 - **The AgentCore harness agent is not running.** Spike B is prepared, not run, so it is not known
   whether Gateway Cedar applies to harness tool calls. Until then, hooks are the planned enforcement.
 - **Lambda updates.** The live update hit a 403 on `lambda:GetFunction`. Decision (FAILURES.md
-  2026-11-25, pending the author's confirmation): Lambda updates are NEEDS-TWO, so the must tier for
+  2026-11-25, confirmed by the author on 2026-11-28 (Phoenix time)): Lambda updates are NEEDS-TWO, so the must tier for
   Lambda is delete only. The live runner refused a Lambda update this way on 2026-11-29.
 - **Minter still in one account.** Spike A and the dogfood runs were in the Organization's
   management account. The tooling and workload member accounts exist and their SCPs bite: 13/13
