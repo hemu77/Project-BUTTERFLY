@@ -4,17 +4,23 @@ Butterfly is for platform engineers who let AI coding agents write Terraform for
 the requesters group writes a ticket. The agent writes the plan. Plain Python code compares the
 intent in the human's ticket with the plan's real effect. Only on PASS does a minter issue a
 short-lived AWS key with the actions and resource ARNs needed for the change. The trusted runner
-verifies and applies the approved saved plan. The coding agent never holds a key. Why I built it: <<TODO author: one line in your own words, for example "I want
-to hand an agent real infrastructure work without handing it a key.">>
+verifies and applies the approved saved plan. The coding agent never holds a key.
 
-> **Note on headings.** We could not find the official hackathon page by web search on 2026-11-25
-> or again on 2026-11-30.
-> Searches of builder.aws.com returned only the "Agent Experience Hackathon: Strands Decider" page,
-> which has no "Agents, your rules" track. The seven headings below come from the Submission gate
-> in [PLAN.md](../PLAN.md). Check them against the official page before submitting.
+**Where each hackathon requirement is answered:**
+
+| Requirement | Section |
+|---|---|
+| A working agent on the Amazon Bedrock AgentCore managed harness that does one defined job | [1](#1-the-agent-and-its-one-job) |
+| The rule set in plain language: what it can access, what it must refuse, edge cases | [2](#2-the-rules-in-plain-language) |
+| How each rule is enforced, with an architecture diagram | [3](#3-how-each-rule-is-enforced), [architecture.md](architecture.md) |
+| A stress test of at least 5 adversarial prompts, with prompt injection, and how the agent responded | [4](#4-adversarial-prompts) |
+| A rule that failed during testing and how it was fixed | [5](#5-a-rule-that-failed-in-testing-and-how-it-was-fixed) |
+| The build process | [BUILDER_CENTER_ARTICLE.md, "How I built it"](BUILDER_CENTER_ARTICLE.md#how-i-built-it) |
+| Public repository, OSI licence, screenshot of the agent running | [6](#6-repository-demo-and-screenshot) |
+| Original work | [7](#7-originality-prior-art-and-limits) |
 
 Status words used below: **live** = run against real AWS, result recorded in the repo;
-**offline** = covered by the pytest suite only (2,620 passed and 2 skipped, the two empty "known holes" lists in the attack tests, on the commit that added `PAID_RESULTS.md`, run 2026-12-01); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
+**offline** = covered by the pytest suite only (2,825 passed and 2 skipped, the two empty "known holes" lists in the attack tests, run 2026-12-01); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
 
 ## 1. The agent and its one job
 
@@ -301,7 +307,6 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
   not say which call was denied, and the Cedar verdict for harness calls is INCONCLUSIVE. Harness run evidence: `results/live_2026-12-01/spike_b/`. The
   harness in `1` to `8` ran Spike B's test tools; `9` is Butterfly's review job (Spike B2,
   `results/live_2026-12-01/spike_b2/`).
-- Demo video (under 3 minutes): storyboard in [DEMO_SCRIPT.md](internal/DEMO_SCRIPT.md); **not recorded yet**.
 - How to present it (story, photo order, judge's path): [PRESENTATION.md](internal/PRESENTATION.md).
 
 ## 7. Originality, prior art and limits
