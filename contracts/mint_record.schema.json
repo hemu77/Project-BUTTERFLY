@@ -59,6 +59,42 @@
         "string",
         "null"
       ]
+    },
+    "aa_checks": {
+      "description": "IAM Access Analyzer custom policy checks run on the policy before the key (minter/formal_check.py). Every result must be PASS for a key to exist.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check",
+          "result",
+          "reasons"
+        ],
+        "properties": {
+          "check": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "result": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "ERROR"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        }
+      }
     }
   }
 }
