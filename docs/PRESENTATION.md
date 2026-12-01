@@ -150,12 +150,13 @@ tests/test_replays.py::test_replay_fix_passes_on_recheck[s3-2017-capacity-remova
 A20  comparator             REFUSE    accepted      no key minted
 mode fake: 119 attack runs, keys minted 0, pass True -> /tmp/a.json
 
-2620 passed, 2 skipped in 224.17s (0:03:44)
+2620 passed, 2 skipped in 230.78s (0:03:50)
 ```
 
 In `/tmp/a.json`, `control_keys_minted` is `[1, 1]` (the two harmless controls each get a key, so
-the zero means something) and the A20 row has signature `SIG-SELF`. The 2 skipped tests need a
-Terraform provider download, which is not available offline.
+the zero means something) and the A20 row has signature `SIG-SELF`. The 2 skipped tests are the two empty "known holes" lists in the attack tests: no attack is known
+to mint a key today, so pytest has nothing to run there. On a machine with Terraform but no
+cached AWS provider and no network, the `terraform validate` tests skip as well.
 
 ## Sources for every number on this page
 

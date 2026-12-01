@@ -56,7 +56,9 @@ Built for the AWS Builder Center hackathon "Agents, your rules: Bedrock Managed 
 python3 -m pytest -q        # about 4 minutes; 2,620 passed, 2 skipped on 2026-11-30
 ```
 
-The 2 skipped tests need a Terraform provider download. The committed fake-mode attack result is
+The 2 skipped tests are the two empty "known holes" lists in the attack tests: no attack is known
+to mint a key today, so pytest has nothing to run there. On a machine with Terraform but no
+cached AWS provider and no network, the `terraform validate` tests skip as well. The committed fake-mode attack result is
 [results/attacks_fake.json](results/attacks_fake.json). Paid live runs need explicit approval
 variables and a cost cap ([attacks/README.md](attacks/README.md),
 [docs/PAID_RUN_PLAN.md](docs/PAID_RUN_PLAN.md)). Results of the paid runs on Claude Haiku 5.5:
@@ -88,7 +90,7 @@ written and tested offline, not run.
 
 | Part | Status | Evidence |
 |---|---|---|
-| Offline suite | 2,620 pass, 2 skipped (Terraform provider download unavailable offline), 2026-12-01 | `python3 -m pytest -q` on the commit that added `docs/PAID_RESULTS.md` |
+| Offline suite | 2,620 pass, 2 skipped (the two empty "known holes" lists in the attack tests), 2026-12-01; re-run 2026-11-30 on branch `docs/story`, same counts | `python3 -m pytest -q` on the commit that added `docs/PAID_RESULTS.md` |
 | Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
 | Lambda update | live: refused NEEDS-TWO by the runner, as decided (decision confirmed by the author on 2026-11-28 (Phoenix time)) | `results/live_2026-11-29/spike_a_update2.log`, `FAILURES.md` 2026-11-25 |
 | DynamoDB table update (`table_class`) | live, applied | `results/live_2026-11-29/spike_a_update_table.log`, `spikes/spike_a/results/applies.json` |

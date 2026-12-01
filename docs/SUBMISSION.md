@@ -14,8 +14,7 @@ to hand an agent real infrastructure work without handing it a key.">>
 > in [PLAN.md](../PLAN.md). Check them against the official page before submitting.
 
 Status words used below: **live** = run against real AWS, result recorded in the repo;
-**offline** = covered by the pytest suite only (2,620 passed and 2 skipped for want of the Terraform
-provider download, on the commit that added `PAID_RESULTS.md`, run 2026-12-01); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
+**offline** = covered by the pytest suite only (2,620 passed and 2 skipped, the two empty "known holes" lists in the attack tests, on the commit that added `PAID_RESULTS.md`, run 2026-12-01); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
 
 ## 1. The agent and its one job
 
