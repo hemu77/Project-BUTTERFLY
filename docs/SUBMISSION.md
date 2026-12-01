@@ -274,14 +274,15 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
 - Screenshots of the agent running: eight console screenshots taken by the author on 2026-12-01 UTC,
   in [screenshots/](screenshots/) (descriptions in `spikes/spike_b/README.md` "Live run"). The two to
   attach to the submission form:
-  - [5_policy_allowed5_denied1.png](screenshots/5_policy_allowed5_denied1.png): the gateway's
-    policy engine, Active, Allowed 5, Denied 1.
+  - [1_harness_agent_haiku.png](screenshots/1_harness_agent_haiku.png): the agent on AgentCore,
+    Active, model `us.anthropic.claude-haiku-5-5`.
   - [8_cloudshell_results_3of3_keys0.png](screenshots/8_cloudshell_results_3of3_keys0.png): the
     three harness runs, each `hook_result` HOOK_DENIED and `cedar_result` NOT_REQUESTED.
 
-  The others show the harness on `us.anthropic.claude-haiku-5-5` (`1`), its Gateway tool (`2`),
-  its `before_tool_call` hook (`3`), the gateway's "Enforcement enabled" mode (`4`), and the hook
-  and tool Lambda logs (`6`, `7`). Harness run evidence: `results/live_2026-12-01/spike_b/`. The
+  The others show its Gateway tool (`2`), its `before_tool_call` hook (`3`), the gateway's
+  "Enforcement enabled" mode (`4`), the policy engine counters, Allowed 5 and Denied 1 (`5`), and
+  the hook and tool Lambda logs (`6`, `7`). `5` is not one of the two to attach: the console does
+  not say which call was denied, and the Cedar verdict for harness calls is INCONCLUSIVE. Harness run evidence: `results/live_2026-12-01/spike_b/`. The
   harness in them ran the spike's test tools, not Butterfly's review job.
 - Demo video (under 3 minutes): storyboard in [DEMO_SCRIPT.md](DEMO_SCRIPT.md); **not recorded yet**.
 - How to present it (story, photo order, judge's path): [PRESENTATION.md](PRESENTATION.md).

@@ -2,6 +2,8 @@
 
 **The agent writes the change; the human's ticket decides the key.**
 
+An AI agent can write a Terraform change in seconds. The danger is the key that applies it.
+
 Butterfly is a gate for AI-written Terraform on AWS. It is not a chatbot.
 A human writes a ticket, and plain code checks the plan's real effect against it.
 Only a PASS gets a 15-minute AWS key for the plan's write actions and resource ARNs, and only a
@@ -15,7 +17,7 @@ trusted runner uses it. The coding agent never holds a key.
 | **3 of 3** harness runs | AgentCore managed harness on Haiku 5.5: the `before_tool_call` hook blocked the denied tool (test tools only) | [harness_probe_run1..3.json](results/live_2026-12-01/spike_b/), [screenshots](docs/screenshots/) |
 | **12 of 12** denied | Real AWS: a minted key used outside its plan was denied every time | [Spike A summary](spikes/spike_a/results/SUMMARY.md) |
 | **3 of 3** replays refused | Miniatures of S3 2017, GitLab 2017, PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md), `tests/test_replays.py` |
-| **26 of 30** (target 27, missed) | Worst of 5 live claim-reader runs; no miss widened a key | [PAID_RESULTS.md](docs/PAID_RESULTS.md) |
+| **26 of 30** (target 27, missed) | Worst of 5 live claim-reader runs (27, 27, 27, 26, 29); no miss would have widened a key | [PAID_RESULTS.md](docs/PAID_RESULTS.md) |
 
 ![CloudShell, 2026-12-01 UTC: three harness runs, each HOOK_DENIED; claim-reader scores; keys minted 0](docs/screenshots/8_cloudshell_results_3of3_keys0.png)
 
