@@ -4,7 +4,7 @@ Fail closed: any internal error becomes UNKNOWN (never PASS). Agent findings can
 
 Rule codes used in Reason.rule (details are code-derived; free text never enters a detail):
   R1 claim not confirmed by author     R2 effect unknown or empty
-  R3 scope or value differs from claim R4 floor / protected tag change
+  R3 scope or value differs from claim, or a change outside the estate's account or region R4 floor / protected tag change
   R5 backup shares fate with target    R6 protected attribute or unverifiable update value, or an
      update Terraform can only finish with a denied read (Lambda: GetFunction) -> NEEDS-TWO
   R7 mandatory lookup missing          R8 count over 40 or daily budget (stage it)
@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from engine import attributes, claims, lookups as lookups_mod, signatures
+from engine import attributes, claims, lookups as lookups_mod, signatures, tagkeys
 from engine.types import (
     PER_CHANGE_ROLE_MAX_RESOURCES,
     DAILY_BUDGET_PER_AUTHOR,
@@ -116,12 +116,33 @@ def _protected_tag_keys_changed(attr) -> list[str]:
         a = attr.after if isinstance(attr.after, dict) else {}
         if not isinstance(attr.before, (dict, type(None))) or not isinstance(attr.after, (dict, type(None))):
             return list(PROTECTED_TAG_KEYS)
-        return [k for k in PROTECTED_TAG_KEYS if (k in b) != (k in a) or b.get(k) != a.get(k)]
+        return tagkeys.changed_protected(b, a)  # every spelling (A310, A311)
     key = re.sub(r"^[^.\[]*[.\[]", "", attr.path).strip("[]'\"")
-    return [key] if key in PROTECTED_TAG_KEYS else []
+    return [p] if (p := tagkeys.protected_name(key)) else []
 
 
-def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_arns=()) -> Verdict:
+_ACCOUNT = re.compile(r"\d{12}")
+_REGION = re.compile(r"[a-z]{2}(-[a-z]+)+-\d")
+
+
+def _outside_estate(c: Change, account: str, region: str) -> bool:
+    """True if the change's ARN or region names another account or region than the estate's.
+
+    ARN form arn:partition:service:region:account:resource; S3 ARNs leave both empty, and S3 relies
+    on Change.region plus the parser's alias rule (engine.effect)."""
+    if isinstance(c.region, str) and c.region != region:
+        return True
+    if isinstance(c.arn, str):
+        parts = c.arn.split(":", 5)
+        if len(parts) < 6 or parts[0] != "arn":
+            return True
+        if (parts[3] and parts[3] != region) or (parts[4] and parts[4] != account):
+            return True
+    return False
+
+
+def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_arns=(),
+            estate=None) -> Verdict:
     unknown: set[tuple[str, str]] = set()
     refuse: set[tuple[str, str]] = set()
     two: set[tuple[str, str]] = set()
@@ -182,6 +203,15 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_
         expected = None
         unknown.add(("R1", "claim malformed: attribute_values"))
     destroyed_arns = {c.arn for c in changes if c.action in _DESTRUCTIVE and c.arn}
+    if estate is not None:
+        ok = (isinstance(estate, tuple) and len(estate) == 2 and all(isinstance(x, str) for x in estate)
+              and _ACCOUNT.fullmatch(estate[0]) and _REGION.fullmatch(estate[1]))
+        if not ok:
+            unknown.add(("R1", "estate account/region malformed"))
+        else:
+            for c in changes:
+                if _outside_estate(c, estate[0], estate[1]):
+                    refuse.add(("R3", f"{c.address} is outside the estate's account or region"))
     for c in changes:
         if c.type != claim.type:
             refuse.add(("R3", f"type {c.type} differs from claim"))
@@ -209,6 +239,8 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_
                 refuse.add(("R6", f"unknown new value for {a.path} of {c.address}"))
             elif _is_two_people(c.type, a.path):
                 two.add(("R6", f"two-person attribute {a.path} of {c.address}"))
+            for k in tagkeys.variants_created(a.path, a.before, a.after):  # A310, A311
+                refuse.add(("R4", f"second spelling of protected tag key {k} on {c.address}"))
             if claims.top_path(a.path) in _TAG_ATTRS and a.known_after_apply:
                 refuse.add(("R6", f"unknown tag value in {a.path} of {c.address}"))
             elif _protected_tag_keys_changed(a) or attributes.is_protected_tag_change(a.path, a.before, a.after):
@@ -279,10 +311,13 @@ def decide(
     *,
     now: datetime | None = None,
     own_arns: tuple[str, ...] = (),
+    estate: tuple[str, str] | None = None,
 ) -> Verdict:
-    """`own_arns`: Butterfly's configured resource patterns (engine.signatures.own_resource_patterns)."""
+    """`own_arns`: Butterfly's configured resource patterns (engine.signatures.own_resource_patterns).
+    `estate`: (account_id, region) the key would be minted for; the trusted runner always passes it.
+    A change whose ARN or region names another account or region is REFUSE (R3)."""
     try:
-        return _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_arns)
+        return _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_arns, estate)
     except Exception as e:  # fail closed
         return Verdict(
             plan_hash=str(getattr(effect, "plan_hash", "")),

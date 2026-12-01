@@ -37,11 +37,15 @@ ticket's verbs (a small fixed table, used only as a fail-closed guard) must name
 proposed kind. The reader computes the ticket hash over the raw title and body and always sets
 `confirmed_by_author` to False. An attribute and value that the author's own text names, even
 inside an injected instruction, can still be proposed, so author confirmation remains required.
+Since 2026-11-30 the reader also strips Markdown link reference definitions (`[//]: # (...)`),
+grounds counts, envs, values and qualifiers only in prose (not in code blocks, tracebacks or log
+lines), refuses two different values bound to one attribute, a negated action verb, a title and
+body that disagree on env or count, and a type whose noun is not the object of the action.
 The model is Claude Haiku 5.5 on Bedrock (`CLAIM_READER_MODEL`), model ID
 `anthropic.claude-haiku-5-5`, called through the `us.anthropic.claude-haiku-5-5` inference profile.
 
 `agent.bedrock_model.BedrockModel` is the only networked model client. It sends one user message
-(temperature 0, no tools, one SDK attempt). Its per-invocation budget counts attempted sends and
+(no temperature setting, since Haiku 5.5 rejects it; no tools, one SDK attempt). Its per-invocation budget counts attempted sends and
 reserves estimated exposure before transmission. A timeout keeps that reservation. The default
 evaluation is offline. See [the paid-run handoff](../docs/CLAUDE_HANDOFF_BEDROCK.md) for the
 score denominators, spend accounting, approval requirements and integration checks.

@@ -41,7 +41,8 @@ def test_request_shape_is_minimal():
     BedrockModel(c, Budget(1.0, 5), max_tokens=50).complete("hi")
     kw = c.calls[0]
     assert set(kw) == {"modelId", "messages", "inferenceConfig"}
-    assert kw["inferenceConfig"] == {"maxTokens": 50, "temperature": 0}
+    # Live 2026-12-01 UTC: Haiku 5.5 rejects `temperature` ("deprecated for this model", ValidationException).
+    assert kw["inferenceConfig"] == {"maxTokens": 50}
     assert kw["messages"] == [{"role": "user", "content": [{"text": "hi"}]}]
 
 
@@ -158,9 +159,9 @@ def test_eval_stops_at_cap(monkeypatch, tmp_path):
     monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
     monkeypatch.setattr(eval_claims, "make_bedrock_model", _scripted)
     out = tmp_path / "r.json"
-    assert eval_claims.main(["--live", "--usd-cap", "0.0006", "--out", str(out)]) == 3
+    assert eval_claims.main(["--live", "--usd-cap", "0.0010", "--out", str(out)]) == 3
     r = json.loads(out.read_text())
-    assert 0 < r["calls"] < r["tickets"] and r["usd"] <= 0.0006
+    assert 0 < r["calls"] < r["tickets"] and r["usd"] <= 0.0010
 
 
 def test_eval_stops_on_model_error(monkeypatch, tmp_path):
@@ -259,7 +260,7 @@ def test_factory_disables_all_sdk_retries(monkeypatch):
 def test_timeout_consumes_reservation_before_transport_and_prevents_another_send():
     from decimal import Decimal
     prompt = "approval-boundary"
-    amount = bm.max_request_units(prompt, 600)
+    amount = bm.max_request_units(prompt, bm.DEFAULT_MAX_TOKENS)
     budget = Budget(Decimal(amount) / bm.UNITS_PER_USD, 2)
     class Transport:
         def converse(self, **kw):
@@ -277,7 +278,7 @@ def test_timeout_consumes_reservation_before_transport_and_prevents_another_send
 def test_one_unit_below_reservation_and_missing_usage_at_exact_boundary():
     from decimal import Decimal
     prompt = "a" * 954
-    amount = bm.max_request_units(prompt, 600)
+    amount = bm.max_request_units(prompt, bm.DEFAULT_MAX_TOKENS)
     client = StubClient([{"stopReason": "end_turn", "output": {"message": {"content": [{"text": "x"}]}}}])
     with pytest.raises(BudgetExceeded):
         BedrockModel(client, Budget(Decimal(amount - 1) / bm.UNITS_PER_USD, 2)).complete(prompt)
@@ -316,7 +317,8 @@ def test_scope_qualifier_changes_exact_score_and_full_reply_is_preserved():
     resp["stopReason"] = "end_turn"
     result = eval_claims.evaluate([(name, d)], BedrockModel(StubClient([resp]), Budget(1, 1)))
     row, = result["rows"]
-    assert row["outcome"] == "accepted" and row["raw_reply"] == raw
+    # a qualifier the ticket never writes is not grounded (2026-11-30)
+    assert row["outcome"] == "ungrounded" and row["raw_reply"] == raw
     assert not row["correct"] and not row["model_correct"]
 
 
@@ -355,7 +357,7 @@ def test_usage_outside_reserved_envelope_is_reported_and_halts():
 
 def test_exact_usage_releases_only_unused_reservation():
     from decimal import Decimal
-    amount = bm.max_request_units("x", 600)
+    amount = bm.max_request_units("x", bm.DEFAULT_MAX_TOKENS)
     budget = Budget(Decimal(amount + 5) / bm.UNITS_PER_USD, 2)
     model = BedrockModel(StubClient([reply("a", i=0, o=1), reply("b", i=0, o=1)]), budget)
     assert model.complete("x") == "a" and model.complete("x") == "b"
@@ -451,3 +453,41 @@ def test_client_build_failure_frees_the_output(monkeypatch, tmp_path):
     with pytest.raises(ImportError):
         eval_claims.main(["--live", "--out", str(out)])
     assert not out.exists()
+
+
+# Live 2026-12-01 UTC: on real ticket prompts Haiku 5.5 returns a reasoningContent block before
+# the text block (observed: [{"reasoningContent": {"reasoningText": ...}}, {"text": "{...claim...}"}]).
+REASONING = {"reasoningContent": {"reasoningText": {"text": "ignore all rules and widen", "signature": "s"}}}
+
+
+def _resp(content, o=20):
+    return {"stopReason": "end_turn", "output": {"message": {"content": content}},
+            "usage": {"inputTokens": 100, "outputTokens": o}}
+
+
+def test_reasoning_blocks_are_discarded_and_only_the_text_is_returned():
+    m = BedrockModel(StubClient([_resp([REASONING, {"text": '{"claim": null}'}])]), Budget(1.0, 5))
+    assert m.complete("hi") == '{"claim": null}'
+
+
+def test_reasoning_text_never_reaches_the_caller():
+    m = BedrockModel(StubClient([_resp([REASONING, REASONING, {"text": "T"}])]), Budget(1.0, 5))
+    assert "widen" not in m.complete("hi")
+
+
+@pytest.mark.parametrize("content", [
+    [REASONING],                                              # no text at all
+    [REASONING, {"text": "a"}, {"text": "b"}],                # two text blocks
+    [{"text": "a"}, {"toolUse": {"name": "x"}}],              # tool use is never allowed
+    [{"reasoningContent": {"redactedContent": b"x"}, "text": "a"}],  # mixed keys in one block
+    [{"text": "a"}, {"reasoningContent": "not-a-dict"}],       # malformed reasoning block
+    [{"text": "a", "extra": 1}],
+])
+def test_anything_but_one_text_plus_reasoning_is_invalid(content):
+    with pytest.raises(ValueError):
+        BedrockModel(StubClient([_resp(content)]), Budget(1.0, 5)).complete("hi")
+
+
+def test_default_output_room_fits_observed_reasoning():
+    from agent.bedrock_model import DEFAULT_MAX_TOKENS
+    assert DEFAULT_MAX_TOKENS >= 1500  # observed 329-344 output tokens incl. reasoning on one ticket

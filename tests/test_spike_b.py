@@ -1231,3 +1231,10 @@ def test_readme_venv_rebuild_does_not_rerun_spike_a_setup():
     step0 = readme.split("# 0. Environment.", 1)[1].split("# 1. Create", 1)[0]
     assert "01_setup.sh" not in step0
     assert "venv" in step0 and "-m venv" in step0 and "pip install" in step0
+
+
+def test_harness_model_config_sends_no_temperature():
+    """Live 2026-12-01 UTC: Haiku 5.5 rejects `temperature` as deprecated (Converse ValidationException)."""
+    import inspect
+    from spikes.spike_b import spike_b
+    assert '"temperature"' not in inspect.getsource(spike_b)

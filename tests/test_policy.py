@@ -426,6 +426,7 @@ def _rc(i, actions=("delete",), typ="aws_lambda_function", tags=None, arn=None, 
               "tags": dict(tags or TAGS), attr: 3}
     after = None if list(actions) == ["delete"] else {**before, attr: 5}
     return {"address": f"{typ}.w[{i}]", "mode": "managed", "type": typ, "name": "w",
+            "provider_name": "registry.terraform.io/hashicorp/aws",
             "change": {"actions": list(actions), "before": before, "after": after, "after_unknown": {},
                        "before_sensitive": {}, "after_sensitive": {} if after else False}}
 
@@ -526,7 +527,7 @@ def test_cli_claim_mismatch_refused(tmp_path, claim_kw):
 def test_cli_update_checks_exact_claim_values(tmp_path, capsys, extra, expected):
     # a table: a Lambda update is NEEDS-TWO in v1 (FAILURES.md 2026-11-25), tested below
     plan = _plan(tmp_path, [_rc(0, actions=("update",), typ="aws_dynamodb_table", attr="read_capacity",
-                                arn=f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders")])
+                                arn=f"arn:aws:dynamodb:{REGION}:{ACCT}:table/orders", name="orders")])
     extra = {k: ({"read_capacity": v["timeout"]} if isinstance(v, dict) else v) for k, v in extra.items()}
     claim = _claim(tmp_path, kind="update", type="aws_dynamodb_table", attributes=["read_capacity"], **extra)
     code, out = _cli(tmp_path, plan, claim)

@@ -149,7 +149,7 @@ every cause in `causes`, so an UNKNOWN that would also be refused on its values 
 <!-- corpus-table:end -->
 
 <!-- corpus-timing:start -->
-Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0007 s, max 0.0025 s per case, 0.037 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
+Added seconds: engine only (effect, lookups over the in-memory estate, verdict), median of 5 runs per case. Last run: median 0.0006 s, max 0.0017 s per case, 0.034 s for all cases. This varies by machine. Live lookups add AWS API latency and the claim reader adds one model call; this offline run measures neither.
 <!-- corpus-timing:end -->
 
 ## What the false refusals say

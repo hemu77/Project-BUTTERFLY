@@ -102,7 +102,8 @@ _BLOCK_LABELS = {  # number of labels per block kind
     "output": 1, "locals": 0, "moved": 0, "removed": 0, "check": 1,
 }
 MODULES_CACHE = Path(".terraform") / "modules"
-_REGISTRY_HOST = "registry.terraform.io/"
+REGISTRY_HOST = "registry.terraform.io/"
+_REGISTRY_HOST = REGISTRY_HOST
 
 # rule names
 R_UNPARSEABLE = "unparseable-file"

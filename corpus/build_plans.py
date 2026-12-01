@@ -93,7 +93,7 @@ def _fill(rtype: str, after: dict[str, Any]) -> dict[str, Any]:
         }
     if rtype == "aws_security_group":
         return {"id": "sg-0" + hashlib.sha256(name.encode()).hexdigest()[:16],
-                "arn": f"arn:aws:ec2:{REGION}:{ACCT}:security-group/{name}",
+                "arn": f"arn:aws:ec2:{REGION}:{ACCT}:security-group/sg-0" + hashlib.sha256(name.encode()).hexdigest()[:16],
                 "owner_id": ACCT, "name_prefix": "", "egress": [], "ingress": []}
     if rtype == "aws_s3_bucket_lifecycle_configuration":
         return {"id": after.get("bucket", "x"), "expected_bucket_owner": "",

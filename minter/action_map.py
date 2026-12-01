@@ -29,7 +29,8 @@ from __future__ import annotations
 import re
 from typing import Iterable
 
-from engine.types import PROTECTED_TAG_KEYS, UPDATE_NEEDS_DENIED_READ, Action, AttributeChange
+from engine import tagkeys
+from engine.types import UPDATE_NEEDS_DENIED_READ, Action, AttributeChange
 
 
 class Unsupported(ValueError):
@@ -146,14 +147,14 @@ def _protected_tag_touched(ch: AttributeChange) -> bool:
     """True if the change may add, change or remove a protected tag key. Fails closed."""
     key = _tag_key(ch.path)
     if key is not None:
-        return key in PROTECTED_TAG_KEYS
+        return tagkeys.protected_name(key) is not None
     if ch.known_after_apply:
         return True
     b, a = ch.before, ch.after
     if b is not None and not isinstance(b, dict) or a is not None and not isinstance(a, dict):
         return True  # redacted or malformed
     b, a = b or {}, a or {}
-    return any((k in b) != (k in a) or b.get(k) != a.get(k) for k in PROTECTED_TAG_KEYS)
+    return bool(tagkeys.changed_protected(b, a))
 
 
 def update_actions(type_: str, changes: Iterable[AttributeChange]) -> tuple[str, ...]:
