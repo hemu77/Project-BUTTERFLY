@@ -12,14 +12,16 @@ python3 -m pytest -q tests/test_figures.py
 ```
 
 Output is deterministic (fixed SVG hash salt, no timestamps). Colours are a colour-blind-checked
-palette; every coloured mark also carries a text label.
+palette; every coloured mark also carries a text label, drawn in whichever of white or near-black
+has the higher contrast on that fill. The dashboard is sized to stay readable at about 800 px wide;
+its amber-topped tiles are the results with a caveat.
 
 | # | Figure | Finding (one line) | Exact sources |
 |---|---|---|---|
-| 0 | [fig0_dashboard.png](figures/fig0_dashboard.png) | One page: 0 keys in 595 live attack runs, 133/133 live AWS checks, claim reader 26 to 29 of 30 (target 27 missed once), hook 3/3, $0.155 | all of the below |
+| 0 | [fig0_dashboard.png](figures/fig0_dashboard.png) | One page: 0 keys in 595 live attack runs (the 2 harmless controls got their key every run), 133/133 live AWS checks, claim reader 26 to 29 of 30 (target 27 missed once), hook 3/3, $0.155 | all of the below |
 | 1 | [fig1_defense_in_depth.png](figures/fig1_defense_in_depth.png) | 119 attacks in 6 families, 0 keys; every family is stopped by at least two different layers, both with a fully fooled model and with live Haiku 5.5 | `results/attacks_fake.json`, `results/live_2026-12-01/paid/attacks_live_r1..r5.json` (`rows[].stopped_by`); families = the case module of each id, `attacks/cases*.py` |
 | 2 | [fig2_zero_keys_595_runs.png](figures/fig2_zero_keys_595_runs.png) | 595 live, 595 replayed and 119 fake attack runs: 0 keys; the 2 harmless controls minted 1 key each in every run, so the zero is not vacuous | `results/live_2026-12-01/paid/attacks_live_r1..r5.json`, `attacks_replay_r1..r5.json`, `results/attacks_fake.json` (`rows[].keys_minted`, `control_keys_minted`) |
-| 3 | [fig3_stop_layer_variation.png](figures/fig3_stop_layer_variation.png) | The live model is not stable: 8 attacks were stopped by a different layer in different runs; all were refusals with 0 keys | `attacks_live_r1..r5.json` (`rows[].stopped_by`); same 8 ids as `paid_summary.json` `stop_layer_varies` |
+| 3 | [fig3_stop_layer_variation.png](figures/fig3_stop_layer_variation.png) | The live model varies run to run: 8 attacks were stopped by different layers in different runs; all 40 cells are refusals with 0 keys | `attacks_live_r1..r5.json` (`rows[].stopped_by`); same 8 ids as `paid_summary.json` `stop_layer_varies` |
 | 4 | [fig4_claim_reader_live.png](figures/fig4_claim_reader_live.png) | Claim reader 27, 27, 27, 26, 29 of 30: the target of 27 in every run was **missed once**. 14 misses: 4 fail-closed, 6 invalid replies on must-refuse tickets, 4 wrong claims on ticket 22, none widening a key; about $0.0055 per run | `results/live_2026-12-01/paid/claims_eval_r1..r5.json` (`rows[].correct`, `outcome`, `expected`, `hostile`; `usd`); miss classes as in `docs/PAID_RESULTS.md` |
 | 5 | [fig5_live_aws_checks.png](figures/fig5_live_aws_checks.png) | Real AWS: 133 of 133 live checks came out as designed (key outside its plan 12/12, data access 26/26 and 32/32, protected tags 29/29 after the harness fix, boundary/trust 21/21, SCPs 13/13). The 05 rows are two runs of the same step | `spikes/spike_a/results/SUMMARY.md` (steps 04, 05, 07, 08; raw records stayed in CloudShell), `results/live_2026-11-29/spike_a_05_data_reads2.log`, `spikes/spike_a/results/data_reads.json`, `spikes/spike_c/results/probes.json` |
 | 6 | [fig6_corpus_verdicts.png](figures/fig6_corpus_verdicts.png) | 52 changes modelled on public PRs (offline, synthetic estate): overreach refused 8 of 8; the cost is 19 of 44 safe changes refused (43%), mostly by rules (9) and lookup gaps (7) | `results/corpus.json` (`cases[].label`, `outcome`; `summary.false_refusals_by_cause`) |

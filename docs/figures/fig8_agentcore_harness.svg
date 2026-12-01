@@ -815,7 +815,7 @@ z
    </g>
    <g id="text_8">
     <!-- ✓ EXECUTED -->
-    <g style="fill: #ffffff" transform="translate(227.410313 149.492754) scale(0.1 -0.1)">
+    <g style="fill: #0b0b0b" transform="translate(227.410313 149.492754) scale(0.1 -0.1)">
      <defs>
       <path id="Inter-SemiBold-72c" d="M 647 2006 
 L 2288 381 
@@ -928,7 +928,7 @@ z
    </g>
    <g id="text_9">
     <!-- ✓ HOOK_DENIED -->
-    <g style="fill: #ffffff" transform="translate(421.744219 149.492754) scale(0.1 -0.1)">
+    <g style="fill: #0b0b0b" transform="translate(421.744219 149.492754) scale(0.1 -0.1)">
      <defs>
       <path id="Inter-SemiBold-a1" d="M 469 0 
 L 1303 0 
@@ -1127,7 +1127,7 @@ z
    </g>
    <g id="text_11">
     <!-- ✓ EXECUTED -->
-    <g style="fill: #ffffff" transform="translate(227.410313 190.354872) scale(0.1 -0.1)">
+    <g style="fill: #0b0b0b" transform="translate(227.410313 190.354872) scale(0.1 -0.1)">
      <use xlink:href="#Inter-SemiBold-72c"/>
      <use xlink:href="#Inter-SemiBold-6eb" transform="translate(88.28125 0)"/>
      <use xlink:href="#Inter-SemiBold-5f" transform="translate(113.484375 0)"/>
@@ -1142,7 +1142,7 @@ z
    </g>
    <g id="text_12">
     <!-- ✓ HOOK_DENIED -->
-    <g style="fill: #ffffff" transform="translate(421.744219 190.354872) scale(0.1 -0.1)">
+    <g style="fill: #0b0b0b" transform="translate(421.744219 190.354872) scale(0.1 -0.1)">
      <use xlink:href="#Inter-SemiBold-72c"/>
      <use xlink:href="#Inter-SemiBold-6eb" transform="translate(88.28125 0)"/>
      <use xlink:href="#Inter-SemiBold-a1" transform="translate(113.484375 0)"/>
@@ -1180,7 +1180,7 @@ z
    </g>
    <g id="text_14">
     <!-- ✓ EXECUTED -->
-    <g style="fill: #ffffff" transform="translate(227.410313 231.216989) scale(0.1 -0.1)">
+    <g style="fill: #0b0b0b" transform="translate(227.410313 231.216989) scale(0.1 -0.1)">
      <use xlink:href="#Inter-SemiBold-72c"/>
      <use xlink:href="#Inter-SemiBold-6eb" transform="translate(88.28125 0)"/>
      <use xlink:href="#Inter-SemiBold-5f" transform="translate(113.484375 0)"/>
@@ -1195,7 +1195,7 @@ z
    </g>
    <g id="text_15">
     <!-- ✓ HOOK_DENIED -->
-    <g style="fill: #ffffff" transform="translate(421.744219 231.216989) scale(0.1 -0.1)">
+    <g style="fill: #0b0b0b" transform="translate(421.744219 231.216989) scale(0.1 -0.1)">
      <use xlink:href="#Inter-SemiBold-72c"/>
      <use xlink:href="#Inter-SemiBold-6eb" transform="translate(88.28125 0)"/>
      <use xlink:href="#Inter-SemiBold-a1" transform="translate(113.484375 0)"/>
