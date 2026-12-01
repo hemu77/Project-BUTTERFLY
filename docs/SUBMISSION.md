@@ -40,13 +40,14 @@ The flow (diagram in [architecture.md](architecture.md)):
 
 **Status of the agent itself.** An AgentCore managed harness **ran live** on Claude Haiku 5.5 on
 2026-12-01 UTC (Spike B, `spikes/spike_b/`): it called Gateway tools, and its `before_tool_call`
-hook refused the forbidden one in 3 of 3 runs (`results/live_2026-12-01/spike_b/harness_probe_run1..3.json`,
+hook refused the tool it is set to deny in 3 of 3 runs (`results/live_2026-12-01/spike_b/harness_probe_run1..3.json`,
 `hook_result` HOOK_DENIED; `harness_events.jsonl`). That harness ran the spike's three test tools,
 not Butterfly's review job: the harness review step that Butterfly uses is still an offline adapter
 (`agent/harness.py`). The claim reader itself has run **live** on Claude Haiku 5.5 through its
 Bedrock client (`agent/bedrock_model.py`): 5 runs of the 30-ticket eval and 5 runs of the 119-attack
 suite on 2026-12-01 UTC ([PAID_RESULTS.md](PAID_RESULTS.md)).
-Screenshot of the harness run: still to be taken by the author.
+Console screenshots of the harness were taken by the author on 2026-12-01 UTC; they are listed in
+`spikes/spike_b/README.md` ("Live run") and are not in the repo.
 
 ## 2. The rules in plain language
 
@@ -269,8 +270,10 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
 - Repository: `github.com/hemu77/project-butterfly`, Apache-2.0 (`LICENSE`). **Currently private**;
   it must be made public before submission.
 - Tests: `python3 -m pytest -q` (CI in `.github/workflows/tests.yml`).
-- Screenshot of the agent running: **still to be taken by the author** (harness run evidence:
-  `results/live_2026-12-01/spike_b/`).
+- Screenshot of the agent running: taken by the author on 2026-12-01 UTC (AgentCore console, harness
+  `bf_spike_b` on Haiku 5.5 with its hook; list in `spikes/spike_b/README.md` "Live run"). **Not in
+  the repo**; the author has to attach it to the submission. Harness run evidence:
+  `results/live_2026-12-01/spike_b/`. The harness in it ran the spike's test tools, not Butterfly's job.
 - Demo video (under 3 minutes): script in [DEMO_SCRIPT.md](DEMO_SCRIPT.md); **not recorded yet**.
 
 ## 7. Originality, prior art and limits
@@ -293,7 +296,7 @@ Summaries are from each product's public documentation, not from our own testing
 | AWS IAM Access Analyzer | Validates policies, finds external and unused access, can generate policies from CloudTrail activity | Does not read a Terraform plan or a ticket; Butterfly uses `ValidatePolicy` on 23 of its policy documents (`results/access_analyzer_2.json`) |
 | HCP Terraform run tasks | Calls an external service during a run, which can pass or fail it | An integration point, not a check by itself. Butterfly could run as one; not built |
 | Amazon Bedrock Guardrails | Filters model input and output: content filters, denied topics, prompt-attack detection, sensitive information | Works on text, not on infrastructure effects; cannot tell whether a plan matches a ticket |
-| AgentCore Policy (Cedar) | Allows or forbids agent tool calls at the AgentCore Gateway, with Cedar policies | Decides which tool may be called, not whether a Terraform plan matches intent; issues no scoped AWS keys. Spike B (live): it hid the forbidden tool from the harness and denied a direct call; a denied harness-originated call was not observed |
+| AgentCore Policy (Cedar) | Allows or forbids agent tool calls at the AgentCore Gateway, with Cedar policies | Decides which tool may be called, not whether a Terraform plan matches intent; issues no scoped AWS keys. Spike B (live): the gateway left the forbidden tool out of `tools/list` and denied a direct call; a denied harness-originated call was not observed |
 
 ### Limits (honest)
 
@@ -310,11 +313,12 @@ Summaries are from each product's public documentation, not from our own testing
   lifted from an explanatory sentence); none of the 4 would have widened the key. One model,
   sampled 5 times. Analysis and follow-ups: [PAID_RESULTS.md](PAID_RESULTS.md), FAILURES.md 2026-12-01.
 - **The harness ran a spike, not Butterfly's job.** Spike B ran an AgentCore managed harness on
-  Haiku 5.5 live, and its `before_tool_call` hook denied the forbidden tool in 3 of 3 runs. Butterfly's
+  Haiku 5.5 live, and its `before_tool_call` hook denied its target tool in 3 of 3 runs. Butterfly's
   own review step is not on the harness yet (`agent/harness.py` is offline). Whether Gateway Cedar
-  denies a call the harness itself makes is INCONCLUSIVE: the gateway hid the forbidden tool from
-  the harness, so the model never requested it (FAILURES.md 2026-12-01). Hooks are the enforcement
-  layer. Spike B's teardown result is not in the repo.
+  denies a call the harness itself makes is INCONCLUSIVE: the gateway left the Cedar-forbidden tool
+  out of its tool list, so the model never requested it (FAILURES.md 2026-12-01). Hooks are the enforcement
+  layer. Spike B was torn down by the author on 2026-12-01 UTC (author-reported; no teardown file
+  is in the repo, `spikes/spike_b/README.md` "Teardown").
 - **Lambda updates.** The live update hit a 403 on `lambda:GetFunction`. Decision (FAILURES.md
   2026-11-25, confirmed by the author on 2026-11-28 (Phoenix time)): Lambda updates are NEEDS-TWO, so the must tier for
   Lambda is delete only. The live runner refused a Lambda update this way on 2026-11-29.
