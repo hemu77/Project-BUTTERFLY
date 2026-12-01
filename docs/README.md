@@ -4,10 +4,11 @@ Every document in the repo, grouped by what you want to do. Paths are relative t
 
 ## Start here
 
-- [../README.md](../README.md): what Butterfly is, a two-command offline demo, repo map and status
+- [../README.md](../README.md): what Butterfly is, the proof table, a 60-second offline demo and the repo map
 - [GETTING_STARTED.md](GETTING_STARTED.md): install and run the offline checks step by step
 - [USING_BUTTERFLY.md](USING_BUTTERFLY.md): how a ticket and a plan go through the gate
 - [FAQ.md](FAQ.md): short answers to common questions
+- [../examples/README.md](../examples/README.md): five ready-to-run cases for the offline CLI, `python3 -m butterfly check` (code in `../butterfly/`), and how to check your own ticket and plan
 
 ## How it works
 
@@ -18,6 +19,7 @@ Every document in the repo, grouped by what you want to do. Paths are relative t
 
 ## Evidence and results
 
+- [STATUS.md](STATUS.md): the detailed status of every part, with its evidence
 - [PAID_RESULTS.md](PAID_RESULTS.md): paid live runs on Claude Haiku 5.5 (claim reader and 595 attack runs)
 - [FIGURES.md](FIGURES.md): every chart in [figures/](figures/), with its finding and source files
 - [screenshots/](screenshots/): console and CloudShell screenshots of the live runs

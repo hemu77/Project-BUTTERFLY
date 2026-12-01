@@ -6,7 +6,11 @@ This guide explains the moving parts, then walks through the exact path that ran
 AWS (Spike A and the dogfood run), how to write a ticket that Butterfly can read, how to run the
 AgentCore review agent, what it costs, how to tear it down, and what is not ready yet.
 
-Try the offline tour first: [GETTING_STARTED.md](GETTING_STARTED.md). It needs no AWS account.
+Try it offline first. Both steps need no AWS account:
+
+- the CLI on a ticket and a plan: `python3 -m butterfly check`, with five ready cases and the file
+  formats in [../examples/README.md](../examples/README.md);
+- the 10-minute tour: [GETTING_STARTED.md](GETTING_STARTED.md).
 
 Contents:
 
