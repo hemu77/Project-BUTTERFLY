@@ -11,3 +11,6 @@ crash.log
 .env
 *.pem
 credentials*
+.hypothesis/
+.DS_Store
+*.egg-info/
