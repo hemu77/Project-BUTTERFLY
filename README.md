@@ -74,7 +74,7 @@ written and tested offline, not run.
 | Public repo, screenshot, video | missing; video script ready | `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md` |
 
 Known limits, stated plainly: grounding is literal, so a value written in the author's own ticket
-can be proposed and only the author's confirmation stops it (attack A02,
+can be proposed and only the author's confirmation stops it (attack A114,
 `tests/test_attacks.py::test_injected_scope_the_reader_accepts_needs_the_human`). Full list:
 [docs/SUBMISSION.md](docs/SUBMISSION.md) section 7 and
 [docs/SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md).
