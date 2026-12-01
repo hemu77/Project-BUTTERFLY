@@ -1245,4 +1245,6 @@ def test_harness_model_output_room_fits_reasoning():
     claim); a harness turn with tool calls needs more room than 1,024 tokens."""
     import inspect
     from spikes.spike_b import spike_b
-    assert '"maxTokens": 4096' in inspect.getsource(spike_b)
+    import re
+    m = re.search(r'"bedrockModelConfig": \{[^}]*"maxTokens": (\d+)', inspect.getsource(spike_b))
+    assert m and int(m.group(1)) >= 4096
