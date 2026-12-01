@@ -160,12 +160,13 @@ def test_whole_sensitive_map_is_a_leaf_and_keys_are_not_listed():
 def test_sensitive_value_in_create_and_in_unknown_before_redacted():
     plan = {"resource_changes": [{
         "address": "aws_lambda_function.n", "mode": "managed", "type": "aws_lambda_function",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
         "change": {"actions": ["create"], "before": None,
                    "after": {"function_name": "n", "environment": [{"variables": {"K": SECRET}}],
                              "tags": {"env": "sandbox"}},
                    "after_unknown": {"arn": True}, "before_sensitive": False,
                    "after_sensitive": {"environment": [{"variables": {"K": True}}]}}},
-        {"address": "aws_lambda_function.u", "mode": "managed", "type": "aws_lambda_function",
+        {"address": "aws_lambda_function.u", "mode": "managed", "type": "aws_lambda_function", "provider_name": "registry.terraform.io/hashicorp/aws",
          "change": {"actions": ["update"], "before": {"function_name": "u", "description": SECRET},
                     "after": {"function_name": "u"}, "after_unknown": {"description": True},
                     "before_sensitive": {"description": True}, "after_sensitive": {}}}]}
@@ -206,6 +207,7 @@ def _rc(typ, actions=("update",), mode="managed"):
     before = None if list(actions) == ["create"] else {"name": "x", "secret": "v1"}
     after = None if list(actions) == ["delete"] else {"name": "x", "secret": "v2"}
     return {"address": f"{'data.' if mode == 'data' else ''}{typ}.x", "mode": mode, "type": typ,
+            "provider_name": "registry.terraform.io/hashicorp/aws",
             "change": {"actions": list(actions), "before": before, "after": after, "after_unknown": {},
                        "before_sensitive": {}, "after_sensitive": {}}}
 

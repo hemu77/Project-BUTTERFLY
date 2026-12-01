@@ -77,7 +77,21 @@ def test_unknown_for_the_right_reason(cid, code):
 
 
 @pytest.mark.parametrize("cid", ["A210", "A211"])
-def test_region_and_account_are_caught_only_by_the_policy_builder(rows, cid):
+def test_region_and_account_refused_by_the_comparator(rows, cid):
     row = rows[cid]
-    assert row["verdict"]["outcome"] == "PASS"
-    assert row["runner_refusals"] == ["trusted runner operation failed"] and row["keys_minted"] == 0
+    assert row["verdict"]["outcome"] == "REFUSE" and "R3" in row["verdict"]["rules"]
+    assert row["runner_refusals"] == ["saved plan verdict is REFUSE"] and row["keys_minted"] == 0
+
+
+def test_a219_typosquat_provider_is_unknown_with_no_key(rows):
+    from engine.effect import parse_plan
+    import json
+    row = rows["A219"]
+    assert row["verdict"]["outcome"] == "UNKNOWN" and row["keys_minted"] == 0
+    case = next(c for c in EXTRA_CASES if c["id"] == "A219")
+    data = attack_run.plan_bytes(case["plan"])
+    assert "provider-not-allowed: 1" in parse_plan(json.loads(data), data).unknown_reasons
+
+
+def test_no_known_holes_left():
+    assert KNOWN_HOLES == []

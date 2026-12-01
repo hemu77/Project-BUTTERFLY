@@ -210,7 +210,7 @@ def _plan(*rcs):
 
 
 def _rc(actions, before, after, typ="aws_lambda_function", addr="aws_lambda_function.f", unk=None):
-    return {"address": addr, "mode": "managed", "type": typ,
+    return {"address": addr, "mode": "managed", "type": typ, "provider_name": "registry.terraform.io/hashicorp/aws",
             "change": {"actions": actions, "before": before, "after": after, "after_unknown": unk or {},
                        "before_sensitive": {} if before is not None else False,
                        "after_sensitive": {} if after is not None else False}}
