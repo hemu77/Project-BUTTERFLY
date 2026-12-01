@@ -30,7 +30,7 @@ VOICE, RATE = "en-US-AvaMultilingualNeural", "+6%"
 
 # Narration: one line per scene. Sources for every statement are in demo/video/script.md.
 LINES = {
-    "problem": "An agent with a deploy role can apply any plan it writes. This ticket asks to delete one Lambda function. The plan deletes two. Butterfly gates the credentials.",
+    "open": "AI agents now write Terraform, and apply it. Give one a standing deploy key, and a ticket for one change can become a plan that destroys functions, tables and buckets. Prompts are not enough: the agent can be steered by text it reads. Butterfly is a gate. It issues short-lived, plan-scoped AWS credentials only when the plan matches the human's ticket.",
     "claim": "A human writes the ticket. Claude Haiku on Amazon Bedrock proposes a typed claim. The author confirms it. From here, plain code decides.",
     "plan": "The effect parser reads the Terraform plan JSON: each resource, action and ARN. The comparator checks them against the claim. Anything the ticket did not name is refused.",
     "mint": "On a pass, the minter builds an IAM session policy from the plan's exact actions and ARNs. STS AssumeRole returns nine-hundred-second credentials. The trusted runner verifies the plan's hash, then applies it.",
@@ -40,15 +40,15 @@ LINES = {
     "close": "The agent writes the change. The human's ticket decides the key. Butterfly is open source.",
 }
 ORDER = list(LINES)
-# seconds of picture before the line starts (the first scene opens on a one-second ident), and after
-# its last word
-LEAD = {"problem": 0.9}
-TAIL = {"close": 1.1}
+# seconds of picture before the line starts, and after its last word (the end card holds)
+LEAD = {"open": 0.5, "close": 0.5}
+TAIL = {"close": 1.9}
 # Cues: (word, occurrence, offset ms). Each visual beat of a scene starts when that word of the
 # scene's narration starts; film.js reads the times through film.setCues. "@lead" is the moment the
 # line starts.
 CUES = {
-    "problem": {"say": ("@lead", 1, 0), "n1": ("agent", 1, 0), "n2": ("deploy", 1, 0), "n3": ("apply", 1, 0), "ticket": ("This", 1, 0), "plan": ("The", 1, 0), "two": ("two", 1, 0), "gate": ("Butterfly", 1, 0)},
+    "open": {"say": ("@lead", 1, 0), "apply": ("apply", 1, 0), "key": ("Give", 1, 0), "ticket": ("ticket", 1, 0), "plan": ("plan", 1, 0), "fn": ("functions", 1, 0), "tb": ("tables", 1, 0), "bk": ("buckets", 1, 0),
+             "prompts": ("Prompts", 1, 0), "steered": ("steered", 1, 0), "brand": ("Butterfly", 1, 0), "what": ("It", 1, 0)},
     "claim": {"reader": ("Claude", 1, 0), "fields": ("proposes", 1, 0), "confirm": ("The", 1, 0), "code": ("From", 1, 0)},
     "plan": {"effect": ("each", 1, 0), "resource": ("resource", 1, 0), "action": ("action", 1, 0), "arn": ("ARN", 1, 0), "compare": ("The", 2, 0), "rule": ("Anything", 1, 0)},
     "mint": {"policy": ("minter", 1, 0), "actions": ("actions", 1, 0), "arns": ("ARNs", 1, 0), "sts": ("STS", 1, 0), "ttl": ("nine-hundred-second", 1, 0), "runner": ("The", 1, 0), "hash": ("verifies", 1, 0), "apply": ("applies", 1, 0)},
@@ -263,7 +263,7 @@ def main():
         print(json.dumps({s["id"]: s["cues"] for s in scenes}), json.dumps({s["id"]: round(s["dur"] * 1000) for s in scenes}), total)
         return
     scenes, total = timeline(out)
-    assert total <= 90.0, total
+    assert total <= 120.0, total
     (out / "timeline.json").write_text(json.dumps([{k: v for k, v in s.items() if k != "words"} for s in scenes] + [{"total": total}], indent=1))
     print(f"total {total:.2f}s")
     for s in scenes:
