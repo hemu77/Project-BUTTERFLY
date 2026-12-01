@@ -22,7 +22,6 @@ holds a key. Plain code checks the saved plan against the human's ticket, and on
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
 | **2,825 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
-![Results dashboard, drawn from the committed result files](docs/figures/fig0_dashboard.png)
 
 ## Try it in 60 seconds
 
