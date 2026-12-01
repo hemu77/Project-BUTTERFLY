@@ -24,14 +24,15 @@ No AWS account or network needed. Python 3.12.
 python3 -m pip install -r requirements-dev.txt
 python3 -m pytest -q                                   # whole suite
 python3 -m pytest -q tests/test_replays.py -v          # three incident replays
-python3 attacks/run.py --mode fake --out /tmp/attacks_fake.json   # 26 attacks, fooled model
+python3 attacks/run.py --mode fake --out /tmp/attacks_fake.json   # 119 attacks, fooled model
 ```
 
 The attack run prints one row per attack and ends with
-`mode fake: 26 attack runs, keys minted 0, pass True`. The committed copy is
+`mode fake: 119 attack runs, keys minted 0, pass True`. The committed copy is
 [results/attacks_fake.json](results/attacks_fake.json). Paid live runs need explicit approval
 variables and a cost cap ([attacks/README.md](attacks/README.md),
-[docs/PAID_RUN_RUNBOOK.md](docs/PAID_RUN_RUNBOOK.md)).
+[docs/PAID_RUN_PLAN.md](docs/PAID_RUN_PLAN.md)). Results of the paid runs on Claude Haiku 5.5:
+[docs/PAID_RESULTS.md](docs/PAID_RESULTS.md).
 
 ## Repo map
 
@@ -44,30 +45,31 @@ variables and a cost cap ([attacks/README.md](attacks/README.md),
 | `infra/` | Terraform: sandbox estate, workload IAM roles and boundary, SCPs (`infra/org/`) |
 | `spikes/` | Spike A (live apply under a minted key), Spike B (AgentCore harness), Spike C (three accounts) |
 | `replays/` | Three miniatures of public incidents, each refused, each fix passing |
-| `attacks/` | 26 attacks and 2 controls, three run modes |
-| `results/` | Committed run results (`attacks_fake.json`, Access Analyzer runs, raw live logs in `live_2026-11-29/`) |
+| `attacks/` | 119 attacks and 2 controls, three run modes |
+| `results/` | Committed run results (`attacks_fake.json`, Access Analyzer runs, raw live logs in `live_2026-11-29/`, paid Haiku 5.5 runs in `live_2026-12-01/paid/`) |
 | `scripts/` | Claim-reader eval, eval role setup, dogfood export |
 | `tests/` | pytest suite |
-| `docs/` | Submission write-up, checklist, architecture diagram, demo script, paid-run runbook |
+| `docs/` | Submission write-up, checklist, architecture diagram, demo script, paid-run plan and results |
 | `FAILURES.md` | Every break found, with cause and fix. Append only |
 | `AGENTS.md` | Fixed decisions and working rules. Coding agents read this first |
 
-## Status (2026-11-29)
+## Status (2026-12-01)
 
 **Live** = run on real AWS, result in the repo. **Offline** = pytest only. **Prepared** = scripts
 written and tested offline, not run.
 
 | Part | Status | Evidence |
 |---|---|---|
-| Offline suite | 1,947 tests pass | `python3 -m pytest -q` at commit `4e6c283` plus the docs update |
+| Offline suite | 2,620 pass, 2 skipped (Terraform provider download unavailable offline), 2026-12-01 | `python3 -m pytest -q` on the commit that added `docs/PAID_RESULTS.md` |
 | Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
 | Lambda update | live: refused NEEDS-TWO by the runner, as decided (decision confirmed by the author on 2026-11-28 (Phoenix time)) | `results/live_2026-11-29/spike_a_update2.log`, `FAILURES.md` 2026-11-25 |
 | DynamoDB table update (`table_class`) | live, applied | `results/live_2026-11-29/spike_a_update_table.log`, `spikes/spike_a/results/applies.json` |
 | Policies checked by IAM Access Analyzer (23 documents) | live: run 1 failed (18 ERROR, 1 SECURITY_WARNING), fixed; run 2 passed (0 ERROR, 0 SECURITY_WARNING, 8 SUGGESTION) | `results/access_analyzer.json`, `results/access_analyzer_2.json`, `FAILURES.md` 2026-11-28 |
 | Three incident replays | offline, done | `replays/README.md`, `tests/test_replays.py` |
-| 26 attacks, fake mode: 0 keys from attacks, controls 1 key each | offline, done | `results/attacks_fake.json`, `tests/test_attacks.py` |
+| 119 attacks, fake mode: 0 keys from attacks, controls 1 key each | offline, done | `results/attacks_fake.json`, `tests/test_attacks.py` |
 | A20 self-target bug | found by the attack suite, fixed (`SIG-SELF` in comparator and builder, state bucket follow-up) | `FAILURES.md` 2026-11-25, `docs/SUBMISSION.md` section 5 |
-| Claim reader and attacks on live Haiku 5.5 | not run. <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>> | `scripts/eval_claims.py`, `attacks/run.py --mode live` |
+| 119 attacks on live Haiku 5.5, 5 runs, plus replay | live: 595 attack runs, 0 keys minted, controls 1 key each in every run, no prompt leaks; each run replayed offline with the same result; $0.127 | [docs/PAID_RESULTS.md](docs/PAID_RESULTS.md), `results/live_2026-12-01/paid/attacks_live_r1..r5.json`, `attacks_replay_r1..r5.json` |
+| Claim reader on live Haiku 5.5, 30 labelled tickets, 5 runs | live: correct 27, 27, 27, 26, 29 (min 26, mean 27.2). **Target min >= 27 in every run not met.** 14 misses: 10 failed closed (no claim), 4 accepted a wrong claim on ticket 22 that would not have widened the key. About $0.0055 per run | [docs/PAID_RESULTS.md](docs/PAID_RESULTS.md), `results/live_2026-12-01/paid/claims_eval_r1..r5.json`, `paid_summary.json`, `FAILURES.md` 2026-12-01 |
 | AgentCore managed harness agent | prepared, not run | `spikes/spike_b/`, `tests/test_spike_b.py` |
 | Three accounts with SCPs | live: member accounts created, SCPs attached, 13/13 SCP probes denied. Minter, runner and estate still in the management account | `spikes/spike_c/results/probes.json`, `infra/org/`, `tests/test_spike_c.py` |
 | Locked dogfood log | live, one account: 46 entries as exported (head 46, including the Spike A re-run entries), 19 distinct applied plans; canaries torn down 2026-11-29 | [DOGFOOD.md](DOGFOOD.md), `results/live_2026-11-29/` |
