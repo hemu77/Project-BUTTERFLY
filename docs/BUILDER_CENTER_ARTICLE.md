@@ -265,7 +265,7 @@ A gate is only as good as the key it gives out, so I tested the keys on AWS itse
 4. **Paid live runs** on Haiku 5.5, behind a cost cap and an approval variable: **$0.155** of
    model spend for 5 ticket runs and 5 attack runs.
 5. **Every break written down** in `FAILURES.md` (over 100 rows). The offline suite has
-   **2,890 tests**.
+   **2,980 tests**.
 
 AI coding agents wrote much of the code under `AGENTS.md`, with a second AI reviewer before each
 merge. I ran every real-AWS step myself in CloudShell.

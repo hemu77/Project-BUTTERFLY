@@ -26,7 +26,7 @@ holds a key. Plain code checks the saved plan against the human's ticket, and on
 | **3 of 3** incident replays refused | Miniatures of S3 2017, GitLab 2017 and PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md) |
 | **133 of 133** live AWS checks as designed | Key scope, data-read denies, protected tags, boundary and trust, SCPs | [FIGURES.md, fig 5](docs/FIGURES.md) |
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
-| **2,890 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+| **2,980 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
 ## The agent, running on Amazon Bedrock AgentCore
 

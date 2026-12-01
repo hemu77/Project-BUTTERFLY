@@ -20,7 +20,7 @@ verifies and applies the approved saved plan. The coding agent never holds a key
 | Original work | [7](#7-originality-prior-art-and-limits) |
 
 Status words used below: **live** = run against real AWS, result recorded in the repo;
-**offline** = covered by the pytest suite only (2,890 passed and 2 skipped, the two empty "known holes" lists in the attack tests, run 2026-12-01); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
+**offline** = covered by the pytest suite only (2,980 passed and 2 skipped, the two empty "known holes" lists in the attack tests, run 2026-12-01); **prepared** = scripts written and tested offline, not yet run; **missing** = not built.
 
 ## 1. The agent and its one job
 
