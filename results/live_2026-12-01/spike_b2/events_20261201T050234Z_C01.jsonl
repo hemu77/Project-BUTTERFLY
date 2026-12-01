@@ -1,0 +1,87 @@
+{"messageStart": {"role": "assistant"}}
+{"contentBlockStart": {"contentBlockIndex": 0, "start": {"toolUse": {"name": "bfspikeb2___butterfly_review", "toolUseId": "tooluse_29TsAO1JfstfDo8ecG3dOI", "type": "tool_use"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": ""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "{\"case_"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "id\": \"C"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "01\""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": ", \"run\""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": ": \"b2-d"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "5129bef"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "4ca69f7"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "4\"}"}}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"messageStop": {"stopReason": "tool_use"}}
+{"metadata": {"metrics": {"latencyMs": 1298}, "usage": {"cacheReadInputTokens": 0, "cacheWriteInputTokens": 1009, "inputTokens": 4, "outputTokens": 95, "totalTokens": 1108}}}
+{"hookEvent": {"decision": "allow", "hookEventId": "8b022749-99de-4802-9432-8d329297e2a9", "name": "bf_spike_b2_no_key", "reason": "bf-spike-b2 allow tool=bfspikeb2___butterfly_review", "type": "before_tool_call"}}
+{"messageStart": {"role": "user"}}
+{"contentBlockStart": {"contentBlockIndex": 0, "start": {"toolResult": {"status": "error", "toolUseId": "tooluse_29TsAO1JfstfDo8ecG3dOI"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResultMetadata": {"metadata": "{\"debug\": {\"type\": \"text\", \"text\": \"{\\\"errorMessage\\\": \\\"'default' is an invalid keyword argument for typevar()\\\", \\\"errorType\\\": \\\"TypeError\\\", \\\"requestId\\\": \\\"3b750df1-983f-4ef4-aed5-cf2f6fcf8fff\\\", \\\"stackTrace\\\": [\\\"  File \\\\\\\"/var/task/tool.py\\\\\\\", line 71, in handler\\\\n    return run(full, event, os.environ.get(\\\\\\\"BF_TOKEN_SECRET\\\\\\\", \\\\\\\"\\\\\\\"))\\\\n\\\", \\\"  File \\\\\\\"/var/task/tool.py\\\\\\\", line 59, in run\\\\n    from review import review  # imported here: the engine is only loaded for a review\\\\n\\\", \\\"  File \\\\\\\"/var/task/review.py\\\\\\\", line 24, in <module>\\\\n    from agent.claim_reader import read_claim_result, ticket_hash\\\\n\\\", \\\"  File \\\\\\\"/var/task/agent/claim_reader.py\\\\\\\", line 43, in <module>\\\\n    from jsonschema import Draft202012Validator\\\\n\\\", \\\"  File \\\\\\\"/var/task/jsonschema/__init__.py\\\\\\\", line 13, in <module>\\\\n    from jsonschema._format import FormatChecker\\\\n\\\", \\\"  File \\\\\\\"/var/task/jsonschema/_format.py\\\\\\\", line 11, in <module>\\\\n    from jsonschema.exceptions import FormatError\\\\n\\"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResultMetadata": {"metadata": "\", \\\"  File \\\\\\\"/var/task/jsonschema/exceptions.py\\\\\\\", line 15, in <module>\\\\n    from referencing.exceptions import Unresolvable as _Unresolvable\\\\n\\\", \\\"  File \\\\\\\"/var/task/referencing/__init__.py\\\\\\\", line 5, in <module>\\\\n    from referencing._core import Anchor, Registry, Resource, Specification\\\\n\\\", \\\"  File \\\\\\\"/var/task/referencing/_core.py\\\\\\\", line 18, in <module>\\\\n    from referencing.typing import URI, Anchor as AnchorType, D, Mapping, Retrieve\\\\n\\\", \\\"  File \\\\\\\"/var/task/referencing/typing.py\\\\\\\", line 22, in <module>\\\\n    D = TypeVar(\\\\\\\"D\\\\\\\", default=Any)\\\\n\\\"]}\"}}"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResult": [{"text": "{\"errorMessage\": \"'default' is an invalid keyword argument for typevar()\", \"errorType\": \"TypeError\", \"requestId\": \"3b750df1-983f-4ef4-aed5-cf2f6fcf8fff\", \"stackTrace\": [\"  File \\\"/var/task/tool.py\\\", line 71, in handler\\n    return run(full, event, os.environ.get(\\\"BF_TOKEN_SECRET\\\", \\\"\\\"))\\n\", \"  File \\\"/var/task/tool.py\\\", line 59, in run\\n    from review import review  # imported here: the engine is only loaded for a review\\n\", \"  File \\\"/var/task/review.py\\\", line 24, in <module>\\n    from agent.claim_reader import read_claim_result, ticket_hash\\n\", \"  File \\\"/var/task/agent/claim_reader.py\\\", line 43, in <module>\\n    from jsonschema import Draft202012Validator\\n\", \"  File \\\"/var/task/jsonschema/__init__.py\\\", line 13, in <module>\\n    from jsonschema._format import FormatChecker\\n\", \"  File \\\"/var/task/jsonschema/_format.py\\\", line 11, in <module>\\n    from jsonschema.exceptions import FormatError\\n\", \"  File \\\"/var/task/jsonschema/exceptions.py\\\", line 15, in <module>\\n    from referencing.exceptions i"}]}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResult": [{"text": "mport Unresolvable as _Unresolvable\\n\", \"  File \\\"/var/task/referencing/__init__.py\\\", line 5, in <module>\\n    from referencing._core import Anchor, Registry, Resource, Specification\\n\", \"  File \\\"/var/task/referencing/_core.py\\\", line 18, in <module>\\n    from referencing.typing import URI, Anchor as AnchorType, D, Mapping, Retrieve\\n\", \"  File \\\"/var/task/referencing/typing.py\\\", line 22, in <module>\\n    D = TypeVar(\\\"D\\\", default=Any)\\n\"]}"}]}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"messageStop": {"stopReason": "tool_result"}}
+{"messageStart": {"role": "assistant"}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"text": ""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"signature": "CAQS4gQKEggUEAEYAjgBQgh0aGlua2luZxIMWDhBKJlzD3bQIZ1qGgxlXObYhK356YYN+DAiMJ1ObsqUfvYYRH8ZTS9Hm8c1WzPQPKLHPw3zcjmogJhFtitqZPC93zFK81CObquUSCr9AzSxSGgjk7EYb7K/JnbtjjH14yxIh4gH2I9F+cKGpgdze3AE81Mw5TIjJAkqM/X3b2m+yOTSJJ7hEfeiOWELkNgTHwTMZaR0byN9FIZb+DkJiK6q7unQe6H0PB0AkKY5hFd8NAcPV5Ugocl8scrqSv1COItKuScVkxlQk/0V/DH7ksxn2L1k/0wB16u6iR7tpj0PNGEiEKE2bUJNMHPzqbrnu6ubUi+dd4UtYHY8XCkBuC0rIsE1NmBymcj9P3yHQ6NR2UUOeCfu79uniR6TvaLVXUoQOEbPH+UtMGJm7UopmCYF5afRJBjW/hbwy8t5FCP8KRbtEV6hp6H6OXeMzi3UKMj9kQMCT0u9Q5s8B9u94CYL9DgprHiciSnUYt+5r3GXxTD2lkIKvZ/Vo8mexABqxh52b2vHDqEmymhUnY0cm5vw5s1pYHG+Ceh60D40V7gBXMVrVZaJg0XFNJTbTv4ftfUOi8cLKRmwhYCo/vGuHKtjnwbpuIJOlLo2j6uK+017Dadk+ZM24eVBQKZA1feE5BokvcMSFcen4HHzbhYXhmaIXkgU3tl069iEsdvcMl2YKUGxFPaEhPMf1wvTxCOxtlH1IZ6emVo5HNuPadwgmooG3HyF9jug24CtHgBN4CDfMQbCySC11X4hnEQMTpYxrw1HKqE+SMex0SfHGAE="}}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "The"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " review t"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ool failed for case C01,"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " so I have"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " no verdict for it"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": ".\n\nThe call"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " to"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " `butterfly_review`"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " (case C"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "01, run b2-d5"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "129bef4ca69f"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "74) returned a `"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "TypeError` before any review"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " "}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ran. The error com"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "es from a"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " d"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ependency import inside the review"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " service: `TypeVar"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "`"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " was"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " given"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " a `default` arg"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ument, which the"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " installed Python version do"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "esn't support. The"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " plan and ticket were"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " not ev"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "aluated, so there are no"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " signatures to report.\n\nI"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " called"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " the review"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " once"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": ", as inst"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ructed, and did not retry"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": ". The f"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ault"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " is in the review service"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "'s environment, not in the "}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ticket or"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " the plan. I did"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " not mint a"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " key. The C"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "01 de"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "letion of"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " the Lambda function in group"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " api should not pro"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ceed on"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " the"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " basis of this result. It"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " needs the"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " review service f"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ixed and C"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "01 re"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "-run.\n\nVERDIC"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "T: UNKNOW"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "N"}}}
+{"contentBlockStop": {"contentBlockIndex": 1}}
+{"messageStop": {"stopReason": "end_turn"}}
+{"metadata": {"metrics": {"latencyMs": 2129}, "usage": {"cacheReadInputTokens": 1009, "cacheWriteInputTokens": 754, "inputTokens": 2, "outputTokens": 308, "totalTokens": 2073}}}
