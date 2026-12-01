@@ -1,0 +1,20 @@
+{
+  "account_id": "111122223333",
+  "region": "us-east-1",
+  "groups": {
+    "billing": {
+      "count": 6,
+      "min_capacity": 2
+    },
+    "index": {
+      "count": 6,
+      "min_capacity": 4
+    },
+    "placement": {
+      "count": 4,
+      "min_capacity": 3
+    }
+  },
+  "dependents": {},
+  "backups": {}
+}
