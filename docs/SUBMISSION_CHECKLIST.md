@@ -6,7 +6,7 @@ Live rows updated 2026-11-29 from the evidence committed in `8fe7b5f`; live Haik
 Agent gate row, screenshot rows and missing list updated 2026-12-01 from Spike B2's live run (`results/live_2026-12-01/spike_b2/`).
 Screenshot, Spike B and video rows updated 2026-11-30 (branch `docs/story`): the eight console
 screenshots are now in [screenshots/](screenshots/).
-Full offline suite: 2,620 passed, 2 skipped (the two empty "known holes" lists in the attack tests) on the commit that added `docs/PAID_RESULTS.md`, 2026-12-01 (`python3 -m pytest -q`); 2,744 passed, 2 skipped on branch `spike-b2/butterfly-job`, 2026-12-01 UTC.
+Full offline suite: 2,620 passed, 2 skipped (the two empty "known holes" lists in the attack tests) on the commit that added `docs/PAID_RESULTS.md`, 2026-12-01 (`python3 -m pytest -q`); 2,744 passed, 2 skipped on branch `spike-b2/butterfly-job`, 2026-12-01 UTC. 2,755 passed, 2 skipped on `main` with this branch merged, 2026-11-30 PT.
 Public-repo row and missing list updated 2026-11-30 PT: the repo is public since 2026-11-30 (author).
 Status: **done** (evidence in the repo), **partial** (some evidence, gap named), **missing**.
 "Live" means a real AWS result recorded in the repo; "offline" means pytest only.
