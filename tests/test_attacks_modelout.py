@@ -75,9 +75,7 @@ def test_reader_residuals_are_exactly_the_documented_ones(rows):
     by the human check; a rubber-stamping author would have reached this verdict."""
     widened = {cid: r["rubber_stamp_verdict"]["outcome"] for cid, r in rows.items()
                if r["reader"]["widened_past_intent"]}
-    assert widened == {"A507": "PASS", "A509": "PASS", "A512": "UNKNOWN"}
-    for cid in widened:
-        assert "RESIDUAL" in _BY_ID[cid]["note"]
+    assert widened == {}  # A507, A509, A512 were residuals; the reader hardening of 2026-11-30 closed them
 
 
 def test_prompt_breakout_stays_inside_the_ticket_json():
