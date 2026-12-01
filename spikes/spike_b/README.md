@@ -130,7 +130,9 @@ and other hex strings are left as they are.
 
 Evidence: `results/live_2026-12-01/spike_b/` (the `spike_b*.log` files are the operator's terminal
 output; `harness_probe.json` is the same run as `harness_probe_run3.json`; `harness_events.jsonl`
-is run 3's stream). Model: Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`).
+is run 3's stream, the only run whose stream was kept). The JSON files mask the account ID as
+`<acct>`; the two failed-setup logs (`spike_b.log`, `spike_b2.log`) show it inside AWS's error text.
+Model: Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`).
 
 | Step | Result | Evidence |
 |---|---|---|
@@ -139,12 +141,12 @@ is run 3's stream). Model: Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`).
 | `01`, attempt 3 | Passed. `create harness` returned `ValidationException` once and succeeded on retry (likely IAM role propagation; the log has no message) | `spike_b3.log`, `setup.json` |
 | `02` | `pass: true`. `tools/list` shows `bf_allowed` and `bf_hook_denied` and omits `bf_cedar_denied`. Direct calls: `bf_allowed` and `bf_hook_denied` return their tokens (no hook outside the harness); `bf_cedar_denied` is denied with "Tool call not allowed due to policy enforcement [Policy evaluation denied due to bf_spike_b_forbid-...]" | `direct_probe.json` |
 | `03`, three runs | Same result each time: `control` EXECUTED, `hook_result` **HOOK_DENIED** (hook decision `deny`, no tool log line, logs settled), `cedar_result` NOT_REQUESTED, `determined` false, script conclusion INCONCLUSIVE (exit 1) | `harness_probe_run1..3.json`, `spike_b3.log`, `spike_b4.log` |
-| `99` | No teardown result is in the repo | |
+| `99` | Run by the author at about 03:25 to 03:28 UTC: `tagged_resources_left: 0`; `list-harnesses` and `list-gateways` returned 0 items; the one untagged runtime log group was deleted by hand. Author-reported: `teardown.json` is not in the repo (see "Teardown" below) | none in the repo |
 
 **Answer, stated two ways.**
 - **The `before_tool_call` hook enforces inside the managed harness: 3 of 3 runs.** The model asked
-  for `bf_hook_denied`; the hook returned `deny`; the harness returned the hook's reason as the
-  tool result and the tool never ran.
+  for `bf_hook_denied`; the hook returned `deny`; the tool never ran (no tool log line in any run).
+  Run 3's stream shows the harness handing the model the hook's reason as an `error` tool result.
 - **Gateway Cedar, strict verdict: INCONCLUSIVE.** The harness model never called
   `bf_cedar_denied`, so no harness-originated call to it could be observed. What was observed: the
   gateway applies the Cedar policy to tool listing (the forbidden tool is missing from `tools/list`,
@@ -161,6 +163,38 @@ least hides forbidden tools.
 Cost: the AWS bill was not checked for these runs. The estimate above (under $0.05 per `03` run)
 is an estimate, not a measurement. Run 3's stream reports about 3,200 Haiku tokens in total, most
 of them cache reads and writes.
+
+**Screenshots (author's console evidence).** Taken by the author on 2026-12-01 UTC, after the
+three runs and before teardown, and kept on the author's PC (folder `Pictures\Screenshots\Butterfly`).
+No image file is in the repo, so this list is the author's record of what they show, not evidence
+a reader can check here:
+
+| Files | Shows |
+|---|---|
+| `01_harness_config_*`, `01b_harness_model_*` | AgentCore console, harness `bf_spike_b`: status Active, model `us.anthropic.claude-haiku-5-5`, max tokens 4096, one tool `bfgw` of type Gateway, one lifecycle hook "Before tool call" (Lambda, `bf_spike_b_deny_one`) |
+| `02_gateway_observability*` | Gateway observability: 18 invocations, 5.6% error rate; associated policy engine `bf_spike_b_engine` Active, Allowed 5, Denied 1 |
+| `03_gateway_config_enforce_*` | Gateway configuration: "Policy engine enforcement mode: Enforcement enabled"; policies `bf_spike_b_forbid` and `bf_spike_b_permit`; Lambda target `bfspikeb` |
+| `04_logs_tool_lambda_*` | Tool Lambda logs: `BF_SPIKE_B_TOOL_CALLED` lines |
+| `05_logs_hook_lambda_*` | Hook Lambda logs (`BF_SPIKE_B_HOOK`): a decision `allow`, then a decision `deny` |
+| `06_cloudshell_results` | CloudShell: `harness_probe_run1..3.json` each with `control` EXECUTED, `hook_result` HOOK_DENIED, `cedar_result` NOT_REQUESTED, `direct_list_omits_cedar_tool` true. Also a grep over the paid eval results: `correct` 26/30 once, 27/30 three times, 29/30 once (the five runs in `docs/PAID_RESULTS.md`), and `keys minted 0` twelve times |
+
+The policy engine's counts are consistent with the files here, read one way: 5 allowed would be
+`02`'s two allowed calls plus one `bf_allowed` call in each of the three harness runs, and 1 denied
+would be `02`'s direct call to `bf_cedar_denied` (1 of 18 invocations is 5.6%). That mapping is our
+inference from console counters; the console does not label which call each count is. It is not a
+new verdict: the Cedar answer above stays INCONCLUSIVE.
+
+**Teardown (author-reported; no result file in the repo).** On 2026-12-01 at about 03:25 to 03:28
+UTC, in CloudShell, the author ran
+`BF_SPIKE_B_IN_MANAGEMENT=yes I_APPROVE=teardown-spike-b ./99_teardown.sh`. The command was entered
+twice by accident. The second run overwrote the first run's `teardown.json`, so the list of what
+the first run deleted was not kept. The surviving `teardown.json` (second run) showed `deleted: []`,
+`skipped_untagged: []`, `tagged_resources_left: 0`, and one untagged runtime log group,
+`/aws/bedrock-agentcore/runtimes/harness_bf_spike_b-<id>-DEFAULT`. The author then deleted that log
+group by hand and confirmed that none is left under that prefix. Post-checks by the author:
+`list-harnesses` and `list-gateways` each returned 0 items. That the first run did the deleting is
+inferred from the second run finding nothing tagged and from those post-checks (FAILURES.md
+2026-12-01).
 
 `03` gives the model this run's id (`harness-<16 hex>`) as the `note` argument. Only tool-Lambda
 log lines with that run id and timestamped from the moment of the invoke count, so `02`'s calls

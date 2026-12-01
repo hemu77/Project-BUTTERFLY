@@ -66,6 +66,7 @@ Result (live 2026-12-01 UTC, `spikes/spike_b/README.md` "Live run", `results/liv
 the hook denied its tool inside the harness on Haiku 5.5 in 3 of 3 runs. Cedar: the gateway left the
 forbidden tool out of `tools/list` and denied a direct call, but the harness never requested it, so
 whether Cedar denies a harness-originated call is INCONCLUSIVE. Hooks are the enforcement layer.
+Torn down by the author the same day (author-reported; no teardown file in the repo).
 
 ## Spike C: account readiness
 Create an Organization with tooling and workload member accounts (management stays empty);
