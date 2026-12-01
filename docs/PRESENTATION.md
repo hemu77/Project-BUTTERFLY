@@ -71,9 +71,9 @@ both being visible).
 | 3 | [3_harness_before_tool_call_hook.png](screenshots/3_harness_before_tool_call_hook.png) | not shown | no | no | no | A "Before tool call" hook (a Lambda) checks every tool call first. |
 | 4 | [4_gateway_enforcement_enabled.png](screenshots/4_gateway_enforcement_enabled.png) | not shown | no | no | no | The gateway's Cedar policy engine is set to "Enforcement enabled". |
 | 5 | [5_policy_allowed5_denied1.png](screenshots/5_policy_allowed5_denied1.png) | not shown | no | no | no | The gateway's policy engine counters: 5 calls allowed, 1 denied. The console does not say which call was denied. Evidence only. |
-| 6 | [6_hook_log_allow_then_deny.png](screenshots/6_hook_log_allow_then_deny.png) | 2:12, 3 s | no | no | carousel 3 | The log of the harness's before-tool-call hook: allow, then deny. |
+| 6 | [6_hook_log_allow_then_deny.png](screenshots/6_hook_log_allow_then_deny.png) | 2:12, 3 s | no | no | no | The log of the harness's before-tool-call hook: allow, then deny. |
 | 7 | [7_tool_log_called.png](screenshots/7_tool_log_called.png) | not shown | no | no | no | Tool log from the direct probe (`run=direct-`), not the harness. Keep it as evidence only. |
-| 8 | [8_cloudshell_results_3of3_keys0.png](screenshots/8_cloudshell_results_3of3_keys0.png) | 2:15, 3 s | yes (inline) | yes (3rd) | carousel 4 | Three harness runs, each HOOK_DENIED; claim reader 26 to 29 of 30; `keys minted 0`. |
+| 8 | [8_cloudshell_results_3of3_keys0.png](screenshots/8_cloudshell_results_3of3_keys0.png) | 2:15, 3 s | yes (inline) | yes (3rd) | carousel 3 | Three harness runs, each HOOK_DENIED; claim reader 26 to 29 of 30; `keys minted 0`. |
 | 9 | [9_spike_b2_pass_4of4.png](screenshots/9_spike_b2_pass_4of4.png) | 2:05, 7 s | no | yes (2nd) | carousel 2 | Butterfly's review job on the managed agent: C01 PASS, A20 REFUSE, I01 REFUSE, `mint_key` executions 0, OVERALL PASS (4/4 cases). |
 
 Why this order in the video: show the agent (1), then the agent doing Butterfly's job (9), then
@@ -96,8 +96,8 @@ console screenshots: the screenshots show it ran, the charts show what the runs 
 
 | Order | File | Video (time) | README | Submission form | LinkedIn | Caption (one line) |
 |---|---|---|---|---|---|---|
-| C1 | [fig0_dashboard.png](figures/fig0_dashboard.png) | end of beat 5, 4 s | yes (Results at a glance) | yes (3rd) | carousel 4 (or the single image if you post one) | Results at a glance: 0 keys in 595 live attack runs; claim reader target missed once. |
-| C2 | [fig2_zero_keys_595_runs.png](figures/fig2_zero_keys_595_runs.png) | beat 5, 3 s | no | yes (4th) | carousel 5 | 595 live attack runs, 0 keys; the 2 harmless controls got their key every time. |
+| C1 | [fig0_dashboard.png](figures/fig0_dashboard.png) | end of beat 5, 4 s | yes (Results at a glance) | yes (4th) | carousel 4 (or the single image if you post one) | Results at a glance: 0 keys in 595 live attack runs; claim reader target missed once. |
+| C2 | [fig2_zero_keys_595_runs.png](figures/fig2_zero_keys_595_runs.png) | beat 5, 3 s | no | yes (5th) | carousel 5 | 595 live attack runs, 0 keys; the 2 harmless controls got their key every time. |
 | C3 | [fig1_defense_in_depth.png](figures/fig1_defense_in_depth.png) | beat 4/5, 3 s | no | yes (5th) | no | Which layer stopped each attack: no single layer carries the defence. |
 | C4 | [fig5_live_aws_checks.png](figures/fig5_live_aws_checks.png) | beat 5, 3 s | no | no | no | Real AWS: 133 of 133 live checks as designed. |
 | C5 | [fig4_claim_reader_live.png](figures/fig4_claim_reader_live.png) | beat 7, 4 s | no | yes (6th) | no | Claim reader 27, 27, 27, 26, 29 of 30: target missed once; no miss widened a key. |
