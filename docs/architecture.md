@@ -7,12 +7,16 @@ Organization's management account). The two member accounts exist and their SCPs
 13/13 SCP probes denied on 2026-11-28 (`spikes/spike_c/results/probes.json`). Moving the minter,
 runner and estate into them is not done.
 
-![Butterfly architecture: the decision flow from ticket to key, the AgentCore harness lane, and the AWS IAM guardrails](architecture.png)
+![Butterfly reference architecture on AWS: the gate flow (steps 1 to 9) from the human's ticket through the claim reader on Amazon Bedrock, the plain-code comparator, the minter and AWS STS to the trusted runner and the sandbox estate, with the S3 Object Lock log; the AgentCore managed-harness review lane (steps A to D: review agent, before_tool_call hook, Gateway with Cedar, butterfly_review tool, mint_key trap); IAM guardrails; the target account split under AWS Organizations; and a defense-in-depth strip with live results](architecture.png)
 
-The diagram above is the article version, drawn as [architecture.svg](architecture.svg) by
-`scripts/make_architecture.py` (`python3 scripts/make_architecture.py` rewrites the SVG and the PNG;
-needs `rsvg-convert` or `pip install cairosvg`). Its text twin is [architecture.mmd](architecture.mmd).
-The Mermaid below is the fuller target layout, by account.
+*Butterfly on AWS today: one account runs the gate; the tooling/workload split exists with SCPs attached but is not yet in use.*
+
+Drawn as [architecture.svg](architecture.svg) (PNG 3200 px wide) by
+`scripts/make_architecture_v2.py`, which also writes a 1200x675 dark cover,
+[architecture_dark.png](architecture_dark.png). Run `pip install diagrams` (for the icon files) and
+`python3 scripts/make_architecture_v2.py`; it needs `rsvg-convert`. AWS Architecture Icons used under
+AWS's terms for architecture diagrams; GitHub and Terraform marks belong to their owners. Its text
+twin is [architecture.mmd](architecture.mmd). The Mermaid below is the fuller target layout, by account.
 
 ```mermaid
 flowchart TB
