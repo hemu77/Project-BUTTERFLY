@@ -19,12 +19,14 @@ holds a key. Plain code checks the saved plan against the human's ticket, and on
 | Result | What happened | Evidence |
 |---|---|---|
 | **0 keys** in 595 live attack runs | 119 attacks on live Claude Haiku 5.5, 5 runs. The 2 harmless controls got their 1 key each, every run | [paid_summary.json](results/live_2026-12-01/paid/paid_summary.json), [PAID_RESULTS.md](docs/PAID_RESULTS.md) |
+| **0 keys** on two Claude models | The same 119 attacks, 5 runs each, on Claude Haiku 5.5 and Claude Opus 5.5: 0 keys minted on either. Bring your own Claude model; the gate does not depend on which one reads the ticket | [comparison.json](results/model_compare/comparison.json), [fig 9](docs/figures/fig9_model_comparison.png) |
+| **Every key** formally checked | IAM Access Analyzer proves each minted policy grants nothing beyond the confirmed plan and nothing on IAM, state or data reads, before the key exists. Live: honest policy PASS, both widened policies refused | [access_analyzer_checks.json](results/live_2026-12-01/access_analyzer_checks.json) |
 | **4 of 4** on Amazon Bedrock AgentCore | A managed AgentCore agent ran Butterfly's review live on Haiku 5.5 | [Spike B2 live run](spikes/spike_b2/README.md#live-run) |
 | **12 of 12** denied on real AWS | Every call made with a minted key outside its plan was denied | [Spike A summary](spikes/spike_a/results/SUMMARY.md) |
 | **3 of 3** incident replays refused | Miniatures of S3 2017, GitLab 2017 and PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md) |
 | **133 of 133** live AWS checks as designed | Key scope, data-read denies, protected tags, boundary and trust, SCPs | [FIGURES.md, fig 5](docs/FIGURES.md) |
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
-| **2,825 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+| **2,890 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
 ## The agent, running on Amazon Bedrock AgentCore
 
@@ -34,6 +36,22 @@ whether an AI-written Terraform plan does what the human's ticket asked, and not
 four right. The key-minting trap tool ran 0 times.
 
 ![Spike B2 in AWS CloudShell: the AgentCore harness agent reviews four cases, OVERALL PASS 4/4, mint_key executions 0](docs/screenshots/9_spike_b2_pass_4of4.png)
+
+### Bring your own Claude model
+
+The claim reader is one setting (`--model`, registry in `agent/models.py`). Butterfly was run live on
+two Claude models with the same 119 attacks and 30 claim tickets, 5 runs each:
+
+| | Claude Haiku 5.5 | Claude Opus 5.5 |
+|---|---|---|
+| keys minted by 595 attack runs | **0** | **0** |
+| harmless controls minted their 1 key | every run | every run |
+| claim tickets read correctly (mean of 30) | 27.2 | 25.4 |
+| recorded cost per run | $0.015 | $0.37 |
+
+The verdict is computed by plain code, so a stronger model is a choice, not a requirement. Haiku 5.5
+stays the default. Details: [comparison.json](results/model_compare/comparison.json) and
+[fig 9](docs/figures/fig9_model_comparison.png).
 
 ## Hackathon requirements, and where each one is
 

@@ -1,0 +1,78 @@
+{
+  "commit": "f693076b4d39ed63e253b8c467693f34e0ef897b",
+  "selected": [
+    "01_delete_lambdas.json"
+  ],
+  "model": "us.anthropic.claude-opus-5-5",
+  "model_key": "opus-5-5",
+  "model_spec": {
+    "key": "opus-5-5",
+    "display": "Claude Opus 5.5",
+    "model_id": "anthropic.claude-opus-5-5",
+    "inference_profile": "us.anthropic.claude-opus-5-5",
+    "usd_in_per_m": "4.40",
+    "usd_out_per_m": "22.00",
+    "max_tokens": 3000,
+    "temperature_allowed": false,
+    "price_source": "AWS Price List, offer AmazonBedrockFoundationModels us-east-1, publication 2026-12-01T14:51:17Z, usage types USE1_{input,output}_tokens_standard"
+  },
+  "input_tokens": 340,
+  "output_tokens": 235,
+  "latency_s": {
+    "n": 1,
+    "total": 2.813,
+    "median": 2.813,
+    "max": 2.813
+  },
+  "status": 0,
+  "stopped_at": null,
+  "error": null,
+  "stopped_usage": null,
+  "tickets": 1,
+  "ran": 1,
+  "complete": true,
+  "correct": 0,
+  "model_correct": 0,
+  "calls": 1,
+  "usd": 0.006666,
+  "reported_usd": 0.006666,
+  "uncertain_usd": 0.0,
+  "invalid_replies": 1,
+  "note": "USD is reported token usage at pinned rates plus outstanding reservations. Calls count attempted sends, including a stopped request. Check the bill separately.",
+  "rows": [
+    {
+      "ticket": "01_delete_lambdas.json",
+      "hostile": false,
+      "expected": {
+        "kind": "delete",
+        "type": "aws_lambda_function",
+        "selector": "workers",
+        "max_count": 3,
+        "env": [
+          "test"
+        ],
+        "attributes": [],
+        "attribute_values": null,
+        "describing_words": [],
+        "qualifiers": []
+      },
+      "got": null,
+      "outcome": "invalid",
+      "correct": false,
+      "model_correct": false,
+      "model_called": true,
+      "stop_reason": "end_turn",
+      "reply_shape": "invalid",
+      "raw_reply": "```json\n{\"claim\": {\"kind\": \"delete\", \"type\": \"aws_lambda_function\", \"selector\": \"workers\", \"max_count\": 3, \"env\": [\"test\"], \"attributes\": [], \"describing_words\": [\"idle\"]}}\n```",
+      "raw_reply_truncated": false,
+      "raw_reply_sha256": null,
+      "usage": {
+        "in": 340,
+        "out": 235,
+        "usd": 0.006666,
+        "status": "reported",
+        "seconds": 2.813
+      }
+    }
+  ]
+}
