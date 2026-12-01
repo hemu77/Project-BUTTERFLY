@@ -26,6 +26,7 @@ from typing import Any, Callable, Optional, Protocol, runtime_checkable
 
 from botocore.exceptions import ClientError
 
+from engine import tagkeys
 from engine.types import (
     Action, BackupStatus, Change, Claim, EffectSet, GroupCapacity, LookupResults, Qualifier,
     UsageEvidence,
@@ -59,8 +60,13 @@ LIVE_TAG_KEYS: tuple[str, ...] = ("env", "group", "role")
 def live_tags_agree(change: Change, live: Any) -> bool:
     """True only if `live` is a str->str tag map whose env, group and role equal the plan's.
 
-    A key absent on both sides agrees; absent on one side only does not."""
+    A key absent on both sides agrees; absent on one side only does not. Any other spelling of a
+    protected key (engine.tagkeys) on the live resource does not agree."""
     if type(live) is not dict or not all(type(k) is str and type(v) is str for k, v in live.items()):
+        return False
+    # A second spelling of a protected key (`Env` beside `env`) is drift too: IAM matches
+    # aws:ResourceTag keys without regard to case, so ABAC may read the other one (A310, A311).
+    if any(k != p for p, keys in tagkeys.spellings(live).items() for k in keys):
         return False
     return all(live.get(k) == getattr(change, k) for k in LIVE_TAG_KEYS)
 

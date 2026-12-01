@@ -31,7 +31,7 @@ merge, sensitive tags) is always reported.
 
 Providers: every resource change (managed or data) must carry a provider_name on the scan's
 allow-list (TRUSTED_PROVIDER_NAMES, built from engine.scan.ALLOWED_PROVIDERS); so must every
-configuration.provider_config entry. Identity-switching provider arguments, any provisioner anywhere
+configuration.provider_config entry. Provider arguments off the allow-list (PLAN_PROVIDER_ARGS), any provisioner anywhere
 in the configuration, and a provider alias in a plan with an S3 change (S3 ARNs carry no region or
 account) are UNKNOWN. Change.region carries a `region` attribute, or for S3 types the default
 provider's constant region; the comparator checks it and the ARN against the estate.
@@ -48,7 +48,7 @@ from typing import Any, Callable, Optional
 
 from engine.attributes import IDENT, is_out_of_scope
 from engine.identity import problem as identity_problem
-from engine.scan import ALLOWED_DATA_TYPES, ALLOWED_PROVIDERS, REGISTRY_HOST
+from engine.scan import ALLOWED_DATA_TYPES, ALLOWED_PROVIDER_ARGS, ALLOWED_PROVIDERS, REGISTRY_HOST
 from engine.types import Action, AttributeChange, Change, EffectSet
 
 # One source of truth: the scan's provider allow-list, as the full names a plan carries.
@@ -60,6 +60,16 @@ IDENTITY_PROVIDER_ARGS = frozenset({
     "shared_credentials_files", "endpoints", "sts_region", "custom_ca_bundle", "http_proxy",
     "https_proxy",
 })
+# Provider arguments are an allow-list, like the scan's (a deny-list missed `token`, `insecure`, the
+# IMDS endpoint and anything the provider adds later): the scan's own list, plus the static fake
+# credentials and skip_* switches that this repo's offline plan fixtures are built with (corpus,
+# replays, tests). The scan runs on every real checkout before plan and rejects those too; here they
+# are tolerated because a static key in a plan can only replace the minted key, never widen it.
+OFFLINE_FIXTURE_PROVIDER_ARGS = frozenset({
+    "access_key", "secret_key", "skip_credentials_validation", "skip_metadata_api_check",
+    "skip_region_validation", "skip_requesting_account_id",
+})
+PLAN_PROVIDER_ARGS = (ALLOWED_PROVIDER_ARGS | OFFLINE_FIXTURE_PROVIDER_ARGS) - IDENTITY_PROVIDER_ARGS
 # Types whose ARN carries neither region nor account (arn:aws:s3:::name).
 S3_TYPES = frozenset({"aws_s3_bucket", "aws_s3_bucket_lifecycle_configuration", "aws_s3_bucket_policy"})
 
@@ -371,7 +381,7 @@ def _configuration_scope(plan_json: dict) -> tuple[list[str], bool, Optional[str
             exprs = pc.get("expressions", {})
             if not isinstance(exprs, dict):
                 raise _Malformed("configuration-invalid")
-            if IDENTITY_PROVIDER_ARGS & set(exprs):
+            if not set(exprs) <= PLAN_PROVIDER_ARGS:
                 reasons.add("provider-config-not-allowed")
             if pc.get("alias") is not None:
                 alias = True

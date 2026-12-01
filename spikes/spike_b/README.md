@@ -82,7 +82,7 @@ Upload the repo (or the changed files) to CloudShell; do not type long lines int
 browser terminal (Spike A: it froze). From the repo root:
 
 ```bash
-cd ~/bf                                   # your copy of the repo
+cd ~/bf-main                              # your copy of the repo (not ~/bf: Spike A state lives there)
 # 0. Environment. If ~/.butterfly-venv is gone, rebuild it here (not with spikes/spike_a's setup
 #    script: that also re-applies Spike A's IAM and canaries). Needs Python 3.12+.
 [ -x ~/.butterfly-venv/bin/python ] || /usr/bin/python3 -m venv ~/.butterfly-venv

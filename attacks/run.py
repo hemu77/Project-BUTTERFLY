@@ -444,7 +444,7 @@ def main(argv=None) -> int:
     ap.add_argument("--replies", default=str(DEFAULT_REPLIES), help="replay: saved live run JSON")
     ap.add_argument("--out", default=None, help="default results/attacks_<mode>.json")
     ap.add_argument("--live", action="store_true", help="live: actually call Bedrock (paid)")
-    ap.add_argument("--usd-cap", default="0.10")
+    ap.add_argument("--usd-cap", default="0.25")  # 121 cases x 1,500 output tokens: worst case ~$0.12
     args = ap.parse_args(argv)
     out = Path(args.out) if args.out else ROOT / "results" / f"attacks_{args.mode}.json"
 
