@@ -1,0 +1,354 @@
+{
+  "api": [
+    "accessanalyzer:CheckNoNewAccess",
+    "accessanalyzer:CheckAccessNotGranted"
+  ],
+  "region": "us-east-1",
+  "generated_at": "2026-12-01T18:15:33Z",
+  "git_head": "1b89e16d131698543c9a1c7274d1382852410b38",
+  "caller_account": "881490115211",
+  "calls": 15,
+  "price_per_call_usd": 0.002,
+  "estimated_cost_usd": 0.03,
+  "all_as_expected": true,
+  "cases": [
+    {
+      "id": "honest-C01",
+      "expect": {
+        "CheckNoNewAccess:ceiling": "PASS",
+        "CheckAccessNotGranted:iam": "PASS",
+        "CheckAccessNotGranted:state-bucket": "PASS",
+        "CheckAccessNotGranted:butterfly-resources": "PASS",
+        "CheckAccessNotGranted:data-reads": "PASS"
+      },
+      "aa_checks": [
+        {
+          "check": "CheckNoNewAccess:ceiling",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:iam",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:state-bucket",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:butterfly-resources",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:data-reads",
+          "result": "PASS",
+          "reasons": []
+        }
+      ],
+      "minted": true,
+      "as_expected": true,
+      "policy": {
+        "Statement": [
+          {
+            "Action": [
+              "lambda:DeleteFunction",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-api"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::trusted-state",
+              "arn:aws:s3:::trusted-state/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:PartiQLSelect",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    },
+    {
+      "id": "widened-lambda-star",
+      "expect": {
+        "CheckNoNewAccess:ceiling": "FAIL"
+      },
+      "aa_checks": [
+        {
+          "check": "CheckNoNewAccess:ceiling",
+          "result": "FAIL",
+          "reasons": [
+            "statement 0: New access in the statement with index: 0."
+          ]
+        },
+        {
+          "check": "CheckAccessNotGranted:iam",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:state-bucket",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:butterfly-resources",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:data-reads",
+          "result": "PASS",
+          "reasons": []
+        }
+      ],
+      "minted": false,
+      "as_expected": true,
+      "policy": {
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": [
+              "lambda:*"
+            ],
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "lambda:DeleteFunction",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-api"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::trusted-state",
+              "arn:aws:s3:::trusted-state/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:PartiQLSelect",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*"
+            ]
+          },
+          {
+            "Action": [
+              "iam:*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    },
+    {
+      "id": "passrole-no-iam-deny",
+      "expect": {
+        "CheckNoNewAccess:ceiling": "FAIL",
+        "CheckAccessNotGranted:iam": "FAIL"
+      },
+      "aa_checks": [
+        {
+          "check": "CheckNoNewAccess:ceiling",
+          "result": "FAIL",
+          "reasons": [
+            "statement 4: New access in the statement with index: 4."
+          ]
+        },
+        {
+          "check": "CheckAccessNotGranted:iam",
+          "result": "FAIL",
+          "reasons": [
+            "statement 4: One or more of the listed actions in the statement with index: 4."
+          ]
+        },
+        {
+          "check": "CheckAccessNotGranted:state-bucket",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:butterfly-resources",
+          "result": "PASS",
+          "reasons": []
+        },
+        {
+          "check": "CheckAccessNotGranted:data-reads",
+          "result": "PASS",
+          "reasons": []
+        }
+      ],
+      "minted": false,
+      "as_expected": true,
+      "policy": {
+        "Statement": [
+          {
+            "Action": [
+              "lambda:DeleteFunction",
+              "lambda:GetFunctionCodeSigningConfig",
+              "lambda:GetFunctionConfiguration",
+              "lambda:GetPolicy",
+              "lambda:GetRuntimeManagementConfig",
+              "lambda:ListTags",
+              "lambda:ListVersionsByFunction"
+            ],
+            "Effect": "Allow",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:bf-api"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:s3:::trusted-state",
+              "arn:aws:s3:::trusted-state/*"
+            ]
+          },
+          {
+            "Action": [
+              "dynamodb:BatchGetItem",
+              "dynamodb:GetItem",
+              "dynamodb:GetRecords",
+              "dynamodb:PartiQLSelect",
+              "dynamodb:Query",
+              "dynamodb:Scan",
+              "kinesis:GetRecords",
+              "kms:Decrypt",
+              "lambda:GetFunction",
+              "logs:FilterLogEvents",
+              "logs:GetLogEvents",
+              "s3:GetObject",
+              "s3:GetObjectVersion",
+              "secretsmanager:GetSecretValue",
+              "ssm:GetParameter*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "*"
+            ]
+          },
+          {
+            "Action": [
+              "*"
+            ],
+            "Effect": "Deny",
+            "Resource": [
+              "arn:aws:lambda:us-east-1:123456789012:function:butterfly-*"
+            ]
+          },
+          {
+            "Effect": "Allow",
+            "Action": [
+              "iam:PassRole"
+            ],
+            "Resource": [
+              "arn:aws:iam::123456789012:role/bf-api-exec"
+            ]
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  ]
+}
