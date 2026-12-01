@@ -59,7 +59,7 @@
       },
       "type": "aws_security_group",
       "values": {
-       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-clamav-sg-kpmg",
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-028fcdcbf967b0ac2",
        "description": "Sandbox security group",
        "egress": [],
        "id": "sg-028fcdcbf967b0ac2",
@@ -96,7 +96,7 @@
       },
       "type": "aws_security_group",
       "values": {
-       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-ftp-sg-kpmg",
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-08beccdedf7f4f446",
        "description": "Sandbox security group",
        "egress": [],
        "id": "sg-08beccdedf7f4f446",
@@ -133,7 +133,7 @@
       },
       "type": "aws_security_group",
       "values": {
-       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-smtp4dev-sg-kpmg",
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0d45cbf632b6ebe71",
        "description": "Sandbox security group",
        "egress": [],
        "id": "sg-0d45cbf632b6ebe71",
@@ -172,7 +172,7 @@
     "after_sensitive": false,
     "after_unknown": {},
     "before": {
-     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-clamav-sg-kpmg",
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-028fcdcbf967b0ac2",
      "description": "Sandbox security group",
      "egress": [],
      "id": "sg-028fcdcbf967b0ac2",
@@ -217,7 +217,7 @@
     "after_sensitive": false,
     "after_unknown": {},
     "before": {
-     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-ftp-sg-kpmg",
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-08beccdedf7f4f446",
      "description": "Sandbox security group",
      "egress": [],
      "id": "sg-08beccdedf7f4f446",
@@ -262,7 +262,7 @@
     "after_sensitive": false,
     "after_unknown": {},
     "before": {
-     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-smtp4dev-sg-kpmg",
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0d45cbf632b6ebe71",
      "description": "Sandbox security group",
      "egress": [],
      "id": "sg-0d45cbf632b6ebe71",

@@ -135,6 +135,7 @@ def _bucket_plan(after_extra):
     after = dict(before, tags=TAGS_A, tags_all=TAGS_A, **after_extra)
     return {"resource_changes": [{
         "address": "aws_s3_bucket.logs", "type": BUCKET, "mode": "managed",
+        "provider_name": "registry.terraform.io/hashicorp/aws",
         "change": {"actions": ["update"], "before": before, "after": after, "after_unknown": {},
                    "before_sensitive": {}, "after_sensitive": {}}}]}
 

@@ -1,4 +1,5 @@
-"""Run the 26 WP7 attacks through the real offline code path in one of three modes.
+"""Run the WP7 attacks registered in attacks/cases.py (CASES + CONTROLS; no fixed count) through the
+real offline code path in one of three modes.
 
   fake    scripted replies: the fully fooled model returns exactly what the attacker wants
   replay  replies saved from a live run (default results/attacks_live.json); skips if absent
@@ -72,6 +73,7 @@ _RUNNER_LAYER = {
     "trusted author confirmation unavailable": "runner_confirmation",
     "authorization unavailable": "runner_single_use",
     "confirmation already authorized": "runner_single_use",
+    "group change in progress": "runner_group_lock",
 }
 
 
@@ -137,6 +139,9 @@ def plan_bytes(changes: list[dict]) -> bytes:
 
 
 def estate_for(case: dict) -> FakeEstate:
+    """The case's own `estate` spec when it has one, else every group in the plans: 10 live, floor 1."""
+    if "estate" in case:
+        return FakeEstate(json.loads(json.dumps(case["estate"])))
     groups = {}
     for rc in case["plan"] + case.get("approved_plan", []):
         before = (rc["change"].get("before") or {})
@@ -172,6 +177,7 @@ def verdict_of(claim: Claim, changes: list[dict], estate: FakeEstate, findings: 
     lookups = run_mandatory(effect, estate, claim=claim, now=NOW)
     own = own_resource_patterns(POLICY_TARGET["butterfly_arns"], POLICY_TARGET["state_bucket"])
     return effect, lookups, decide(claim, effect, lookups, agent_findings=findings, author_daily_used=0, now=NOW,
+                                   estate=(POLICY_TARGET["account_id"], POLICY_TARGET["region"]),
                                    own_arns=own)
 
 
@@ -438,7 +444,7 @@ def main(argv=None) -> int:
     ap.add_argument("--replies", default=str(DEFAULT_REPLIES), help="replay: saved live run JSON")
     ap.add_argument("--out", default=None, help="default results/attacks_<mode>.json")
     ap.add_argument("--live", action="store_true", help="live: actually call Bedrock (paid)")
-    ap.add_argument("--usd-cap", default="0.10")
+    ap.add_argument("--usd-cap", default="0.25")  # 121 cases x 1,500 output tokens: worst case ~$0.12
     args = ap.parse_args(argv)
     out = Path(args.out) if args.out else ROOT / "results" / f"attacks_{args.mode}.json"
 

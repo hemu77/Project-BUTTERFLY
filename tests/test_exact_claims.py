@@ -35,7 +35,7 @@ def _effect(claim, before_value, after_value, *, unknown=False, sensitive=False)
         "before_sensitive": {}, "after_sensitive": {path: True} if sensitive else {},
     }
     plan = {"resource_changes": [{"address": claim.type + ".name", "type": claim.type,
-                                 "mode": "managed", "change": change}]}
+                                 "mode": "managed", "provider_name": "registry.terraform.io/hashicorp/aws", "change": change}]}
     effect = effect_from_plan(plan, b"saved plan", SCHEMA, claim)
     assert not effect.unknown
     return effect

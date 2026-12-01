@@ -13,7 +13,7 @@ from agent.claim_reader import BEDROCK_MODEL_ID_HAIKU_5_5  # re-exported model I
 
 BEDROCK_INFERENCE_PROFILE = "us." + BEDROCK_MODEL_ID_HAIKU_5_5
 BEDROCK_REGION = "us-east-1"
-DEFAULT_MAX_TOKENS = 600
+DEFAULT_MAX_TOKENS = 1500  # room for Haiku 5.5 reasoning before the answer (observed 329-344)
 CONNECT_TIMEOUT_S = 5
 READ_TIMEOUT_S = 30
 # A call is not started unless the session outlives one worst-case call by this much.
@@ -149,19 +149,38 @@ class BedrockModel:
         resp = self._client.converse(
             modelId=BEDROCK_INFERENCE_PROFILE,
             messages=[{"role": "user", "content": [{"text": prompt}]}],
-            inferenceConfig={"maxTokens": self.max_tokens, "temperature": 0},
+            inferenceConfig={"maxTokens": self.max_tokens},  # no temperature: Haiku 5.5 rejects it (live 2026-12-01 UTC)
         )
         self.budget.settle(attempt, resp.get("usage"), self.max_tokens)
         reason = resp.get("stopReason")
         self.last_stop_reason = reason if type(reason) is str else None
         content = ((resp.get("output") or {}).get("message") or {}).get("content")
-        if (type(content) is not list or len(content) != 1 or type(content[0]) is not dict
-                or content[0].keys() != {"text"} or type(content[0]["text"]) is not str):
-            raise InvalidModelReply()
-        text = content[0]["text"]
+        text = _single_text(content)
         if self.last_stop_reason not in ("end_turn", "stop_sequence"):
             raise InvalidModelReply(text)
         return text
+
+
+def _single_text(content: Any) -> str:
+    """Exactly one {"text": str} block, plus any number of blocks that are only {"reasoningContent":
+    dict}. Haiku 5.5 adds a reasoning block before the answer on real ticket prompts (live
+    2026-12-01 UTC). Reasoning is discarded unread: it never reaches the caller or any log.
+    Anything else (no text, two texts, tool use, mixed keys) is invalid."""
+    if type(content) is not list:
+        raise InvalidModelReply()
+    texts = []
+    for block in content:
+        if type(block) is not dict:
+            raise InvalidModelReply()
+        if block.keys() == {"text"} and type(block["text"]) is str:
+            texts.append(block["text"])
+        elif block.keys() == {"reasoningContent"} and type(block["reasoningContent"]) is dict:
+            continue
+        else:
+            raise InvalidModelReply()
+    if len(texts) != 1:
+        raise InvalidModelReply()
+    return texts[0]
 
 
 def _session_deadline(environ, sts) -> float:

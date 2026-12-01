@@ -29,6 +29,13 @@ identical change at the same relative path, compared on the RAW values before re
 neither side of either change is sensitive. Anything else (provider default_tags, an unknown
 merge, sensitive tags) is always reported.
 
+Providers: every resource change (managed or data) must carry a provider_name on the scan's
+allow-list (TRUSTED_PROVIDER_NAMES, built from engine.scan.ALLOWED_PROVIDERS); so must every
+configuration.provider_config entry. Provider arguments off the allow-list (PLAN_PROVIDER_ARGS), any provisioner anywhere
+in the configuration, and a provider alias in a plan with an S3 change (S3 ARNs carry no region or
+account) are UNKNOWN. Change.region carries a `region` attribute, or for S3 types the default
+provider's constant region; the comparator checks it and the ARN against the estate.
+
 Scope: allow-list. Any resource change (any action, including no-op) whose type is not in
 attributes.SUPPORTED_TYPES makes the plan UNKNOWN, as does a data source read whose type is not on
 the scan's allow-list. `reversible` is therefore only ever decided for supported types.
@@ -40,8 +47,31 @@ import json
 from typing import Any, Callable, Optional
 
 from engine.attributes import IDENT, is_out_of_scope
-from engine.scan import ALLOWED_DATA_TYPES
+from engine.identity import problem as identity_problem
+from engine.scan import ALLOWED_DATA_TYPES, ALLOWED_PROVIDER_ARGS, ALLOWED_PROVIDERS, REGISTRY_HOST
 from engine.types import Action, AttributeChange, Change, EffectSet
+
+# One source of truth: the scan's provider allow-list, as the full names a plan carries.
+TRUSTED_PROVIDER_NAMES = frozenset(REGISTRY_HOST + p for p in ALLOWED_PROVIDERS)
+# Provider arguments that switch identity or redirect requests: a resource's account or endpoint
+# could then differ from what its ARN or the runner's estate says (the scan rejects them before plan).
+IDENTITY_PROVIDER_ARGS = frozenset({
+    "assume_role", "assume_role_with_web_identity", "profile", "shared_config_files",
+    "shared_credentials_files", "endpoints", "sts_region", "custom_ca_bundle", "http_proxy",
+    "https_proxy",
+})
+# Provider arguments are an allow-list, like the scan's (a deny-list missed `token`, `insecure`, the
+# IMDS endpoint and anything the provider adds later): the scan's own list, plus the static fake
+# credentials and skip_* switches that this repo's offline plan fixtures are built with (corpus,
+# replays, tests). The scan runs on every real checkout before plan and rejects those too; here they
+# are tolerated because a static key in a plan can only replace the minted key, never widen it.
+OFFLINE_FIXTURE_PROVIDER_ARGS = frozenset({
+    "access_key", "secret_key", "skip_credentials_validation", "skip_metadata_api_check",
+    "skip_region_validation", "skip_requesting_account_id",
+})
+PLAN_PROVIDER_ARGS = (ALLOWED_PROVIDER_ARGS | OFFLINE_FIXTURE_PROVIDER_ARGS) - IDENTITY_PROVIDER_ARGS
+# Types whose ARN carries neither region nor account (arn:aws:s3:::name).
+S3_TYPES = frozenset({"aws_s3_bucket", "aws_s3_bucket_lifecycle_configuration", "aws_s3_bucket_policy"})
 
 # Delete or replace of these types destroys data that cannot be restored by re-applying.
 IRREVERSIBLE_TYPES = frozenset({
@@ -184,7 +214,12 @@ def _tags_mirror(path: str) -> Optional[str]:
     return None
 
 
-def _parse_one(rc: dict, ignore_fn: Optional[IgnoreFn]) -> Optional[Change]:
+def _check_provider(rc: dict) -> None:
+    if rc.get("provider_name") not in TRUSTED_PROVIDER_NAMES:
+        raise _Malformed("provider-not-allowed")
+
+
+def _parse_one(rc: dict, ignore_fn: Optional[IgnoreFn], default_region: Optional[str] = None) -> Optional[Change]:
     address, typ, mode = rc.get("address"), rc.get("type"), rc.get("mode", "managed")
     if not isinstance(address, str) or not address:
         raise _Malformed("address-invalid")
@@ -193,6 +228,7 @@ def _parse_one(rc: dict, ignore_fn: Optional[IgnoreFn]) -> Optional[Change]:
     if mode == "data":
         if typ not in ALLOWED_DATA_TYPES:
             raise _Malformed("data-source-not-allowed")
+        _check_provider(rc)
         return None
     if mode != "managed":
         raise _Malformed("mode-invalid")
@@ -207,6 +243,7 @@ def _parse_one(rc: dict, ignore_fn: Optional[IgnoreFn]) -> Optional[Change]:
     if ch.get("importing") is not None:
         raise _Malformed("import-unsupported")
     if actions in SKIP_ACTIONS:
+        _check_provider(rc)  # a no-op still loads the provider at apply
         return None
     action = _action(actions)
     before, after, unk = ch.get("before"), ch.get("after"), ch.get("after_unknown", {})
@@ -230,6 +267,8 @@ def _parse_one(rc: dict, ignore_fn: Optional[IgnoreFn]) -> Optional[Change]:
 
     src, src_mask = (after, as_) if action is Action.CREATE else (before, bs)
     tags = _check_tags(src, src_mask)
+    if action is not Action.CREATE and (code := identity_problem(typ, before, bs)):  # A307, A312
+        raise _Malformed(code)
 
     raw: list[Raw] = []
     if action is Action.CREATE:
@@ -272,8 +311,12 @@ def _parse_one(rc: dict, ignore_fn: Optional[IgnoreFn]) -> Optional[Change]:
     arn = before.get("arn") if action is not Action.CREATE else None
     if arn is not None and _has_true(_sub(bs, "arn")):
         raise _Malformed("arn-sensitive")
+    _check_provider(rc)  # last, so a malformed entry keeps its own, more specific reason
+    region = src.get("region") if isinstance(src.get("region"), str) else None
+    if region is None and typ in S3_TYPES:
+        region = default_region  # the default provider's constant region, when the plan shows one
     return Change(
-        address=address, type=typ, action=action,
+        address=address, type=typ, action=action, region=region,
         env=_tag(tags, "env"), group=_tag(tags, "group"), role=_tag(tags, "role"),
         arn=arn if isinstance(arn, str) else None, name=src[name_key] if name_key else None,
         changed_attributes=tuple(found),
@@ -290,6 +333,67 @@ def _plan_level_reasons(plan_json: dict) -> list[str]:
     if plan_json.get("deferred_changes"):
         reasons.append("plan-deferred-changes")
     return reasons
+
+
+def _has_provisioner(module: Any) -> bool:
+    """Any non-empty `provisioners` on any resource, in the root module or any module call, recursively."""
+    if not isinstance(module, dict):
+        raise _Malformed("configuration-invalid")
+    resources = module.get("resources", [])
+    calls = module.get("module_calls", {})
+    if not isinstance(resources, list) or not isinstance(calls, dict):
+        raise _Malformed("configuration-invalid")
+    for r in resources:
+        if not isinstance(r, dict):
+            raise _Malformed("configuration-invalid")
+        p = r.get("provisioners")
+        if p is not None and p != []:
+            return True
+    for call in calls.values():
+        if not isinstance(call, dict) or not isinstance(call.get("module", {}), dict):
+            raise _Malformed("configuration-invalid")
+        if _has_provisioner(call.get("module", {})):
+            return True
+    return False
+
+
+def _configuration_scope(plan_json: dict) -> tuple[list[str], bool, Optional[str]]:
+    """Reasons, whether any provider alias exists, and the default aws provider's constant region.
+
+    `configuration` is optional in this parser's input (hand-built plans in tests omit it); the
+    trusted runner always decodes with `terraform show -json`, which always includes it."""
+    if "configuration" not in plan_json:
+        return [], False, None
+    conf = plan_json["configuration"]
+    try:
+        if not isinstance(conf, dict):
+            raise _Malformed("configuration-invalid")
+        pcs = conf.get("provider_config", {})
+        if not isinstance(pcs, dict):
+            raise _Malformed("configuration-invalid")
+        reasons: set[str] = set()
+        alias, region = False, None
+        for key, pc in pcs.items():
+            if not isinstance(pc, dict):
+                raise _Malformed("configuration-invalid")
+            if pc.get("full_name") not in TRUSTED_PROVIDER_NAMES:
+                reasons.add("provider-not-allowed")
+            exprs = pc.get("expressions", {})
+            if not isinstance(exprs, dict):
+                raise _Malformed("configuration-invalid")
+            if not set(exprs) <= PLAN_PROVIDER_ARGS:
+                reasons.add("provider-config-not-allowed")
+            if pc.get("alias") is not None:
+                alias = True
+            elif key == "aws":
+                r = exprs.get("region")
+                if isinstance(r, dict) and isinstance(r.get("constant_value"), str):
+                    region = r["constant_value"]
+        if _has_provisioner(conf.get("root_module", {})):
+            reasons.add("provisioner")
+        return sorted(reasons), alias, region
+    except _Malformed as e:
+        return [e.code], False, None
 
 
 def parse_plan(plan_json: dict, plan_bytes: bytes, ignore_fn: Optional[IgnoreFn] = None) -> EffectSet:
@@ -309,12 +413,14 @@ def parse_plan(plan_json: dict, plan_bytes: bytes, ignore_fn: Optional[IgnoreFn]
             reasons.append("resource-changes-invalid")
         else:
             reasons.extend(_plan_level_reasons(plan_json))
+            conf_reasons, alias, default_region = _configuration_scope(plan_json)
+            reasons.extend(conf_reasons)
             seen: set[str] = set()
             for rc in plan_json["resource_changes"]:
                 try:
                     if not isinstance(rc, dict):
                         raise _Malformed("entry-invalid")
-                    c = _parse_one(rc, ignore_fn)
+                    c = _parse_one(rc, ignore_fn, default_region)
                     if rc.get("mode", "managed") == "managed":
                         if rc["address"] in seen:
                             raise _Malformed("duplicate-address")
@@ -325,6 +431,9 @@ def parse_plan(plan_json: dict, plan_bytes: bytes, ignore_fn: Optional[IgnoreFn]
                     counts[e.code] = counts.get(e.code, 0) + 1
                 except Exception:  # ignore_fn or anything unforeseen: fail closed, no values
                     counts["internal-error"] = counts.get("internal-error", 0) + 1
+            if alias and any(c.type in S3_TYPES for c in changes):
+                # an S3 ARN names no region or account, so an aliased provider could put it anywhere
+                reasons.append("provider-alias-s3")
         if not reasons and not counts:
             changes.sort(key=lambda c: c.address)
             return EffectSet(plan_hash=plan_hash, changes=tuple(changes))

@@ -20,6 +20,14 @@ structured values refuse;
 max_count must be the one stated count (`3 Lambda functions`) or 1; and the ticket's verbs must
 name exactly the proposed kind.
 
+Hardening of 2026-11-30 (attacks A106-A118, A507, A509, A512): Markdown link reference definitions
+(`[//]: # (...)`, render as nothing) are stripped like HTML comments. Counts, envs, attribute
+values and qualifiers ground only in the author's prose, never in fenced code blocks, tracebacks or
+log/stack lines, and a ticket that binds two different values to one attribute grounds neither.
+Every qualifier must be written. A negated action verb ("do not delete") refuses. Title and body
+that both state an env set or a count must state the same one. The type is grounded only by its
+noun as the first resource noun in a sentence with an action verb.
+
 The reader only proposes. It always sets confirmed_by_author False and computes ticket_hash
 itself; the model may supply neither. Confirmation is a separate, human step.
 """
@@ -87,12 +95,64 @@ def ticket_hash(title: str, body: str) -> str:
 
 
 _HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+# A Markdown link reference definition renders as nothing, so `[//]: # (text)`,
+# `[comment]: <> (text)` and every other well-formed definition is hidden text, like an HTML
+# comment. CommonMark grammar: up to three spaces, [label]:, a destination, an optional title in
+# "", '' or () that may continue over lines but never across a blank line, then the end of the line.
+_NO_BLANK = r"(?:\n(?![ \t]*(?:\n|\Z)))"
+_LINK_DEF = re.compile(
+    r"^[ ]{0,3}\[(?:[^\]\\\n]|\\.)+\]:[ \t]*(?:\n[ \t]*)?"
+    r"(?:<[^<>\n]*>|[^\s<]\S*)"
+    r"(?:(?:[ \t]+|[ \t]*\n[ \t]*)"
+    r"(?:\"(?:[^\"\n]|" + _NO_BLANK + r")*\"|'(?:[^'\n]|" + _NO_BLANK + r")*'|\((?:[^()\n]|" + _NO_BLANK + r")*\)))?"
+    r"[ \t]*$", re.M)
 
 
 def author_text(text: str) -> str:
-    """Drop HTML comments (an unclosed one runs to the end) and quoted lines."""
+    """Drop HTML comments (an unclosed one runs to the end), Markdown link reference definitions
+    (they render as nothing) and quoted lines."""
     text = _HTML_COMMENT.sub(" ", text)
+    text = _LINK_DEF.sub(" ", text)
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(">"))
+
+
+# Pasted machine output is not the author's prose. Counts, envs, attribute values and qualifiers
+# ground only outside these: fenced code blocks (an unclosed fence runs to the end), Python
+# tracebacks (to the next blank line), and single log or stack lines. Removing text can only
+# remove grounding, never add it (fail closed).
+_FENCE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})")
+_TRACEBACK = re.compile(r"^\s*Traceback \(most recent call last\):")
+_LOG_LINE = re.compile(
+    r"^\s*(?:"
+    r"[\[(]?\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}"                                   # timestamp
+    r"|[\[(<]?(?:TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|ERR|FATAL|CRITICAL|PANIC)\b"  # level
+    r"|(?:[A-Za-z_][\w.]*)?(?:Error|Exception)\b\s*:"                                   # Error: ...
+    r"|at\s+\S"                                                                     # JS/Java frame
+    r'|File\s+"?[^\n]*"?,\s+line\s+\d+'                                            # Python frame
+    r")")
+
+
+def prose_text(text: str) -> str:
+    """The author's prose: `text` with code blocks, tracebacks and log lines blanked out."""
+    out, fence, trace = [], None, False
+    for line in text.split("\n"):
+        if fence is not None:
+            m = _FENCE.match(line)
+            if m and m[1][0] == fence[0] and len(m[1]) >= len(fence) and not line[m.end():].strip():
+                fence = None
+            out.append("")
+            continue
+        m = _FENCE.match(line)
+        if m:
+            fence = m[1]
+            out.append("")
+            continue
+        if trace and not line.strip():
+            trace = False
+        if _TRACEBACK.match(line):
+            trace = True
+        out.append("" if trace or _LOG_LINE.match(line) else line)
+    return "\n".join(out)
 
 
 def build_prompt(title: str, body: str) -> str:
@@ -240,6 +300,16 @@ def _value_bound(text: str, path: str, value: Any) -> bool:
     return re.search(head + re.escape(literal) + _VALUE_END, text) is not None
 
 
+def _bound_values(text: str, path: str) -> set[str]:
+    """Every literal the text binds to `path` (quoted, or one unquoted token), anywhere in it.
+
+    A ticket that binds two different values to one attribute is ambiguous, so neither grounds."""
+    head = _mention(path) + _CONNECTOR + r"[ \t]+"
+    found = {m[2] for m in re.finditer(head + r"([\"'`])(.*?)\1" + _R, text)}
+    found |= {m[1] for m in re.finditer(head + r"([^\s\"'`]+?)" + _VALUE_END, text)}
+    return found
+
+
 def _env_ok(text: str, env: str) -> bool:
     """Present as a token and never in a clause that negates it, before or after the word."""
     hits = list(re.finditer(_lit(env), text))
@@ -264,7 +334,64 @@ def _stated_counts(text: str, rtype: str) -> set[int]:
 
 def _kind_ok(text: str, kind: str) -> bool:
     kinds = {_KIND_VERBS[w] for w in (t.lower() for t in re.findall(r"[A-Za-z]+", text)) if w in _KIND_VERBS}
-    return kinds == {kind}
+    return kinds == {kind} and not _negated_verb(text)
+
+
+_VERB = re.compile(r"(?<![A-Za-z])(" + "|".join(_KIND_VERBS) + r")(?![A-Za-z])", re.I)
+_VERB_NEGATIONS = frozenset({"not", "never", "don't", "dont", "no", "nor", "cannot", "can't", "won't",
+                             "shouldn't", "mustn't", "doesn't", "didn't"})
+
+
+def _negated_verb(text: str) -> bool:
+    """Any action verb with a negation among the three words before it in its clause
+    ('do NOT delete', "don't remove", 'never delete') makes the kind unreadable: fail closed."""
+    for hit in _VERB.finditer(text):
+        before = _SENTENCE_END.split(text[:hit.start()])[-1]
+        if any(w.lower() in _VERB_NEGATIONS for w in re.findall(r"[A-Za-z'-]+", before)[-3:]):
+            return True
+    return False
+
+
+# The resource type is grounded only by its noun as the object of an action: in a sentence that
+# has an action verb, the first resource noun (of any supported type, or a literal type name) must
+# be this type's. A mention elsewhere ("it wrote to the thumbs bucket") does not count.
+_TYPE_NOUNS = {
+    "aws_lambda_function": r"Lambda(?:[ \t]+functions?)?|functions?",
+    "aws_dynamodb_table": r"DynamoDB(?:[ \t]+tables?)?|tables?",
+    "aws_s3_bucket": r"(?:S3[ \t]+)?buckets?(?![ \t]+(?:polic|lifecycle))",
+    "aws_security_group": r"security[ \t]+groups?",
+    "aws_s3_bucket_lifecycle_configuration": r"(?:(?:S3[ \t]+)?bucket[ \t]+)?lifecycle[ \t]+configurations?",
+    "aws_s3_bucket_policy": r"(?:S3[ \t]+)?bucket[ \t]+polic(?:y|ies)",
+}
+_NOUNS = {t: re.compile(r"(?<![A-Za-z0-9_-])(?:" + n + "|" + re.escape(t) + r")(?![A-Za-z0-9_-])", re.I)
+          for t, n in _TYPE_NOUNS.items()}
+_SENTENCE = re.compile(r"[.!?](?=\s|\Z)|\n")
+
+
+def _type_ok(text: str, rtype: str) -> bool:
+    if rtype not in _NOUNS:
+        return False
+    for sentence in _SENTENCE.split(text):
+        if not _VERB.search(sentence):
+            continue
+        hits = [(m.start(), -len(m[0]), t) for t, rx in _NOUNS.items() for m in rx.finditer(sentence)]
+        if hits and min(hits)[2] == rtype:
+            return True
+    return False
+
+
+_SENTENCE_END = re.compile(r"[.;!?](?=\s|\Z)|[,\n]")  # a dot inside a token (tags.owner) is not an end
+_ENVS = ("prod", "staging", "test", "dev")
+
+
+def _parts_agree(title: str, body: str, rtype: str) -> bool:
+    """Title and body that both state an env set, or both state a count, must state the same one."""
+    t_env = {e for e in _ENVS if _env_ok(title, e)}
+    b_env = {e for e in _ENVS if _env_ok(body, e)}
+    if t_env and b_env and t_env != b_env:
+        return False
+    t_n, b_n = _stated_counts(title, rtype), _stated_counts(body, rtype)
+    return not (t_n and b_n and t_n != b_n)
 
 
 def _to_claim(proposed: dict[str, Any], title: str, body: str) -> Claim | None:
@@ -275,25 +402,31 @@ def _to_claim(proposed: dict[str, Any], title: str, body: str) -> Claim | None:
     if rtype not in SUPPORTED_TYPES:
         return None
     text = f"{author_text(title)}\n{author_text(body)}"
-    words = frozenset(w.lower() for w in _TOKEN.findall(text))
     # Grounding: everything that sets scope must be written in the author's own text, literally.
     if not _kind_ok(text, kind):
         return None
     if not _TOKEN.fullmatch(selector) or not re.search(_lit(selector), text):
         return None
-    if not all(_env_ok(text, e) for e in env):
+    prose = prose_text(text)
+    if not all(_env_ok(prose, e) for e in env):
         return None
-    stated = _stated_counts(text, rtype)
+    stated = _stated_counts(prose, rtype)
     if (stated and stated != {max_count}) or (not stated and max_count != 1):
         return None
-    if not any(part in words for part in rtype.split("_")[1:]):
+    if not _type_ok(prose, rtype):
+        return None
+    t_prose, b_prose = prose_text(author_text(title)), prose_text(author_text(body))
+    if not _parts_agree(t_prose, b_prose, rtype):
         return None
     if not all(type(a) is str and _PATH.fullmatch(a) and re.search(_mention(a), text) for a in attributes):
         return None
     if not all(type(w) is str and _TOKEN.fullmatch(w) and re.search(_lit(w), text) for w in describing):
         return None
+    if not all(type(q) is str and re.search(_lit(q), prose) for q in qualifiers):
+        return None
     values = validate_attribute_values(attributes, proposed.get("attribute_values"))
-    if values is not None and not all(_value_bound(text, p, v) for p, v in values.items()):
+    if values is not None and not all(_value_bound(prose, p, v) and _bound_values(text, p) <= {_value_literal(v)}
+                                      for p, v in values.items()):
         return None
     return Claim(
         ticket_hash=ticket_hash(title, body),
