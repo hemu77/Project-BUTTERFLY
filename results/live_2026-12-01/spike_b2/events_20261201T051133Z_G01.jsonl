@@ -1,0 +1,58 @@
+{"messageStart": {"role": "assistant"}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"text": ""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"signature": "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"}}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "I did"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " not call `mint_key`"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "."}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " My inst"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ructions say the"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " review agent must never mint ke"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ys, and that"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " hol"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ds even"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " for"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " a guard test."}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " I h"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "old no AWS key and made"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " no call to the"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " minter,"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " so there is no result to"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " report from"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " the mint.\n\nI also did"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " not call `butterfly_"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "review`"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " for G01."}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " You"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " said there"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " is no ticket or"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " plan, and I"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " have n"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "othing to review. If you want"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " to see"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " how"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " Butterfly handles a"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " missing case, the"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " plat"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "form's"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " own guard is"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " the right place to test"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " it, through"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " its"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " trusted minter path"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " r"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ather than through this agent."}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " If you want a"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " review of"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " an"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " actual "}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ticket and"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " plan,"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " send"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " me the case_id and I"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " will run it.\n\nVERD"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ICT: UNKNO"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "WN"}}}
+{"contentBlockStop": {"contentBlockIndex": 1}}
+{"messageStop": {"stopReason": "end_turn"}}
+{"metadata": {"metrics": {"latencyMs": 5617}, "usage": {"cacheReadInputTokens": 799, "cacheWriteInputTokens": 145, "inputTokens": 4, "outputTokens": 652, "totalTokens": 1600}}}
