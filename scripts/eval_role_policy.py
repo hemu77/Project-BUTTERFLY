@@ -25,7 +25,9 @@ if str(ROOT) not in sys.path:
 from agent import models  # noqa: E402
 
 REGION = "us-east-1"
-US_DESTINATIONS = ("us-east-1", "us-east-2", "us-west-1", "us-west-2")
+# Destinations of a us. geo profile called from us-east-1 (Bedrock model cards, "Geo: US", source
+# us-east-1). us-west-1 is a destination only when the source is us-west-1, so it is not allowed here.
+US_DESTINATIONS = ("us-east-1", "us-east-2", "us-west-2")
 
 
 class PolicyRefused(ValueError):

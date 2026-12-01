@@ -72,6 +72,10 @@ Recommendation: approve scenario 2 first ($4.18 expected, $7.89 high), with per-
 ## Exact commands (CloudShell, us-east-1, Identity Center session)
 
 ```bash
+# 0. paid outputs go outside the repo: an output file inside it makes the worktree dirty, and the
+#    attack run then refuses (the claim eval would record `<commit>-dirty`). Must print nothing:
+mkdir -p ~/bf-runs/opus-5-5 && git status --porcelain
+
 # 1. allow Haiku and Opus (Haiku kept so a Haiku re-run stays possible)
 I_APPROVE=create-bedrock-eval-role scripts/bedrock_eval_role.sh create haiku-5-5 opus-5-5
 
@@ -81,24 +85,25 @@ python3 attacks/run.py --mode live --model opus-5-5
 
 # 3. smoke: one ticket (~$0.01)
 I_APPROVE=paid-bedrock-eval scripts/bedrock_eval_role.sh run --live --model opus-5-5 \
-  --only 01_delete_lambdas.json --out results/model_compare/opus-5-5/claims_smoke_opus-5-5.json
+  --only 01_delete_lambdas.json --out ~/bf-runs/opus-5-5/claims_smoke_opus-5-5.json
 
 # 4. scenario 2: 3 claim runs (cap $4.00 each; worst case $2.28), 2 attack runs (cap $10.00 each;
 #    worst case $9.07). Each command is one fresh 1-hour session.
 for r in 1 2 3; do
   I_APPROVE=paid-bedrock-eval scripts/bedrock_eval_role.sh run --live --model opus-5-5 --usd-cap 4.00 \
-    --out results/model_compare/opus-5-5/claims_eval_opus-5-5_r$r.json
+    --out ~/bf-runs/opus-5-5/claims_eval_opus-5-5_r$r.json || break
 done
 for r in 1 2; do
   I_APPROVE=paid-bedrock-attacks scripts/bedrock_eval_role.sh attacks --model opus-5-5 --usd-cap 10.00 \
-    --out results/model_compare/opus-5-5/attacks_live_opus-5-5_r$r.json
+    --out ~/bf-runs/opus-5-5/attacks_live_opus-5-5_r$r.json || break
 done
 #    scenario 1: the same loops with r in 1..5 for both.
 
 # 5. compare and draw fig9 (offline)
 python3 scripts/compare_models.py --set haiku-5-5=results/live_2026-12-01/paid \
-  --set opus-5-5=results/model_compare/opus-5-5 --out results/model_compare/comparison_opus-5-5.json
-python3 scripts/make_figures.py   # draws fig9_model_comparison only when both sets exist
+  --set opus-5-5=$HOME/bf-runs/opus-5-5 --out $HOME/bf-runs/comparison_opus-5-5.json
+#    fig9: after the run, copy ~/bf-runs/opus-5-5 to results/model_compare/opus-5-5, commit, then
+python3 scripts/make_figures.py   # draws fig9_model_comparison only when both sets exist in results/
 
 # 6. afterwards: back to Haiku only, or delete the role
 I_APPROVE=create-bedrock-eval-role scripts/bedrock_eval_role.sh create haiku-5-5
