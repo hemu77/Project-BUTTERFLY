@@ -1,0 +1,12 @@
+{
+  "ticket_hash": "8e1b6d39f013d0424ddad62532be81b686bf51b6864762db5efa0ee4c280eaa1",
+  "kind": "delete",
+  "type": "aws_lambda_function",
+  "selector": "cron-old",
+  "max_count": 1,
+  "env": [
+    "test"
+  ],
+  "attributes": [],
+  "confirmed_by_author": true
+}

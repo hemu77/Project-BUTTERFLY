@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Butterfly: a gate for AI-written Terraform changes on AWS"
+type: software
+authors:
+  - family-names: "Kilaru"
+    given-names: "Sai Hemanth"
+license: Apache-2.0
+repository-code: "https://github.com/hemu77/Project-BUTTERFLY"
+url: "https://github.com/hemu77/Project-BUTTERFLY"
+date-released: "2026-12-01"
+keywords:
+  - terraform
+  - aws
+  - ai-agents
+  - iam
+  - security

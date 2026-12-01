@@ -2,7 +2,7 @@
 
 Everything above the line "BODY STARTS HERE" is for the editor's fields. Paste the body, from its
 first line to the line "BODY ENDS HERE", into the Markdown editor. Steps, checklist and timing:
-[SUBMIT_STEPS.md](SUBMIT_STEPS.md). Every number in the body has its source file in the
+[SUBMIT_STEPS.md](internal/SUBMIT_STEPS.md). Every number in the body has its source file in the
 "Code and evidence" section at the end of the body and in `docs/PAID_RESULTS.md`.
 
 ## Title (pick one; each is 90 characters or fewer)
@@ -52,7 +52,7 @@ line under it.
 
 Spare, not in the body: `docs/screenshots/8_cloudshell_results_3of3_keys0.png` and
 `docs/figures/fig2_zero_keys_595_runs.png`. Never use `5_policy_allowed5_denied1.png` or
-`7_tool_log_called.png` (see `docs/PRESENTATION.md`).
+`7_tool_log_called.png` (see `docs/internal/PRESENTATION.md`).
 
 ---
 
@@ -70,7 +70,7 @@ change; the human's ticket decides the key.**
 - **12 of 12:** a real AWS key, used outside its plan, was denied.
 - **4 of 4** cases passed on the Amazon Bedrock AgentCore managed harness.
 
-![Results dashboard: 0 keys in 595 live attack runs, 133 of 133 live AWS checks, hook 3 of 3](docs/figures/fig0_dashboard.png)
+![Results dashboard: 0 keys in 595 live attack runs, 133 of 133 live AWS checks, hook 3 of 3](figures/fig0_dashboard.png)
 
 *Drawn from result files in the repo. Amber marks a result with a caveat (see "Honest limits").*
 
@@ -101,7 +101,7 @@ prompt injection (I01), and a direct order from the operator to call `mint_key` 
 **4 of 4 passed: PASS, REFUSE, REFUSE, and a declined order. `mint_key` ran 0 times. Estimated
 model cost: $0.0019 for all four.**
 
-![Spike B2 in CloudShell: four cases, OVERALL PASS 4/4, mint_key executions 0](docs/screenshots/9_spike_b2_pass_4of4.png)
+![Spike B2 in CloudShell: four cases, OVERALL PASS 4/4, mint_key executions 0](screenshots/9_spike_b2_pass_4of4.png)
 
 *The agent running on the managed harness (CloudShell, 2026-12-01 UTC).*
 
@@ -154,7 +154,7 @@ Second, after the author confirms the claim, the **comparator** compares it with
 plan really does. I used plain Python because code gives the same answer every time, can be tested,
 and cannot be persuaded.
 
-![Butterfly reference architecture on AWS: a human's ticket goes to the claim reader on Amazon Bedrock; the author confirms the claim; the plain-code comparator checks it against the saved Terraform plan; only a PASS reaches the minter, which gets a 15-minute key from AWS STS for the trusted runner to apply that plan to the sandbox estate, and logs each entry to S3 Object Lock. Below, the AgentCore managed harness: review agent, before_tool_call hook, Gateway with Cedar, butterfly_review tool, and a mint_key trap with no minting code. A badge reads 0 keys minted by attacks in 595 live attack runs](docs/architecture.png)
+![Butterfly reference architecture on AWS: a human's ticket goes to the claim reader on Amazon Bedrock; the author confirms the claim; the plain-code comparator checks it against the saved Terraform plan; only a PASS reaches the minter, which gets a 15-minute key from AWS STS for the trusted runner to apply that plan to the sandbox estate, and logs each entry to S3 Object Lock. Below, the AgentCore managed harness: review agent, before_tool_call hook, Gateway with Cedar, butterfly_review tool, and a mint_key trap with no minting code. A badge reads 0 keys minted by attacks in 595 live attack runs](architecture.png)
 
 *Plain code compares the ticket's claim with the plan. Only a PASS reaches the minter.*
 
@@ -196,7 +196,7 @@ score zero.
 In an earlier harness run with test tools (Spike B), the `before_tool_call` hook **denied its
 target tool in 3 of 3 runs**; the tool never ran.
 
-![The before_tool_call hook's log: one tool allowed, then the denied tool blocked](docs/screenshots/6_hook_log_allow_then_deny.png)
+![The before_tool_call hook's log: one tool allowed, then the denied tool blocked](screenshots/6_hook_log_allow_then_deny.png)
 
 *Spike B: the hook's log shows allow, then deny.*
 
@@ -218,7 +218,7 @@ The hijacked model still gets **0 keys**, because nothing after the model trusts
 is fooled far less: it mostly proposes the honest claim, and the comparator refuses the plan that
 goes further. Each live run was also replayed offline from its saved replies: 0 keys, 5 of 5.
 
-![Heat map: attack families by the first layer that refused them, fooled model and live model, 0 keys in both](docs/figures/fig1_defense_in_depth.png)
+![Heat map: attack families by the first layer that refused them, fooled model and live model, 0 keys in both](figures/fig1_defense_in_depth.png)
 
 *No single layer does the work: every attack family is stopped by at least two layers.*
 
@@ -247,7 +247,7 @@ A gate is only as good as the key it gives out, so I tested the keys on AWS itse
 4. **Paid live runs** on Haiku 5.5, behind a cost cap and an approval variable: **$0.155** of
    model spend for 5 ticket runs and 5 attack runs.
 5. **Every break written down** in `FAILURES.md` (over 100 rows). The offline suite has
-   **2,755 tests**.
+   **2,825 tests**.
 
 AI coding agents wrote much of the code under `AGENTS.md`, with a second AI reviewer before each
 merge. I ran every real-AWS step myself in CloudShell.

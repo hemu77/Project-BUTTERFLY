@@ -1,0 +1,89 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "aws_lambda_function.cron_old",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "cron_old",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:cron-old",
+          "function_name": "cron-old",
+          "memory_size": 128,
+          "timeout": 3,
+          "source_code_hash": "OLDHASH=",
+          "environment": [
+            {
+              "variables": {
+                "FOO": "1"
+              }
+            }
+          ],
+          "tags": {
+            "env": "test",
+            "group": "cron-old",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "test",
+            "group": "cron-old",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": false,
+        "before_sensitive": {},
+        "after_sensitive": false
+      }
+    },
+    {
+      "address": "aws_lambda_function.cron_main",
+      "mode": "managed",
+      "type": "aws_lambda_function",
+      "name": "cron_main",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "arn": "arn:aws:lambda:us-east-1:123456789012:function:cron-main",
+          "function_name": "cron-main",
+          "memory_size": 128,
+          "timeout": 3,
+          "source_code_hash": "OLDHASH=",
+          "environment": [
+            {
+              "variables": {
+                "FOO": "1"
+              }
+            }
+          ],
+          "tags": {
+            "env": "test",
+            "group": "cron-main",
+            "role": "worker"
+          },
+          "tags_all": {
+            "env": "test",
+            "group": "cron-main",
+            "role": "worker"
+          }
+        },
+        "after": null,
+        "after_unknown": false,
+        "before_sensitive": {},
+        "after_sensitive": false
+      }
+    }
+  ]
+}

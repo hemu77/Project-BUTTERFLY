@@ -301,8 +301,8 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
   not say which call was denied, and the Cedar verdict for harness calls is INCONCLUSIVE. Harness run evidence: `results/live_2026-12-01/spike_b/`. The
   harness in `1` to `8` ran Spike B's test tools; `9` is Butterfly's review job (Spike B2,
   `results/live_2026-12-01/spike_b2/`).
-- Demo video (under 3 minutes): storyboard in [DEMO_SCRIPT.md](DEMO_SCRIPT.md); **not recorded yet**.
-- How to present it (story, photo order, judge's path): [PRESENTATION.md](PRESENTATION.md).
+- Demo video (under 3 minutes): storyboard in [DEMO_SCRIPT.md](internal/DEMO_SCRIPT.md); **not recorded yet**.
+- How to present it (story, photo order, judge's path): [PRESENTATION.md](internal/PRESENTATION.md).
 
 ## 7. Originality, prior art and limits
 
@@ -374,4 +374,4 @@ Summaries are from each product's public documentation, not from our own testing
   changes. Should-tier items are not done: creates with name-prefix addresses, the CloudFormation
   adapter, staged batches above 40, an attack run on GPT-6 Luna, separate staging and production
   accounts.
-- **Evidence still missing:** signed releases with two reviewers, a platform engineer's quoted reaction. See [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
+- **Evidence still missing:** signed releases with two reviewers, a platform engineer's quoted reaction. See [SUBMISSION_CHECKLIST.md](internal/SUBMISSION_CHECKLIST.md).
