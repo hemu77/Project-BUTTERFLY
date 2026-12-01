@@ -14,7 +14,7 @@ holds a key. Plain code checks the saved plan against the human's ticket, and on
 
 ## Watch the launch video (2:18)
 
-[![Butterfly launch video: the agent writes the change, the human's ticket decides the key](docs/video/butterfly_launch_poster.png)](docs/video/butterfly_launch.mp4)
+https://github.com/user-attachments/assets/29422fdf-d788-4aaa-be20-d4ba57249483
 
 The walkthrough: the cause, ticket to claim to plan to key, a key sized to the task, the IAM Access
 Analyzer check, a prompt-injection attack refused, the AgentCore agent, what AWS provides and the
