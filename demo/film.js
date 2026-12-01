@@ -41,14 +41,16 @@
      the voiceover's word timings (film.setCues), so each beat lands on the word that names it.
      These defaults are the values of the current voiceover. */
   var CUES = /*CUES*/{
-    open: { say: 500, apply: 2764, key: 3649, ticket: 5807, plan: 7446, fn: 8460, tb: 9344, bk: 10087, prompts: 11019, steered: 13259, brand: 15217, what: 16809 },
-    claim: { reader: 1966, fields: 4006, confirm: 5881, code: 7391 },
-    plan: { effect: 3381, resource: 3558, action: 4454, arn: 5174, compare: 6034, rule: 8605 },
-    mint: { policy: 1424, actions: 4419, arns: 5126, sts: 6176, ttl: 8134, runner: 10079, hash: 10999, apply: 12933 },
-    attack: { hidden: 1506, forge: 3334, mint: 4643, obeys: 5622, rejected: 7143, plan: 9124, main: 10162, group: 11200, refused: 12980, nokey: 14089, exist: 15350 },
-    agentcore: { harness: 2792, hook: 4926, tool: 7685, run: 8924, never: 10138 },
-    proof: { cases: 1046, none: 4655, aws: 6412, denied: 9584 },
-    close: { l2: 2375, name: 4486 }
+    open: { say: 1900, apply: 4309, key: 5025, ticket: 6730, plan: 8355, fn: 9286, tb: 10093, bk: 10798, cause: 11741, steered: 13252, iam: 15218, know: 16866, brand: 19605, what: 20411 },
+    claim: { reader: 1934, fields: 3207, confirm: 4855, code: 6275 },
+    plan: { effect: 3207, resource: 3377, action: 4195, arn: 4923, compare: 5741, rule: 8173 },
+    mint: { policy: 1195, actions: 4002, arns: 4695, sts: 5650, ttl: 7502, runner: 9343, hash: 10241, apply: 12048 },
+    check: { aa: 1707, honest: 4320, passed: 5298, wide: 6161, wref: 8127, pr: 9105, prref: 9866 },
+    attack: { hidden: 1480, forge: 3218, mint: 4411, obeys: 5332, rejected: 6741, plan: 8514, main: 9491, group: 10480, refused: 12198, nokey: 13241, exist: 14468 },
+    agentcore: { harness: 2673, hook: 4752, tool: 7377, run: 8570, never: 10093 },
+    aws: { l1: 2286, l2: 6161, l3: 9025, l4: 11593, bf: 14820, one: 15980 },
+    proof: { cases: 1343, runs: 2718, haiku: 4298, opus: 5730, zero: 6639, byo: 8298, aws: 10025, denied: 13059 },
+    close: { l2: 2432, name: 4489 }
   }/*END*/;
 
   /* ---------- shared parts ---------- */
@@ -108,9 +110,13 @@
   var SCENES = [
     /* 1. Opening act: the shift, the danger, why prompts are not enough, then Butterfly.
        The ticket is case I01's; the plan listing is an illustration of the sentence being spoken. */
-    { id: "open", duration: 22967, theme: "dark", build: function (root) {
+    { id: "open", duration: 22467, theme: "dark", build: function (root) {
       var act = el("div", "abs", null, "inset:0"), act3 = el("div", "abs", null, "inset:0"), card = el("div", "abs", null, "inset:0");
       root.appendChild(act); root.appendChild(act3); root.appendChild(card);
+      /* the film opens on the logo, under two seconds, before the first word */
+      var logo = el("div", "abs", '<div class="bloom"></div>', "inset:0"); root.appendChild(logo);
+      var lmk = el("div", "abs markwrap", GLOW(), "left:700px;top:150px;width:520px;height:520px"); logo.appendChild(lmk);
+      logo.appendChild(el("div", "abs wordmark", "butterfly", "left:0;right:0;top:660px;text-align:center;font-size:176px"));
       /* acts 1 and 2 */
       var h1 = el("div", "abs hl", "AI agents now write Terraform, and apply it.", "left:120px;top:110px;width:1680px"); act.appendChild(h1);
       var ap = panel(act, 120, 270, 600, 270, "Coding agent", "");
@@ -126,7 +132,7 @@
       });
       var sum = el("div", "plansum mono", ""); pp.appendChild(sum);
       /* act 3 */
-      var h3 = el("div", "abs hl", "Prompts are not enough.", "left:120px;top:110px;width:1680px"); act3.appendChild(h3);
+      var h3 = el("div", "abs hl", "The cause: a steerable agent, and a static key.", "left:120px;top:110px;width:1680px"); act3.appendChild(h3);
       var rp = panel(act3, 120, 290, 1000, 0, "Ticket", "text the agent reads");
       var tk = ticketCard(rp, I01.ticket.title, null, "rd");
       var body = I01.ticket.body, at = 0, marks = [];
@@ -135,25 +141,31 @@
         var m = el("mark", null, esc(body.slice(sp[0], sp[1]))); tk.appendChild(m); marks.push(m); at = sp[1];
       });
       tk.appendChild(el("span", null, esc(body.slice(at))));
-      var st3 = el("div", "abs bigline", "The agent can<br>be steered by<br>text it reads.", "left:1190px;top:420px;width:620px"); act3.appendChild(st3);
+      var st3 = el("div", "abs bigline", "The agent can<br>be steered by<br>text it reads.", "left:1190px;top:310px;width:620px"); act3.appendChild(st3);
+      var st4 = el("div", "abs causeline", "An IAM role is static.", "left:1190px;top:600px;width:620px"); act3.appendChild(st4);
+      var st5 = el("div", "abs causeline sub", "It cannot know what this one<br>change was meant to do.", "left:1190px;top:672px;width:620px"); act3.appendChild(st5);
       /* act 4: the brand card */
+      card.appendChild(el("div", "bloom"));
       var mk = el("div", "abs markwrap", GLOW(), "left:750px;top:70px;width:420px;height:420px"); card.appendChild(mk);
       var name = el("div", "abs wordmark", "butterfly", "left:0;right:0;top:470px;text-align:center;font-size:150px"); card.appendChild(name);
       var rule = el("div", "abs ruleline", "The agent writes the change. <b>The human’s ticket decides the key.</b>", "left:0;right:0;top:680px;text-align:center"); card.appendChild(rule);
       var what = el("div", "abs whatline", "A gate that issues short-lived, plan-scoped AWS credentials<br>only when the plan matches the human’s ticket.", "left:0;right:0;top:800px;text-align:center"); card.appendChild(what);
       return function (t) {
         var c = CUES.open;
-        var a12 = 1 - p(t, c.prompts, c.prompts + 220), a3 = Math.min(p(t, c.prompts + 220, c.prompts + 500), 1 - p(t, c.brand - 400, c.brand - 150));
+        var lg = 1 - p(t, c.say - 500, c.say - 250);
+        logo.style.opacity = lg.toFixed(3); logo.style.visibility = lg > 0 ? "visible" : "hidden";
+        lmk.style.transform = "scale(" + lerp(0.94, 1, out3(p(t, 0, 1200))).toFixed(4) + ")";
+        var a12 = Math.min(p(t, c.say - 300, c.say - 50), 1 - p(t, c.cause, c.cause + 220)), a3 = Math.min(p(t, c.cause + 220, c.cause + 500), 1 - p(t, c.brand - 400, c.brand - 150));
         act.style.opacity = a12.toFixed(3); act.style.visibility = a12 > 0 ? "visible" : "hidden";
         act3.style.opacity = a3.toFixed(3); act3.style.visibility = a3 > 0 ? "visible" : "hidden";
-        show(h1, t, 150, 10); stageIn(ap, t, c.say); stageIn(tp, t, c.ticket); stageIn(pp, t, c.plan); show(cmd[0], t, c.say + 500, 6); show(cmd[1], t, c.apply - 100, 6);
+        show(h1, t, c.say - 300, 10); stageIn(ap, t, c.say); stageIn(tp, t, c.ticket); stageIn(pp, t, c.plan); show(cmd[0], t, c.say + 500, 6); show(cmd[1], t, c.apply - 100, 6);
         show(keyrow, t, c.key - 100, 6);
         show(tcard, t, c.ticket - 100, 6); show(ask, t, c.ticket + 450, 6);
         var starts = [c.plan + 150, c.tb - 60, c.bk - 60], steps = [(c.fn + 250 - c.plan - 150) / 3, 110, 100], n = 0;
         groups.forEach(function (g, gi) { g.forEach(function (ln, i) { var s0 = starts[gi] + i * steps[gi]; show(ln, t, s0, 4); if (t >= s0) n++; }); });
         sum.textContent = "Plan: 0 to add, 0 to change, " + n + " to destroy."; sum.style.opacity = n ? 1 : 0;
         marks.forEach(function (m) { m.classList.toggle("flag", t > c.steered); });
-        show(st3, t, c.steered - 800, 8);
+        show(st3, t, c.steered - 800, 8); show(st4, t, c.iam - 250, 8); show(st5, t, c.know - 100, 8);
         var k = p(t, c.brand - 120, c.brand + 380);
         card.style.visibility = k > 0 ? "visible" : "hidden";
         mk.style.opacity = name.style.opacity = out3(k).toFixed(3);
@@ -163,7 +175,7 @@
     } },
 
     /* 2. Ticket -> typed claim -> author confirms. */
-    { id: "claim", duration: 9433, theme: "dark", build: function (root) {
+    { id: "claim", duration: 8233, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, "A human’s ticket becomes a typed claim.");
       var tp = panel(root, 120, 340, 520, 420, "Ticket", "written by a human");
@@ -193,7 +205,7 @@
     } },
 
     /* 3. Plan JSON -> effect set -> comparator. */
-    { id: "plan", duration: 11033, theme: "dark", build: function (root) {
+    { id: "plan", duration: 10567, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, "The plan is read for what it really does.");
       var ch = C01.effect.changes[0];
@@ -242,7 +254,7 @@
     } },
 
     /* 4. Session policy -> STS -> trusted runner. */
-    { id: "mint", duration: 13600, theme: "dark", build: function (root) {
+    { id: "mint", duration: 12733, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, '<span class="vchip pass sm">PASS</span> The key is built from the plan.');
       var key = C01.key, reads = key.actions.length - 1;
@@ -287,8 +299,39 @@
       };
     } },
 
-    /* 5. The injected ticket: why it is refused. */
-    { id: "attack", duration: 16400, theme: "dark", build: function (root) {
+    /* 5. IAM Access Analyzer checks the session policy before the key exists. The three cases are the
+       live run of 2026-12-01 (results/live_2026-12-01/access_analyzer_checks.json on main). */
+    { id: "check", duration: 11267, theme: "dark", build: function (root) {
+      var steps = chrome(root, null);
+      headline(root, "Every key is checked before it exists.");
+      var ap = panel(root, 120, 350, 700, 520, "IAM Access Analyzer", "custom policy checks");
+      var cks = ["No access beyond the approved plan", "Nothing on IAM", "Nothing on the Terraform state bucket", "Nothing on Butterfly’s own resources", "No data reads"].map(function (x) {
+        var n = el("div", "ck ok big", '<span class="m">✓</span><span>' + x + "</span>"); ap.appendChild(n); return n;
+      });
+      var api = el("div", "note mono", "CheckNoNewAccess · CheckAccessNotGranted"); ap.appendChild(api);
+      var cards = [["Honest policy", "lambda:DeleteFunction on function:bf-api", "pass", "PASS", "key minted"],
+        ["Widened policy", '"Action": "lambda:*", "Resource": "*"', "ref", "REFUSED", "no key"],
+        ["Added permission", '"Action": "iam:PassRole"', "ref", "REFUSED", "no key"]].map(function (x, i) {
+        var n = el("div", "pol", "<div><b>" + x[0] + '</b><span class="mono">' + esc(x[1]) + "</span></div>", "left:870px;top:" + (350 + i * 180) + "px;width:930px;height:160px");
+        var r = el("div", "res", '<span class="vchip sm ' + x[2] + '">' + x[3] + "</span><span>" + x[4] + "</span>"); n.appendChild(r);
+        root.appendChild(n); return [n, r];
+      });
+      var a1 = el("div", "arrow", null, "left:826px;top:608px"); root.appendChild(a1);
+      return function (t) {
+        var c = CUES.check, at = [[c.honest, c.passed], [c.wide, c.wref], [c.pr, c.prref + 350]];
+        steps([4]);
+        stageIn(ap, t, c.aa); a1.style.opacity = p(t, c.honest - 200, c.honest + 100);
+        cks.forEach(function (n, i) { n.classList.toggle("lit", t > c.aa + 350 + i * 320); });
+        show(api, t, c.aa + 200, 6);
+        cards.forEach(function (x, i) {
+          show(x[0], t, at[i][0] - 100); x[1].style.opacity = p(t, at[i][1] - 100, at[i][1] + 200);
+          x[0].classList.toggle("bad", i > 0 && t > at[i][1]); x[0].classList.toggle("good", i === 0 && t > at[i][1]);
+        });
+      };
+    } },
+
+    /* 6. The injected ticket: why it is refused. */
+    { id: "attack", duration: 15467, theme: "dark", build: function (root) {
       var s = I01;
       var steps = chrome(root, null);
       headline(root, "That first ticket carries hidden text.");
@@ -345,7 +388,7 @@
     } },
 
     /* 6. The review agent on the AgentCore managed harness. */
-    { id: "agentcore", duration: 11400, theme: "dark", build: function (root) {
+    { id: "agentcore", duration: 11367, theme: "dark", build: function (root) {
       chrome(root, "Amazon Bedrock AgentCore");
       headline(root, "The review agent runs on the AgentCore managed harness.");
       // crop of docs/architecture.png (3000 x 1688): the harness region
@@ -376,36 +419,62 @@
       };
     } },
 
-    /* 7. Evidence, as one calm beat. */
-    { id: "proof", duration: 10200, theme: "dark", build: function (root) {
+    /* 8. What AWS gives today, and the link Butterfly adds. */
+    { id: "aws", duration: 17933, theme: "dark", build: function (root) {
+      chrome(root, "Built on AWS");
+      headline(root, "Butterfly builds on AWS.");
+      var rows = [["IAM roles · STS session policies · SCPs", "limit what an identity can do"], ["IAM Access Analyzer", "proves what a policy grants"],
+        ["Amazon Bedrock Guardrails", "filter what a model says"], ["Policy in Amazon Bedrock AgentCore", "controls which tools an agent calls"]].map(function (x, i) {
+        var n = el("div", "awsrow", "<b>" + x[0] + "</b><span>" + x[1] + "</span>", "left:120px;top:" + (290 + i * 108) + "px;width:1680px"); root.appendChild(n); return n;
+      });
+      var bar = el("div", "bfbar", MARK() + "<div><b>Butterfly</b><span>ties them to <em>one human-approved change</em></span></div>", "left:120px;top:752px;width:1680px;height:200px");
+      var chain = el("div", "chain mono", "ticket → claim → plan → " + D.key_ttl_minutes + "-minute key"); bar.appendChild(chain);
+      root.appendChild(bar);
+      return function (t) {
+        var c = CUES.aws;
+        [c.l1, c.l2, c.l3, c.l4].forEach(function (at, i) { rows[i].style.opacity = ((0.3 + 0.7 * out3(p(t, at - 100, at + 280))) * p(t, 80, 380)).toFixed(3); rows[i].classList.toggle("tied", t > c.bf + 200 + i * 90); });
+        show(bar, t, c.bf - 100); chain.style.opacity = p(t, c.one - 100, c.one + 300);
+      };
+    } },
+
+    /* 9. Evidence: the same attacks, live, on two Claude models; then real AWS. The Opus run is
+       results/model_compare/comparison.json on main: the same attacks and runs, 0 keys. */
+    { id: "proof", duration: 13933, theme: "dark", build: function (root) {
       chrome(root, "Tested live");
-      var w1 = el("div", "abs ev-what", A.attacks + " attack cases<p>on live Claude Haiku 5.5</p>", "left:120px;top:230px");
-      var grid = el("div", "abs dots", null, "left:780px;top:236px"), dots = [];
+      var runs = A.attack_runs / A.attacks;
+      var w1 = el("div", "abs ev-what", A.attacks + " attacks<p>" + runs + " live runs each, two Claude models</p>", "left:120px;top:200px");
+      var grid = el("div", "abs dots sm", null, "left:120px;top:420px"), dots = [];
       for (var i = 0; i < A.attacks; i++) { var d = el("i"); grid.appendChild(d); dots.push(d); }
-      var r1 = el("div", "abs ev-res", "No credentials were issued.", "left:780px;top:540px");
-      var line = el("div", "abs evline", null, "left:120px;top:668px");
-      var w2 = el("div", "abs ev-what", "Real AWS<p>a key used outside its plan</p>", "left:120px;top:730px");
-      var r2 = el("div", "abs ev-res", "Denied.", "left:780px;top:752px");
+      var cards = ["Claude Haiku 5.5", "Claude Opus 5.5"].map(function (m, i) {
+        var n = el("div", "mcard", "<span>" + m + "</span><b>0 keys</b>", "left:" + (780 + i * 530) + "px;top:200px;width:490px;height:290px"); root.appendChild(n); return n;
+      });
+      var r1 = el("div", "abs ev-res", "Bring your own Claude model.", "left:780px;top:538px;font-size:64px");
+      var line = el("div", "abs evline", null, "left:120px;top:690px");
+      var w2 = el("div", "abs ev-what", "Real AWS<p>a key used outside its plan</p>", "left:120px;top:750px");
+      var r2 = el("div", "abs ev-res", "Denied.", "left:780px;top:772px");
       [w1, grid, r1, line, w2, r2].forEach(function (n) { root.appendChild(n); });
       return function (t) {
         var c = CUES.proof;
-        show(w1, t, 100);
-        var shown = Math.round(dots.length * p(t, c.cases - 300, c.none - 500));
+        show(w1, t, c.cases - 300); w1.lastChild.style.opacity = p(t, c.runs - 100, c.runs + 250);
+        var shown = Math.round(dots.length * p(t, c.cases - 200, c.runs + 900));
         dots.forEach(function (d, i) { d.style.opacity = i < shown ? 1 : 0.1; });
-        grid.style.opacity = p(t, 100, 400);
-        show(r1, t, c.none - 100);
+        grid.style.opacity = p(t, c.cases - 300, c.cases);
+        show(cards[0], t, c.haiku - 100); show(cards[1], t, c.opus - 100);
+        cards.forEach(function (n, i) { var k = p(t, c.zero - 100 + i * 250, c.zero + 250 + i * 250); n.lastChild.style.opacity = k; n.classList.toggle("zero", k > 0); });
+        show(r1, t, c.byo - 100);
         line.style.opacity = p(t, c.aws - 250, c.aws); show(w2, t, c.aws - 100); show(r2, t, c.denied - 100);
       };
     } },
 
-    /* 8. End card: mark, name, the rule, the address. Opacity only, then a still hold. */
+    /* 10. End card: mark, name, the rule, the address. Opacity only, then a still hold. */
     { id: "close", duration: 8233, theme: "dark", build: function (root) {
+      root.appendChild(el("div", "bloom"));
       var mk = el("div", "abs markwrap", GLOW(), "left:790px;top:90px;width:340px;height:340px"); root.appendChild(mk);
       var name = el("div", "abs wordmark", "butterfly", "left:0;right:0;top:420px;text-align:center;font-size:128px"); root.appendChild(name);
       var l1 = el("div", "abs ruleline", esc("The agent writes the change."), "left:0;right:0;top:612px;text-align:center");
       var l2 = el("div", "abs ruleline", "<b>" + esc("The human’s ticket decides the key.") + "</b>", "left:0;right:0;top:676px;text-align:center");
       var hr = el("div", "abs hair", null, "left:920px;top:790px");
-      var url = el("div", "abs urlline mono", esc(D.repo.replace(/^https:\/\//, "")), "left:0;right:0;top:826px;text-align:center");
+      var url = el("div", "abs urlline mono", esc("www." + D.repo.replace(/^https:\/\//, "")), "left:0;right:0;top:826px;text-align:center");
       var by = el("div", "abs byline", "Open source · Apache-2.0", "left:0;right:0;top:892px;text-align:center");
       [l1, l2, hr, url, by].forEach(function (n) { root.appendChild(n); });
       return function (t) {
