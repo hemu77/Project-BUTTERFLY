@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from engine import attributes, claims, lookups as lookups_mod, signatures
+from engine import attributes, claims, lookups as lookups_mod, signatures, tagkeys
 from engine.types import (
     PER_CHANGE_ROLE_MAX_RESOURCES,
     DAILY_BUDGET_PER_AUTHOR,
@@ -116,9 +116,9 @@ def _protected_tag_keys_changed(attr) -> list[str]:
         a = attr.after if isinstance(attr.after, dict) else {}
         if not isinstance(attr.before, (dict, type(None))) or not isinstance(attr.after, (dict, type(None))):
             return list(PROTECTED_TAG_KEYS)
-        return [k for k in PROTECTED_TAG_KEYS if (k in b) != (k in a) or b.get(k) != a.get(k)]
+        return tagkeys.changed_protected(b, a)  # every spelling (A310, A311)
     key = re.sub(r"^[^.\[]*[.\[]", "", attr.path).strip("[]'\"")
-    return [key] if key in PROTECTED_TAG_KEYS else []
+    return [p] if (p := tagkeys.protected_name(key)) else []
 
 
 def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_arns=()) -> Verdict:
@@ -209,6 +209,8 @@ def _decide(claim, effect, lookups, agent_findings, author_daily_used, now, own_
                 refuse.add(("R6", f"unknown new value for {a.path} of {c.address}"))
             elif _is_two_people(c.type, a.path):
                 two.add(("R6", f"two-person attribute {a.path} of {c.address}"))
+            for k in tagkeys.variants_created(a.path, a.before, a.after):  # A310, A311
+                refuse.add(("R4", f"second spelling of protected tag key {k} on {c.address}"))
             if claims.top_path(a.path) in _TAG_ATTRS and a.known_after_apply:
                 refuse.add(("R6", f"unknown tag value in {a.path} of {c.address}"))
             elif _protected_tag_keys_changed(a) or attributes.is_protected_tag_change(a.path, a.before, a.after):

@@ -59,7 +59,7 @@
       },
       "type": "aws_security_group",
       "values": {
-       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-scheduler-sg",
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0ee12f97140364b87",
        "description": "Sandbox security group",
        "egress": [],
        "id": "sg-0ee12f97140364b87",
@@ -98,7 +98,7 @@
     "after_sensitive": false,
     "after_unknown": {},
     "before": {
-     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-scheduler-sg",
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0ee12f97140364b87",
      "description": "Sandbox security group",
      "egress": [],
      "id": "sg-0ee12f97140364b87",

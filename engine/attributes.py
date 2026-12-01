@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Mapping
 
+from engine import tagkeys
 from engine.types import PROTECTED_TAG_KEYS
 
 _INDEX = re.compile(r"\[[^\]]*\]")
@@ -115,7 +116,7 @@ def is_protected_tag_change(path: str, before: Any, after: Any) -> bool:
         return False
     _, key = parsed
     if key is not None:  # path names one tag
-        return key in PROTECTED_TAG_KEYS and before != after
+        return tagkeys.protected_name(key) is not None and before != after
     if before is None and after is None:
         return False
     for v in (before, after):
@@ -125,10 +126,8 @@ def is_protected_tag_change(path: str, before: Any, after: Any) -> bool:
     if before is None or after is None:
         # whole map appearing/disappearing: protected if the existing side carries a protected key
         existing = b or a
-        return any(k in existing for k in PROTECTED_TAG_KEYS)
-    return any(
-        (k in b) != (k in a) or b.get(k) != a.get(k) for k in PROTECTED_TAG_KEYS
-    )
+        return any(tagkeys.protected_name(k) for k in existing)
+    return bool(tagkeys.changed_protected(b, a))
 
 
 # ---- scope -----------------------------------------------------------------------------------

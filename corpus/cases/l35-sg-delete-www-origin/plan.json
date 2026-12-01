@@ -59,7 +59,7 @@
       },
       "type": "aws_security_group",
       "values": {
-       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-eks-ingress-www-origin",
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0d8a9a2556335e6ae",
        "description": "Sandbox security group",
        "egress": [],
        "id": "sg-0d8a9a2556335e6ae",
@@ -98,7 +98,7 @@
     "after_sensitive": false,
     "after_unknown": {},
     "before": {
-     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-eks-ingress-www-origin",
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-0d8a9a2556335e6ae",
      "description": "Sandbox security group",
      "egress": [],
      "id": "sg-0d8a9a2556335e6ae",
