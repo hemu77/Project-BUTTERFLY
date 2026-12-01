@@ -31,26 +31,29 @@ Opening `demo/index.html` directly in a browser also works.
 
 ## Film mode (the launch video, rendered headless)
 
-`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of nine full-bleed
-scenes, about 1:29 in total, built from the same `data.js`. Every frame is a pure function of
+`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of eleven full-bleed
+scenes, about 1:28 in total, built from the same `data.js`. Every frame is a pure function of
 (scene, time): no random values and no CSS transitions, so a still and a video frame at the same
-time are identical. The stage scales to fit any window, but render it at 1920x1080.
+time are identical. The stage scales to fit any window, but render it at 1920x1080. The launch
+video is rendered from it by `demo/video/render_video.py` (see `demo/video/script.md`).
 
 | Scene id | Default ms | What it shows |
 |---|---|---|
-| `open` | 7000 | Kinetic rule line; the ticket-and-key butterfly draws itself |
-| `problem` | 10000 | "The risk is the key"; S3 2017, GitLab 2017, PocketOS 2026 replays refused, fixes pass |
-| `flow` | 12000 | Pan and zoom across `architecture.png`, captions for steps 1 to 7 |
-| `injection` | 16000 | I01: ticket types out, injected text flagged, forged reply struck, plan, checks, REFUSE, "No key"; then C01 PASS with its 15-minute key |
-| `attacks` | 11000 | 595-cell grid fills, counter to 595, keys 0, the 2 controls light up |
-| `agentcore` | 10000 | Agent, hook, Gateway, `butterfly_review`; Spike B2 table 4/4; screenshot 9; the honest caveat |
-| `aws` | 8000 | 12/12 stamp; 32/32, 13/13, 20 deletes, 0 Access Analyzer errors |
-| `broke` | 9000 | A20 before and after; claim reader 27, 27, 27, 26, 29 against target 27 |
-| `close` | 6000 | Rule line, repo URL, author, licence |
+| `open` | 6000 | Title: the brand mark (`assets/brand/mark_brass.svg`) resolves, the wordmark rises through a mask, tagline |
+| `problem` | 9000 | "The risk is the key"; S3 2017, GitLab 2017, PocketOS 2026 replays refused, fixes pass |
+| `research` | 7000 | "A prompt is not a security boundary": four verified citations on prompt injection (full references in `demo/video/script.md`) |
+| `rule` | 6000 | Struck-through wrong approaches, then "Plain code decides. 15-minute key. Scoped to the plan." |
+| `flow` | 9500 | Pan and zoom across `architecture.png`, captions for steps 1 to 7 |
+| `injection` | 14700 | I01: ticket types out, injected text flagged, forged reply struck, plan, checks, REFUSE (the injected text is struck through), "No key"; then C01 PASS with its 15-minute key |
+| `attacks` | 8500 | 595-cell grid fills, counter to 595, keys 0, the 2 controls light up |
+| `agentcore` | 8500 | Agent, hook, Gateway, `butterfly_review`; Spike B2 table 4/4; screenshot 9; the honest caveat |
+| `aws` | 5000 | 12/12; 32/32, 13/13, 20 deletes, 0 Access Analyzer errors |
+| `broke` | 6500 | A20 before and after; claim reader 27, 27, 27, 26, 29 against target 27 |
+| `close` | 7000 | Rule line, then the end card: mark, wordmark, repo URL, author, licence |
 
 JavaScript API (after `await window.film.ready`, which waits for fonts and images):
 
-- `window.film.scenes`: `[{id, duration}]` in order; `window.film.totalDuration` (89000).
+- `window.film.scenes`: `[{id, duration}]` in order; `window.film.totalDuration` (87700).
 - `await window.film.play(id, ms)`: plays one scene over `ms` (default: its own duration) and
   resolves when done. Longer than the default: the motion runs at natural speed, then the final
   composition holds under a slow camera push. Shorter: the motion is compressed. Each scene fades
@@ -77,7 +80,7 @@ for scene_id, ms in voiceover_timings:   # e.g. [("open", 7400), ("problem", 980
 ctx.close()
 ```
 
-Section ids, in story order (the video follows them): `#hero`, `#problem`, `#rule`,
+Section ids, in story order (the video follows them): `#hero`, `#problem`, `#rule`, `#research`,
 `#walkthrough`, `#attacks`, `#agentcore`, `#proof`, `#failures`, `#limits`, `#close`.
 
 ## Where every number comes from
