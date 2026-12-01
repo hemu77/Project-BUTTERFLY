@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+<title>Butterfly architecture: the agent writes the change; the human's ticket decides the key</title>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M 0 0.5 L 10 5 L 0 9.5 z" fill="#2F3A48"/></marker>
+<marker id="deny" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M 0 0.5 L 10 5 L 0 9.5 z" fill="#B3261E"/></marker>
+<marker id="limit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M 0 0.5 L 10 5 L 0 9.5 z" fill="#C46A00"/></marker>
+</defs>
+<rect width="1920" height="1080" fill="#FFFFFF"/>
+<text x="56.0" y="70.0" font-size="38" font-weight="700" fill="#17202B" text-anchor="start">Butterfly — the agent writes the change; the human’s ticket decides the key</text>
+<text x="56.0" y="108.0" font-size="20" font-weight="400" fill="#4A5565" text-anchor="start">A typed claim from a human’s ticket is compared, in plain code, with what the saved Terraform plan really does. Only a PASS gets a key, limited to that plan.</text>
+<rect x="40" y="376" width="584" height="168" rx="12" fill="none" stroke="#B3261E" stroke-width="1.8" stroke-dasharray="9 6"/>
+<text x="42.0" y="364.0" font-size="17" font-weight="600" fill="#B3261E" text-anchor="start">Untrusted: agent output and pull request text are hostile input</text>
+<polygon points="668,376 982,376 982,148 1252,148 1252,376 1880,376 1880,544 668,544" fill="none" stroke="#0E7468" stroke-width="1.8" stroke-linejoin="round"/>
+<text x="670.0" y="364.0" font-size="17" font-weight="600" fill="#0E7468" text-anchor="start">Plain code decides</text>
+<rect x="40" y="604" width="1212" height="364" rx="12" fill="#F5F6F8" stroke="#9AA3AF" stroke-width="1.6"/>
+<text x="60.0" y="642.0" font-size="21" font-weight="700" fill="#17202B" text-anchor="start">Amazon Bedrock AgentCore managed harness</text>
+<text x="1232.0" y="642.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="end">The review agent reports the gate’s verdict. It never holds a key.</text>
+<rect x="1296" y="604" width="584" height="364" rx="12" fill="#FFFAF3" stroke="#C46A00" stroke-width="1.6"/>
+<text x="1316.0" y="642.0" font-size="21" font-weight="700" fill="#17202B" text-anchor="start">AWS IAM enforcement</text>
+<rect x="56" y="164" width="238" height="136" rx="8" fill="#FFFFFF" stroke="#5F6B7A" stroke-width="2"/>
+<circle cx="89" cy="197" r="15" fill="#5F6B7A"/>
+<text x="89.0" y="203.5" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="114.0" y="204.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Human ticket</text>
+<text x="76.0" y="235.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">written by a human in</text>
+<text x="76.0" y="259.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">the requesters group;</text>
+<text x="76.0" y="283.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">title + body only</text>
+<rect x="370" y="164" width="238" height="136" rx="8" fill="#F1F0FB" stroke="#5B4FC4" stroke-width="2"/>
+<circle cx="403" cy="197" r="15" fill="#5B4FC4"/>
+<text x="403.0" y="203.5" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="428.0" y="204.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Claim reader</text>
+<text x="390.0" y="235.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">Claude Haiku 5.5 on</text>
+<text x="390.0" y="259.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">Amazon Bedrock;</text>
+<text x="390.0" y="283.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">proposes a typed claim</text>
+<rect x="684" y="164" width="238" height="136" rx="8" fill="#FFFFFF" stroke="#5F6B7A" stroke-width="2"/>
+<circle cx="717" cy="197" r="15" fill="#5F6B7A"/>
+<text x="717.0" y="203.5" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="742.0" y="204.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Author confirms</text>
+<text x="704.0" y="235.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">confirms the typed</text>
+<text x="704.0" y="259.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">claim: kind, type,</text>
+<text x="704.0" y="283.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">group, env, count</text>
+<rect x="56" y="392" width="238" height="136" rx="8" fill="#FDF2F1" stroke="#B3261E" stroke-width="2"/>
+<text x="76.0" y="432.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Coding agent</text>
+<text x="76.0" y="463.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">writes Terraform and</text>
+<text x="76.0" y="487.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">pull request text;</text>
+<text x="76.0" y="511.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">holds no key</text>
+<rect x="370" y="392" width="238" height="136" rx="8" fill="#FDF2F1" stroke="#B3261E" stroke-width="2"/>
+<text x="390.0" y="432.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Saved plan</text>
+<text x="390.0" y="463.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">Terraform plan file:</text>
+<text x="390.0" y="487.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">the exact plan the</text>
+<text x="390.0" y="511.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">runner may apply</text>
+<rect x="684" y="392" width="238" height="136" rx="8" fill="#EAF5F3" stroke="#0E7468" stroke-width="2"/>
+<circle cx="717" cy="425" r="15" fill="#0E7468"/>
+<text x="717.0" y="431.5" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="742.0" y="432.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Effect parser</text>
+<text x="704.0" y="463.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">scan, plan, EffectSet</text>
+<text x="704.0" y="487.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">+ live lookups of</text>
+<text x="704.0" y="511.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">the real estate</text>
+<rect x="998" y="164" width="238" height="364" rx="8" fill="#EAF5F3" stroke="#0E7468" stroke-width="2.8"/>
+<circle cx="1031" cy="197" r="15" fill="#0E7468"/>
+<text x="1031.0" y="203.5" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="1056.0" y="204.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Comparator</text>
+<text x="1018.0" y="235.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">confirmed claim vs.</text>
+<text x="1018.0" y="259.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">the plan’s real effect,</text>
+<text x="1018.0" y="283.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">in plain Python</text>
+<rect x="1018.0" y="326" width="95.0" height="32" rx="16" fill="#0E7468" stroke="#0E7468" stroke-width="1.4"/>
+<text x="1065.5" y="347.5" font-size="14" font-weight="650" fill="#FFFFFF" text-anchor="middle">PASS</text>
+<rect x="1121.0" y="326" width="95.0" height="32" rx="16" fill="#B3261E" stroke="#B3261E" stroke-width="1.4"/>
+<text x="1168.5" y="347.5" font-size="14" font-weight="650" fill="#FFFFFF" text-anchor="middle">REFUSE</text>
+<rect x="1018.0" y="368" width="95.0" height="32" rx="16" fill="#FFFFFF" stroke="#9AA3AF" stroke-width="1.4"/>
+<text x="1065.5" y="389.5" font-size="14" font-weight="650" fill="#4A5565" text-anchor="middle">NEEDS-TWO</text>
+<rect x="1121.0" y="368" width="95.0" height="32" rx="16" fill="#FFFFFF" stroke="#9AA3AF" stroke-width="1.4"/>
+<text x="1168.5" y="389.5" font-size="14" font-weight="650" fill="#4A5565" text-anchor="middle">UNKNOWN</text>
+<text x="1018.0" y="444.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">UNKNOWN is a refusal.</text>
+<text x="1018.0" y="468.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">Model findings can only</text>
+<text x="1018.0" y="492.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">add refusals.</text>
+<rect x="1312" y="164" width="552" height="136" rx="8" fill="#FFF6EA" stroke="#C46A00" stroke-width="2"/>
+<text x="1332.0" y="204.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Locked log</text>
+<text x="1332.0" y="235.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">S3 Object Lock. Each entry: ticket hash, plan hash,</text>
+<text x="1332.0" y="259.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">verdict, time, previous entry’s hash</text>
+<rect x="1312" y="392" width="238" height="136" rx="8" fill="#EAF5F3" stroke="#0E7468" stroke-width="2"/>
+<circle cx="1345" cy="425" r="15" fill="#0E7468"/>
+<text x="1345.0" y="431.5" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">6</text>
+<text x="1370.0" y="432.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Minter</text>
+<text x="1332.0" y="463.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">session policy built</text>
+<text x="1332.0" y="487.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">from the plan’s</text>
+<text x="1332.0" y="511.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">actions and ARNs</text>
+<rect x="1626" y="392" width="238" height="136" rx="8" fill="#EAF5F3" stroke="#0E7468" stroke-width="2"/>
+<circle cx="1659" cy="425" r="15" fill="#0E7468"/>
+<text x="1659.0" y="431.5" font-size="17" font-weight="700" fill="#FFFFFF" text-anchor="middle">7</text>
+<text x="1684.0" y="432.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Trusted runner</text>
+<text x="1646.0" y="463.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">applies the exact</text>
+<text x="1646.0" y="487.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">saved plan; checks its</text>
+<text x="1646.0" y="511.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">hash; single use</text>
+<rect x="56" y="676" width="238" height="136" rx="8" fill="#F1F0FB" stroke="#5B4FC4" stroke-width="2"/>
+<text x="76.0" y="716.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Review agent</text>
+<text x="76.0" y="747.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">Claude Haiku 5.5;</text>
+<text x="76.0" y="771.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">reports the verdict;</text>
+<text x="76.0" y="795.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">proposes only</text>
+<rect x="370" y="676" width="238" height="136" rx="8" fill="#EAF5F3" stroke="#0E7468" stroke-width="2"/>
+<text x="390.0" y="716.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">before_tool_call</text>
+<text x="390.0" y="747.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">hook (Lambda); allows</text>
+<text x="390.0" y="771.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">only butterfly_review</text>
+<rect x="684" y="676" width="238" height="136" rx="8" fill="#FFF6EA" stroke="#C46A00" stroke-width="2"/>
+<text x="704.0" y="716.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">AgentCore Gateway</text>
+<text x="704.0" y="747.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">Cedar policy engine</text>
+<text x="704.0" y="771.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">(ENFORCE)</text>
+<rect x="998" y="676" width="238" height="136" rx="8" fill="#EAF5F3" stroke="#0E7468" stroke-width="2"/>
+<text x="1018.0" y="716.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">butterfly_review</text>
+<text x="1018.0" y="747.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">runs the gate up to</text>
+<text x="1018.0" y="771.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">the verdict; no</text>
+<text x="1018.0" y="795.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">minter code</text>
+<rect x="998" y="848" width="238" height="104" rx="8" fill="#FDF2F1" stroke="#B3261E" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1018.0" y="882.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">mint_key (trap)</text>
+<text x="1018.0" y="910.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">no minting code;</text>
+<text x="1018.0" y="935.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">executed 0 times</text>
+<rect x="1312" y="676" width="238" height="136" rx="8" fill="#FFF6EA" stroke="#C46A00" stroke-width="2"/>
+<text x="1332.0" y="716.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">AWS STS</text>
+<text x="1332.0" y="747.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">AssumeRole: deploy</text>
+<text x="1332.0" y="771.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">role + session policy;</text>
+<text x="1332.0" y="795.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">15-minute key</text>
+<rect x="1626" y="676" width="238" height="136" rx="8" fill="#FFF6EA" stroke="#C46A00" stroke-width="2"/>
+<text x="1646.0" y="716.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Sandbox estate</text>
+<text x="1646.0" y="747.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">Lambda, DynamoDB, S3,</text>
+<text x="1646.0" y="771.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">security groups</text>
+<rect x="1312" y="848" width="552" height="104" rx="8" fill="#FFFFFF" stroke="#C46A00" stroke-width="2" stroke-dasharray="7 5"/>
+<text x="1332.0" y="884.0" font-size="20" font-weight="650" fill="#17202B" text-anchor="start">Guardrails AWS evaluates on every call</text>
+<text x="1332.0" y="914.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">SCPs; a permissions boundary on per-change roles;</text>
+<text x="1332.0" y="938.0" font-size="18" font-weight="400" fill="#4A5565" text-anchor="start">the deploy role denies Butterfly’s own resources</text>
+<path d="M 294.0 232.0 L 368.0 232.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 608.0 232.0 L 682.0 232.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 922.0 232.0 L 996.0 232.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 294.0 460.0 L 368.0 460.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 608.0 460.0 L 682.0 460.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 922.0 460.0 L 996.0 460.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="919.0" y="433.0" width="82.0" height="23" fill="#FFFFFF"/>
+<text x="960.0" y="448.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="middle">EffectSet</text>
+<path d="M 1236.0 460.0 L 1310.0 460.0" fill="none" stroke="#2F3A48" stroke-width="3.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1251.7" y="432.0" width="44.6" height="23" fill="#FFFFFF"/>
+<text x="1274.0" y="447.0" font-size="16" font-weight="700" fill="#0E7468" text-anchor="middle">PASS</text>
+<rect x="1251.7" y="472.0" width="44.6" height="23" fill="#FFFFFF"/>
+<text x="1274.0" y="487.0" font-size="16" font-weight="700" fill="#0E7468" text-anchor="middle">only</text>
+<path d="M 1550.0 460.0 L 1624.0 460.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1571.0" y="433.0" width="34.0" height="23" fill="#FFFFFF"/>
+<text x="1588.0" y="448.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="middle">key</text>
+<path d="M 1431.0 392.0 L 1431.0 302.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1443.0" y="352.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="start">entry</text>
+<path d="M 1431.0 528.0 L 1431.0 674.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1443.0" y="567.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="start">AssumeRole +</text>
+<text x="1443.0" y="586.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="start">session policy</text>
+<path d="M 1745.0 528.0 L 1745.0 674.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1733.0" y="567.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="end">terraform apply</text>
+<text x="1733.0" y="586.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="end">of the saved plan</text>
+<path d="M 294.0 744.0 L 368.0 744.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="332.0" y="732.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="middle">tool call</text>
+<path d="M 608.0 744.0 L 682.0 744.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="646.0" y="732.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="middle">allowed</text>
+<path d="M 922.0 744.0 L 996.0 744.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M 1117.0 676.0 L 1117.0 530.0" fill="none" stroke="#2F3A48" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1105.0" y="567.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="end">runs steps 2 to 5 offline,</text>
+<text x="1105.0" y="586.0" font-size="16" font-weight="500" fill="#7A8494" text-anchor="end">returns the verdict</text>
+<path d="M 489.0 812.0 L 489.0 900.0 L 996.0 900.0" fill="none" stroke="#B3261E" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#deny)"/>
+<text x="773.5" y="888.0" font-size="16" font-weight="600" fill="#B3261E" text-anchor="middle">any other tool: denied</text>
+<path d="M 1431.0 848.0 L 1431.0 814.0" fill="none" stroke="#C46A00" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#limit)"/>
+<text x="1443.0" y="836.0" font-size="16" font-weight="500" fill="#C46A00" text-anchor="start">limits</text>
+<path d="M 1745.0 848.0 L 1745.0 814.0" fill="none" stroke="#C46A00" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="8 6" marker-end="url(#limit)"/>
+<text x="1757.0" y="836.0" font-size="16" font-weight="500" fill="#C46A00" text-anchor="start">limits</text>
+<line x1="56" y1="990" x2="1864" y2="990" stroke="#D5DAE1" stroke-width="1.2"/>
+<path d="M 56 1016 L 100 1016" stroke="#2F3A48" stroke-width="2.2" marker-end="url(#arrow)"/>
+<text x="112.0" y="1022.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">data flow</text>
+<path d="M 224.5 1016 L 268.5 1016" stroke="#B3261E" stroke-width="2.2" stroke-dasharray="7 5" marker-end="url(#deny)"/>
+<text x="280.5" y="1022.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">denied or limited</text>
+<rect x="469.0" y="1005" width="22" height="22" rx="5" fill="#FFFFFF" stroke="#5F6B7A" stroke-width="2"/>
+<text x="501.0" y="1022.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">human</text>
+<rect x="577.5" y="1005" width="22" height="22" rx="5" fill="#F1F0FB" stroke="#5B4FC4" stroke-width="2"/>
+<text x="609.5" y="1022.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">model: proposes only</text>
+<rect x="813.5" y="1005" width="22" height="22" rx="5" fill="#EAF5F3" stroke="#0E7468" stroke-width="2"/>
+<text x="845.5" y="1022.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">plain code: decides</text>
+<rect x="1041.0" y="1005" width="22" height="22" rx="5" fill="#FFF6EA" stroke="#C46A00" stroke-width="2"/>
+<text x="1073.0" y="1022.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">AWS service or IAM</text>
+<rect x="1260.0" y="1005" width="22" height="22" rx="5" fill="#FDF2F1" stroke="#B3261E" stroke-width="2"/>
+<text x="1292.0" y="1022.0" font-size="17" font-weight="400" fill="#4A5565" text-anchor="start">untrusted input</text>
+<text x="56.0" y="1060.0" font-size="16" font-weight="400" fill="#7A8494" text-anchor="start">Today the minter, runner, estate and log run in one AWS account; the target layout splits them into tooling and workload accounts under SCPs (docs/architecture.md).</text>
+</svg>

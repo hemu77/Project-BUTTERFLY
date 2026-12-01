@@ -7,6 +7,13 @@ Organization's management account). The two member accounts exist and their SCPs
 13/13 SCP probes denied on 2026-11-28 (`spikes/spike_c/results/probes.json`). Moving the minter,
 runner and estate into them is not done.
 
+![Butterfly architecture: the decision flow from ticket to key, the AgentCore harness lane, and the AWS IAM guardrails](architecture.png)
+
+The diagram above is the article version, drawn as [architecture.svg](architecture.svg) by
+`scripts/make_architecture.py` (`python3 scripts/make_architecture.py` rewrites the SVG and the PNG;
+needs `rsvg-convert` or `pip install cairosvg`). Its text twin is [architecture.mmd](architecture.mmd).
+The Mermaid below is the fuller target layout, by account.
+
 ```mermaid
 flowchart TB
     subgraph HUMAN["People and GitHub"]

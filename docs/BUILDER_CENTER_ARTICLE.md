@@ -46,7 +46,7 @@ line under it.
 |---|---|---|---|
 | 1 | `docs/figures/fig0_dashboard.png` (2400 x 1350) | after the three headline numbers | `docs/figures` |
 | 2 | `docs/screenshots/9_spike_b2_pass_4of4.png` (B2 CloudShell summary: the agent running) | "The agent and its one job" | `docs/article` |
-| 3 | `docs/architecture.png` (3424 x 2748, source `docs/architecture.mmd`) | "How each rule is enforced" | `docs/article` |
+| 3 | `docs/architecture.png` (3000 x 1688, from `docs/architecture.svg`, `scripts/make_architecture.py`) | "How each rule is enforced" | `docs/article` |
 | 4 | `docs/screenshots/6_hook_log_allow_then_deny.png` | "Stress test" | `main` |
 | 5 | `docs/figures/fig1_defense_in_depth.png` (2400 x 1320) | "Worst case: the model fully hijacked" | `docs/figures` |
 
@@ -154,7 +154,7 @@ Second, after the author confirms the claim, the **comparator** compares it with
 plan really does. I used plain Python because code gives the same answer every time, can be tested,
 and cannot be persuaded.
 
-![Butterfly architecture: ticket, claim reader, author, comparator, AgentCore harness with hook and Gateway, minter, runner, AWS](docs/architecture.png)
+![Butterfly architecture: ticket, claim reader, author, comparator, minter, runner and AWS IAM guardrails, with the AgentCore harness lane (hook, Gateway, butterfly_review) below](docs/architecture.png)
 
 *Plain code compares the ticket's claim with the plan. Only a PASS reaches the minter.*
 
