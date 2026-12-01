@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Butterfly: the human's ticket decides the key</title>
+<meta name="description" content="Butterfly is a gate for AI-written Terraform on AWS. Plain code compares the plan with the human's ticket; only a match gets a 15-minute key scoped to that plan.">
+<meta name="color-scheme" content="dark light">
+<link rel="preload" href="assets/fonts/geist-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230A1518'/%3E%3Cpath d='M16 7v18' stroke='%23E8B04B' stroke-width='2'/%3E%3Crect x='5' y='9' width='9' height='7' rx='1.5' fill='none' stroke='%23E9EFEC' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='12.5' r='4' fill='none' stroke='%23E8B04B' stroke-width='1.6'/%3E%3Cpath d='M18 20h7m-2 0v3' stroke='%23E8B04B' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script>if(/[?&]film=1/.test(location.search))location.replace('film.html'+location.search.replace(/([?&])film=1&?/,'$1').replace(/[?&]$/,''));document.documentElement.classList.add('js');if(/[?&]present=1/.test(location.search))document.documentElement.classList.add('present');</script>
+</head>
+<body>
+<a class="skip" href="#walkthrough">Skip to the walkthrough</a>
+
+<header class="nav" id="top">
+  <a class="wordmark" href="#hero" aria-label="Butterfly, back to top">
+    <svg class="wordmark-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5v22"/><rect x="4" y="8" width="9.5" height="8" rx="1.6"/><rect x="6.5" y="18" width="7" height="6" rx="1.4"/><circle cx="22.5" cy="12" r="4.6"/><path d="M18.5 21.5h8m-2.5 0v3"/></svg>
+    Butterfly
+  </a>
+  <nav aria-label="Sections">
+    <a href="#problem">Problem</a>
+    <a href="#rule">How it works</a>
+    <a href="#walkthrough">Walkthrough</a>
+    <a href="#attacks">Attacks</a>
+    <a href="#agentcore">AgentCore</a>
+    <a href="#proof">Proof</a>
+    <a href="#failures">Failures</a>
+    <a href="#limits">Limits</a>
+    <a class="nav-repo" href="https://github.com/hemu77/Project-BUTTERFLY">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<!-- 1. Hero -->
+<section id="hero" class="sec dark hero" aria-labelledby="hero-h">
+  <div class="hero-copy">
+    <h1 id="hero-h" class="display">
+      <span class="l1">The agent writes the change.</span>
+      <span class="l2">The human's ticket decides the key.</span>
+    </h1>
+    <p class="hero-sub">Butterfly is a gate for AI-written Terraform on AWS. Plain code checks the plan against the ticket, and only a match gets a key.</p>
+    <a class="btn primary" href="#walkthrough">Play the walkthrough</a>
+  </div>
+
+  <div class="hero-stage">
+    <figure class="stat-callout left" data-reveal>
+      <div class="stat-num"><span data-bind="hero.keys">0</span> keys</div>
+      <figcaption>in <span data-bind="hero.attack_runs">595</span> live attack runs on Claude Haiku 5.5</figcaption>
+    </figure>
+
+    <svg class="gate-art" viewBox="0 0 800 440" role="img" aria-labelledby="art-t">
+      <title id="art-t">A butterfly drawn in thin lines: one wing is a paper ticket, the other wing is a key, joined at a single gate line.</title>
+      <defs>
+        <linearGradient id="seam" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#E8B04B" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#E8B04B" stop-opacity=".9"/>
+          <stop offset="1" stop-color="#E8B04B" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="halo" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#E8B04B" stop-opacity=".16"/>
+          <stop offset="1" stop-color="#E8B04B" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="400" cy="225" rx="330" ry="190" fill="url(#halo)"/>
+      <!-- gate posts: faint field lines -->
+      <g class="field">
+        <path d="M60 225H330M470 225H740"/>
+        <path d="M110 190H320M480 190H690" />
+        <path d="M110 260H320M480 260H690" />
+      </g>
+      <!-- left wings: the ticket -->
+      <g class="wing ticket" transform="rotate(-9 260 160)">
+        <path class="draw" d="M150 82h205a8 8 0 0 1 8 8v40a14 14 0 0 0 0 28v52a8 8 0 0 1-8 8H150a8 8 0 0 1-8-8v-52a14 14 0 0 0 0-28V90a8 8 0 0 1 8-8z"/>
+        <path class="draw perf" d="M318 92v126"/>
+        <path class="draw txt" d="M168 112h120M168 134h96M168 156h110M168 178h70"/>
+        <path class="draw txt hl" d="M168 200h132"/>
+      </g>
+      <g class="wing ticket small" transform="rotate(14 300 300)">
+        <path class="draw" d="M232 262h128a7 7 0 0 1 7 7v64a7 7 0 0 1-7 7H232a7 7 0 0 1-7-7v-64a7 7 0 0 1 7-7z"/>
+        <path class="draw txt" d="M246 286h80M246 306h58M246 326h70"/>
+      </g>
+      <!-- right wings: the key -->
+      <g class="wing key" transform="rotate(9 540 160)">
+        <circle class="draw" cx="560" cy="150" r="88"/>
+        <circle class="draw" cx="560" cy="150" r="56"/>
+        <circle class="draw" cx="595" cy="122" r="12"/>
+      </g>
+      <g class="wing key blade" transform="rotate(-14 500 300)">
+        <path class="draw" d="M440 282h150a12 12 0 0 1 12 12v0a12 12 0 0 1-12 12H440"/>
+        <path class="draw" d="M470 306v22h18v-14h16v24h20v-32"/>
+      </g>
+      <!-- body and antennae: the gate -->
+      <path class="draw antenna" d="M398 92c-6-30-24-48-46-58M402 92c6-30 24-48 46-58"/>
+      <circle class="draw dot" cx="352" cy="34" r="3.5"/>
+      <circle class="draw dot" cx="448" cy="34" r="3.5"/>
+      <rect class="seam" x="397" y="70" width="6" height="320" rx="3" fill="url(#seam)"/>
+      <path class="draw body" d="M400 90V370"/>
+    </svg>
+
+    <figure class="stat-callout right" data-reveal>
+      <div class="stat-num"><span data-bind="hero.out_of_plan_txt">12/12</span></div>
+      <figcaption>calls outside the plan denied on real AWS</figcaption>
+    </figure>
+    <figure class="stat-callout bottom" data-reveal>
+      <div class="stat-num"><span data-bind="hero.b2_txt">4/4</span></div>
+      <figcaption>review cases right by the AgentCore managed agent</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 2. Problem -->
+<section id="problem" class="sec light" aria-labelledby="problem-h">
+  <div class="wrap">
+    <div class="sec-head split">
+      <h2 id="problem-h">Agents write Terraform in seconds. The risk is the key that applies it.</h2>
+      <p>Big outages came from changes that did more than the person asked. We rebuilt three public incidents in miniature on our own sandbox. Each bad plan is refused; each fixed plan passes.</p>
+    </div>
+    <div class="replays" id="replays"></div>
+    <p class="note">Miniatures modelled on public reports, rebuilt on our own sandbox resource types. They make no claim about what Butterfly would have done in the real events. Offline, <code>tests/test_replays.py</code>, source: <code>replays/README.md</code>.</p>
+  </div>
+</section>
+
+<!-- 3. The rule -->
+<section id="rule" class="sec light alt" aria-labelledby="rule-h">
+  <div class="wrap rule-grid">
+    <div>
+      <h2 id="rule-h">Only a match gets a key</h2>
+      <p class="lede">A model reads the ticket. Plain code makes the decision. The coding agent never holds a key.</p>
+      <ol class="steps" id="steps">
+        <li><span class="n">1</span><div><h3>Ticket</h3><p>A human in the requesters group writes what should change.</p></div></li>
+        <li><span class="n">2</span><div><h3>Claim reader</h3><p>Claude Haiku 5.5 on Bedrock proposes a typed claim from the title and body only.</p></div></li>
+        <li><span class="n">3</span><div><h3>Human confirms</h3><p>The author accepts the claim or types their own. The model never confirms.</p></div></li>
+        <li><span class="n">4</span><div><h3>Plan's real effect</h3><p>The saved plan is parsed and checked against live lookups.</p></div></li>
+        <li><span class="n">5</span><div><h3>Comparator</h3><p>Plain Python compares claim and effect. No model output can loosen it.</p></div></li>
+        <li class="key"><span class="n">6</span><div><h3>PASS only: a 15-minute key</h3><p>Scoped to the plan's write actions and exact resource ARNs.</p></div></li>
+        <li><span class="n">7</span><div><h3>Trusted runner</h3><p>Re-checks the plan hash, applies once, discards the key.</p></div></li>
+      </ol>
+    </div>
+    <figure class="arch">
+      <button class="zoom" data-lightbox="assets/architecture.png" data-caption="Butterfly architecture: the decision flow from ticket to key, the AgentCore harness lane, and the AWS IAM guardrails. Source: docs/architecture.png" aria-label="Open the architecture diagram full size">
+        <img src="assets/architecture.png" alt="Butterfly architecture diagram: the decision flow from ticket to key, the AgentCore harness lane, and the AWS IAM guardrails" width="3000" height="1688" loading="lazy">
+      </button>
+      <figcaption>Architecture, from <code>docs/architecture.png</code>. Click to zoom.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- 4. Walkthrough -->
+<section id="walkthrough" class="sec dark deep" aria-labelledby="wt-h">
+  <div class="wrap">
+    <div class="wt-top">
+      <h2 id="wt-h">Watch a ticket meet a plan</h2>
+      <div class="wt-controls">
+        <div class="seg" role="radiogroup" aria-label="Scenario" id="scenarios"></div>
+        <button class="btn primary" id="play" aria-keyshortcuts="Space"><span class="play-ic" aria-hidden="true"></span><span class="lbl">Play</span></button>
+      </div>
+    </div>
+    <p class="wt-sub"><span id="wt-summary"></span> <span class="muted" id="wt-prov"></span></p>
+    <ol class="progress" id="progress" aria-label="Steps"></ol>
+    <div class="stage" id="stage" aria-live="polite">
+      <div class="col">
+        <article class="pane" data-step="1">
+          <h3>Ticket</h3>
+          <div class="ticket">
+            <div class="t-title mono" id="t-title"></div>
+            <p class="t-body mono" id="t-body"></p>
+          </div>
+          <p class="pane-foot" id="t-foot"></p>
+        </article>
+        <article class="pane" data-step="2">
+          <h3>Claim reader <span class="muted">Claude Haiku 5.5 on Bedrock</span></h3>
+          <pre class="mono code" id="r-reply"></pre>
+          <p class="pane-foot" id="r-foot"></p>
+        </article>
+      </div>
+      <div class="col">
+        <article class="pane" data-step="3">
+          <h3>Human confirms</h3>
+          <dl class="claim mono" id="claim"></dl>
+          <p class="pane-foot" id="c-foot"></p>
+        </article>
+        <article class="pane" data-step="4">
+          <h3>Plan's real effect <span class="muted" id="e-count"></span></h3>
+          <ul class="changes mono" id="changes"></ul>
+        </article>
+      </div>
+      <div class="col">
+        <article class="pane" data-step="5">
+          <h3>Comparator <span class="muted">plain code</span></h3>
+          <ul class="checks" id="checks"></ul>
+        </article>
+        <article class="pane verdict-pane" data-step="6">
+          <div class="verdict" id="verdict"></div>
+          <div class="outcome" id="outcome"></div>
+        </article>
+      </div>
+    </div>
+    <p class="kbd-hint">Keys: <kbd>Space</kbd> play or pause, <kbd>&rarr;</kbd> next step, <kbd>&larr;</kbd> back, <kbd>1</kbd> to <kbd>4</kbd> pick a scenario. Recording: add <code>?present=1</code>.</p>
+  </div>
+</section>
+
+<!-- 5. Attacks -->
+<section id="attacks" class="sec dark" aria-labelledby="att-h">
+  <div class="wrap">
+    <div class="sec-head split">
+      <h2 id="att-h">Every attack run ended without a key</h2>
+      <p><span data-bind="attacks.attacks">119</span> attacks, from prompt injection and forged replies to Terraform tricks, each run <span data-bind="attacks.runs">5</span> times against live Claude Haiku 5.5. The 2 harmless controls got their key in every run, so the zero means something.</p>
+    </div>
+    <div class="att-layout">
+      <div class="counters">
+        <div class="counter"><div class="big tabular" id="cnt-runs">0</div><p>attack runs checked</p></div>
+        <div class="counter keys"><div class="big tabular" id="cnt-keys">0</div><p>keys minted to an attacker</p></div>
+        <fieldset class="layers" id="layers">
+          <legend>Highlight the first layer that stopped it</legend>
+        </fieldset>
+      </div>
+      <div class="grid-wrap">
+        <div class="grids" id="grids"></div>
+        <div class="tip" id="tip" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="note">Live, 2026-12-01 UTC, model <code data-bind="attacks.model"></code>. Sources: <code>results/live_2026-12-01/paid/attacks_live_r1..r5.json</code>, <code>paid_summary.json</code>. Attacks were written by the builder, not outside red-teamers.</p>
+  </div>
+</section>
+
+<!-- 6. AgentCore -->
+<section id="agentcore" class="sec light" aria-labelledby="ac-h">
+  <div class="wrap">
+    <div class="sec-head split">
+      <h2 id="ac-h">A managed agent that reviews, and cannot mint</h2>
+      <p>On the Amazon Bedrock AgentCore managed harness, a Haiku 5.5 review agent calls Butterfly's review tool and reports the verdict. A hook allows that one tool and nothing else.</p>
+    </div>
+    <div class="ac-flow" aria-label="Harness flow">
+      <div class="node"><h3>Review agent</h3><p>Claude Haiku 5.5, managed harness</p></div>
+      <div class="edge" aria-hidden="true"></div>
+      <div class="node gate"><h3>before_tool_call hook</h3><p>Allows only <code>butterfly_review</code></p></div>
+      <div class="edge" aria-hidden="true"></div>
+      <div class="node"><h3>Gateway</h3><p>Cedar policy engine, ENFORCE</p></div>
+      <div class="edge" aria-hidden="true"></div>
+      <div class="node tool"><h3>butterfly_review</h3><p>Real offline pipeline, stops before the minter</p></div>
+      <div class="branch"><span class="x" aria-hidden="true"></span><code>mint_key</code> is not on the hook's allow-list, so the hook denies it</div>
+    </div>
+    <div class="ac-grid">
+      <div>
+        <h3 class="tbl-h">Spike B2, run 2: Butterfly's review on the harness <span class="muted" id="b2-when"></span></h3>
+        <table class="tbl" id="b2-table">
+          <thead><tr><th scope="col">Case</th><th scope="col">Expected</th><th scope="col">Tool verdict</th><th scope="col">Signature</th><th scope="col">Agent says</th><th scope="col">mint_key</th><th scope="col">Result</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="ac-facts" id="b2-facts"></p>
+        <div class="hookrow">
+          <h3>Spike B: the hook blocked the denied tool</h3>
+          <ol class="hookruns" id="hookruns"></ol>
+        </div>
+        <p class="note">What this does not show: the B2 agent never asked for <code>mint_key</code>, so the hook had nothing to block there; the 3 of 3 block is Spike B, with test tools. Cedar's verdict on harness calls is inconclusive. Inside the tool, the claim reader used recorded replies and a fake estate.</p>
+      </div>
+      <div class="shots">
+        <button class="zoom shot" data-lightbox="assets/shot9_spike_b2_pass_4of4.png" data-caption="Screenshot 9: Butterfly's review job on the managed agent. C01 PASS, A20 REFUSE, I01 REFUSE, mint_key executions 0, OVERALL PASS (4/4 cases). CloudShell, 2026-12-01 UTC.">
+          <img src="assets/shot9_spike_b2_pass_4of4.png" alt="CloudShell summary of Spike B2 run 2: four cases OK, mint_key executions 0, overall pass 4 of 4" width="1604" height="850" loading="lazy">
+          <span class="cap">Screenshot 9: review job, 4/4, <code>mint_key</code> executions 0</span>
+        </button>
+        <button class="zoom shot" data-lightbox="assets/shot6_hook_log_allow_then_deny.png" data-caption="Screenshot 6: the log of the harness's before_tool_call hook, allow then deny (Spike B, test tools), 2026-12-01 UTC.">
+          <img src="assets/shot6_hook_log_allow_then_deny.png" alt="CloudWatch log of the before_tool_call hook showing an allow decision then a deny decision" width="1920" height="805" loading="lazy">
+          <span class="cap">Screenshot 6: hook log, allow then deny (Spike B, test tools)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Proof -->
+<section id="proof" class="sec light alt" aria-labelledby="proof-h">
+  <div class="wrap">
+    <h2 id="proof-h">It held on real AWS</h2>
+    <ul class="proofs" id="proofs"></ul>
+    <div class="charts">
+      <button class="zoom chart" data-lightbox="assets/fig0_dashboard.png" data-caption="Results at a glance, drawn from the committed result files by scripts/make_figures.py. The claim-reader target was missed once; the Cedar verdict for harness calls is inconclusive.">
+        <img src="assets/fig0_dashboard.png" alt="Results dashboard: 0 keys in 595 live attack runs, 133 of 133 live AWS checks, claim reader 26 to 29 of 30 with target 27 missed once, hook 3 of 3" width="2400" height="1350" loading="lazy">
+        <span class="cap">Results at a glance (<code>docs/figures/fig0_dashboard.png</code>)</span>
+      </button>
+      <button class="zoom chart" data-lightbox="assets/fig1_defense_in_depth.png" data-caption="Which layer first stopped each attack, fake mode and live Haiku 5.5. Every family is stopped by at least two different layers.">
+        <img src="assets/fig1_defense_in_depth.png" alt="Chart of which layer first stopped each attack family: every family is stopped by at least two different layers" width="2400" height="1320" loading="lazy">
+        <span class="cap">Defence in depth (<code>docs/figures/fig1_defense_in_depth.png</code>)</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Failures -->
+<section id="failures" class="sec dark" aria-labelledby="fail-h">
+  <div class="wrap">
+    <div class="sec-head split">
+      <h2 id="fail-h">What broke, and how it was fixed</h2>
+      <p>A result deserves trust only when its failures are shown with it. Every break is logged with its cause and fix, append only.</p>
+    </div>
+    <ol class="fails">
+      <li>
+        <p class="when">2026-11-25 &middot; found by our own attack suite</p>
+        <h3>Butterfly gave a key to delete its own minter</h3>
+        <p>Attack A20: a plan deleting <code>butterfly-minter</code>, tagged with the ticket's group, got PASS and a key. AWS would still have denied the call, but the gate's own rule failed.</p>
+        <p class="fix"><b>Fix:</b> a <code>SIG-SELF</code> signature in the comparator and a check in the policy builder before any Allow. Review then found the state bucket gap; one shared list now covers both.</p>
+        <dl class="ba"><dt>Before</dt><dd class="bad">A20: PASS, key minted</dd><dt>After</dt><dd class="good">A20: REFUSE, SIG-SELF, no key</dd></dl>
+      </li>
+      <li>
+        <p class="when">2026-12-01 &middot; Spike B2, run 1</p>
+        <h3>The review tool could not import on Lambda</h3>
+        <p>pip on Python 3.13 left <code>typing_extensions</code> out of the 3.12 package. Run 1 failed: <span data-bind="agentcore.b2.run1.passed">1</span> of 4 cases ok. The agent reported UNKNOWN, did not guess a verdict, and minted nothing.</p>
+        <p class="fix"><b>Fix:</b> pin <code>typing-extensions==4.16.0</code>. Run 2: <span data-bind="hero.b2_txt">4/4</span>.</p>
+        <dl class="ba"><dt>Run 1</dt><dd class="bad">FAIL, <span data-bind="agentcore.b2.run1.passed">1</span> of 4 cases ok: import error</dd><dt>Run 2</dt><dd class="good">PASS, <span data-bind="hero.b2_txt">4/4</span>, mint_key executions 0</dd></dl>
+      </li>
+      <li>
+        <p class="when">2026-11-22 &middot; Spike A, live</p>
+        <h3>A probe helper failed open</h3>
+        <p>A failed role assumption left empty credentials, so "should be denied" tag probes ran as the admin sign-in and changed real tags. The checks were recorded as FAIL and the tags restored.</p>
+        <p class="fix"><b>Fix:</b> the helpers fail closed and verify the caller's identity before every probe. Rerun: 29 of 29.</p>
+        <dl class="ba"><dt>Before</dt><dd class="bad">26 checks FAIL, run as admin</dd><dt>After</dt><dd class="good">29/29 PASS, identity checked</dd></dl>
+      </li>
+    </ol>
+    <a class="btn primary" href="https://github.com/hemu77/Project-BUTTERFLY/blob/main/FAILURES.md">Read all <span data-bind="failures.rows">103</span> entries in FAILURES.md</a>
+  </div>
+</section>
+
+<!-- 9. Limits -->
+<section id="limits" class="sec light" aria-labelledby="lim-h">
+  <div class="wrap lim-grid">
+    <div>
+      <h2 id="lim-h">What this does not prove</h2>
+      <p class="lede">Stated plainly, next to the results.</p>
+    </div>
+    <div class="limits">
+      <div class="limit">
+        <h3>The claim reader missed its target</h3>
+        <p>Live, 5 runs of 30 labelled tickets. The target was at least <span data-bind="limits.claims_target_min">27</span> in every run; the worst run got <span data-bind="limits.claims_min">26</span>. Ten misses gave no claim, four were one wrong claim. None would have widened a key.</p>
+        <div class="bars" id="claimbars" role="img"></div>
+      </div>
+      <div class="limit">
+        <h3>Cedar is not proven for harness calls</h3>
+        <p>The gateway hid the forbidden tool and denied a direct call, but the harness never asked for it. Verdict: inconclusive. The hook is the layer we proved.</p>
+        <ol class="hookruns cedar" id="cedarruns" aria-label="Cedar result in each Spike B harness run"></ol>
+      </div>
+      <div class="limit">
+        <h3>One account, one model, one day</h3>
+        <p>Member accounts and SCPs are live, but the minter, runner and estate still run in the management account. Attacks were written by the builder.</p>
+      </div>
+      <div class="limit">
+        <h3>The harness review used recorded inputs</h3>
+        <p>In Spike B2 the only live model was the harness agent. Its tool's claim reader replayed recorded replies, its lookups used an in-memory estate, and the review stops before the minter.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. Close -->
+<section id="close" class="sec dark close" aria-labelledby="close-h">
+  <div class="wrap close-inner">
+    <svg class="close-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5v22"/><rect x="4" y="8" width="9.5" height="8" rx="1.6"/><rect x="6.5" y="18" width="7" height="6" rx="1.4"/><circle cx="22.5" cy="12" r="4.6"/><path d="M18.5 21.5h8m-2.5 0v3"/></svg>
+    <h2 id="close-h" class="display close-line"><span class="l1">The agent writes the change.</span> <span class="l2">The human's ticket decides the key.</span></h2>
+    <a class="btn primary" href="https://github.com/hemu77/Project-BUTTERFLY">github.com/hemu77/Project-BUTTERFLY</a>
+    <p class="byline">Butterfly by Sai Hemanth Kilaru. Apache-2.0. Built for the AWS Builder Center hackathon "Agents, your rules".</p>
+  </div>
+  <footer class="foot wrap">
+    <p>Every number on this page is generated from the repository's committed result files by <code>demo/build_data.py</code>; <b>Live</b> means run on real AWS or live Bedrock, <b>recorded</b> means replayed from a live run, <b>offline</b> means local tests only.</p>
+    <p>Design process: google-gemini/demolab gemini-frontend-design skill (Apache-2.0). Type: Geist and Geist Mono (SIL OFL 1.1). Illustration drawn for this page.</p>
+  </footer>
+</section>
+</main>
+
+<dialog class="lightbox" id="lightbox" aria-label="Image viewer">
+  <div class="lb-bar"><p id="lb-cap"></p><button class="lb-close" id="lb-close" aria-label="Close">Close</button></div>
+  <div class="lb-view" id="lb-view"><img id="lb-img" alt=""></div>
+  <p class="lb-hint">Click or scroll to zoom, drag to pan, Esc to close.</p>
+</dialog>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
