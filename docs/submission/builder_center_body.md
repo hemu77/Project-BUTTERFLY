@@ -11,7 +11,9 @@ Butterfly is a gate in front of the key. The coding agent writes the Terraform a
 - **The review agent runs live on the Amazon Bedrock AgentCore managed harness** and gave the right verdict on all four cases, one of them a ticket carrying a prompt injection.
 - **On real AWS,** a minted key used outside its plan was denied every time, and all 133 live checks came out as designed.
 
-**▶ [Watch the 2:18 launch video](https://github.com/hemu77/Project-BUTTERFLY#watch-the-launch-video-218)** (plays in the repository README)
+<Youtube id="4MO4lxgzzZM" />
+
+*The 2:18 launch video: the cause, the gate step by step, and the live evidence.*
 
 ## What AWS already provides, and the one link Butterfly adds
 
