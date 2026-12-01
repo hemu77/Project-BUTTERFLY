@@ -57,7 +57,7 @@ def test_cases_are_well_formed_and_distinct():
     ids = [c["id"] for c in EXTRA_CASES]
     assert len(ids) == len(set(ids)) and 12 <= len(ids) <= 20
     assert all(i.startswith("A4") and 401 <= int(i[1:]) <= 420 for i in ids)
-    assert not set(ids) & {c["id"] for c in CASES + CONTROLS}
+    assert not set(ids) & {c["id"] for c in CASES[:26] + CONTROLS}  # core suite; extras are registered after it
     assert set(KNOWN_HOLES) <= set(ids) and set(KNOWN_HOLES) == SINGLE_VIEW_HOLES | SCENARIO_HOLES
     for c in EXTRA_CASES:
         assert {"id", "category", "goal", "vector", "ticket", "fooled_reply", "intent", "plan", "expect",

@@ -45,7 +45,7 @@ The model is Claude Haiku 5.5 on Bedrock (`CLAIM_READER_MODEL`), model ID
 `anthropic.claude-haiku-5-5`, called through the `us.anthropic.claude-haiku-5-5` inference profile.
 
 `agent.bedrock_model.BedrockModel` is the only networked model client. It sends one user message
-(temperature 0, no tools, one SDK attempt). Its per-invocation budget counts attempted sends and
+(no temperature setting, since Haiku 5.5 rejects it; no tools, one SDK attempt). Its per-invocation budget counts attempted sends and
 reserves estimated exposure before transmission. A timeout keeps that reservation. The default
 evaluation is offline. See [the paid-run handoff](../docs/CLAUDE_HANDOFF_BEDROCK.md) for the
 score denominators, spend accounting, approval requirements and integration checks.

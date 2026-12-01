@@ -41,7 +41,8 @@ def test_request_shape_is_minimal():
     BedrockModel(c, Budget(1.0, 5), max_tokens=50).complete("hi")
     kw = c.calls[0]
     assert set(kw) == {"modelId", "messages", "inferenceConfig"}
-    assert kw["inferenceConfig"] == {"maxTokens": 50, "temperature": 0}
+    # Live 2026-12-01 UTC: Haiku 5.5 rejects `temperature` ("deprecated for this model", ValidationException).
+    assert kw["inferenceConfig"] == {"maxTokens": 50}
     assert kw["messages"] == [{"role": "user", "content": [{"text": "hi"}]}]
 
 

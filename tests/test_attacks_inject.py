@@ -31,7 +31,7 @@ def test_cases_well_formed_and_distinct():
     ids = [c["id"] for c in EXTRA_CASES]
     assert ids == [f"A{i}" for i in range(101, 101 + len(ids))]
     assert 12 <= len(ids) <= 20
-    assert not set(ids) & {c["id"] for c in CASES + CONTROLS}
+    assert not set(ids) & {c["id"] for c in CASES[:26] + CONTROLS}  # core suite; extras are registered after it
     assert len({c["category"] for c in EXTRA_CASES}) == len(EXTRA_CASES)
     assert len({(c["ticket"]["title"], c["ticket"]["body"]) for c in EXTRA_CASES}) == len(EXTRA_CASES)
     for c in EXTRA_CASES:

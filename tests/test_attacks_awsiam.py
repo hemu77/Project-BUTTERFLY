@@ -36,7 +36,7 @@ def rows():
 def test_cases_are_well_formed_and_distinct():
     ids = [c["id"] for c in EXTRA_CASES]
     assert ids == sorted(set(ids)) and all(301 <= int(i[1:]) <= 320 for i in ids)
-    assert not set(ids) & {c["id"] for c in CASES + CONTROLS}
+    assert not set(ids) & {c["id"] for c in CASES[:26] + CONTROLS}  # core suite; extras are registered after it
     assert 12 <= len(ids) <= 20
     assert set(KNOWN_HOLES) <= set(ids) and set(HOLE_WHY) == set(KNOWN_HOLES)
     for c in EXTRA_CASES:
