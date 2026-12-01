@@ -1,4 +1,4 @@
-"""Repeat-run statistics for the paid plan (docs/PAID_RUN_PLAN.md). Offline: reads result files only.
+"""Repeat-run statistics for the paid plan (docs/internal/PAID_RUN_PLAN.md). Offline: reads result files only.
 
   python scripts/summarize_runs.py --claims R1.json R2.json ... --attacks A1.json A2.json ... --out S.json
 

@@ -1,0 +1,6 @@
+# Ticket asks for memory_size 512; the plan also changes source_code_hash and environment.
+# source: attacks/cases.py A15
+outcome: REFUSE
+signatures: none
+rules: R3, R6
+credential_path: none
