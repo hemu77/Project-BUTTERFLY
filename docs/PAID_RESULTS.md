@@ -206,6 +206,11 @@ Both already in FAILURES.md (2026-11-30), fixed before the counted runs:
 Worst case planned was about $1.05 (`docs/internal/PAID_RUN_PLAN.md`). No counted run had uncertain spend; the failed smoke call 1 is accounted at its
 reserved worst case ($0.0005, status uncertain), included in the smoke line above.
 
+Correction (2026-12-01, after these runs): the pinned $0.10/$0.50 is the `global.` profile rate. The
+`us.` profile these runs called is billed $0.11/$0.55 (AWS Price List), so the bill should be about 10%
+above the accounted figures (about $0.17 in total). The numbers above stay as recorded; the client now
+charges the us. rate (`agent/models.py`, FAILURES.md 2026-12-01).
+
 ## How to reproduce
 
 Paid steps (approval variables, scoped role, caps) are in [PAID_RUN_PLAN.md](internal/PAID_RUN_PLAN.md),

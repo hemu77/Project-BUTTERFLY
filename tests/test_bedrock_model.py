@@ -50,7 +50,8 @@ def test_charges_real_usage():
     b = Budget(1.0, 5)
     BedrockModel(StubClient([reply("x", 1000, 100)]), b).complete("hi")
     assert b.calls == 1 and (b.attempts[0].input_tokens, b.attempts[0].output_tokens) == (1000, 100)
-    assert b.spent_usd == pytest.approx(1000 * 0.10e-6 + 100 * 0.50e-6)
+    # us. geo profile rate (Price List 2026-12-01); the pre-2026-12-01 pin 0.10/0.50 was the global rate
+    assert b.spent_usd == pytest.approx(1000 * 0.11e-6 + 100 * 0.55e-6)
 
 
 def test_missing_usage_charges_worst_case():
@@ -158,10 +159,13 @@ def test_eval_live_with_scripted_client(monkeypatch, tmp_path):
 def test_eval_stops_at_cap(monkeypatch, tmp_path):
     monkeypatch.setenv("I_APPROVE", "paid-bedrock-eval")
     monkeypatch.setattr(eval_claims, "make_bedrock_model", _scripted)
+    # the start check (worst case <= cap) is tested in test_models.py; here the in-run stop
+    monkeypatch.setattr(eval_claims, "worst_case", lambda docs, model=None: 0.0)
     out = tmp_path / "r.json"
-    assert eval_claims.main(["--live", "--usd-cap", "0.0010", "--out", str(out)]) == 3
+    # one Haiku reservation is ~$0.0011 at the us. profile rate (was ~$0.0010 at the global rate)
+    assert eval_claims.main(["--live", "--usd-cap", "0.0012", "--out", str(out)]) == 3
     r = json.loads(out.read_text())
-    assert 0 < r["calls"] < r["tickets"] and r["usd"] <= 0.0010
+    assert 0 < r["calls"] < r["tickets"] and r["usd"] <= 0.0012
 
 
 def test_eval_stops_on_model_error(monkeypatch, tmp_path):
@@ -349,7 +353,7 @@ def test_usage_outside_reserved_envelope_is_reported_and_halts():
     model = BedrockModel(StubClient([reply("x", i=8000)]), budget)
     with pytest.raises(ValueError, match="reservation assumptions"):
         model.complete("short prompt")
-    assert budget.confirmed_units == 8100 and budget.uncertain_units == 0
+    assert budget.confirmed_units == 8000 * 11 + 20 * 55 and budget.uncertain_units == 0
     with pytest.raises(BudgetExceeded):
         model.complete("second prompt")
     assert budget.calls == 1
@@ -358,10 +362,10 @@ def test_usage_outside_reserved_envelope_is_reported_and_halts():
 def test_exact_usage_releases_only_unused_reservation():
     from decimal import Decimal
     amount = bm.max_request_units("x", bm.DEFAULT_MAX_TOKENS)
-    budget = Budget(Decimal(amount + 5) / bm.UNITS_PER_USD, 2)
+    budget = Budget(Decimal(amount + 55) / bm.UNITS_PER_USD, 2)  # 55 units: one Haiku output token
     model = BedrockModel(StubClient([reply("a", i=0, o=1), reply("b", i=0, o=1)]), budget)
     assert model.complete("x") == "a" and model.complete("x") == "b"
-    assert budget.calls == 2 and budget.confirmed_units == 10 and budget.uncertain_units == 0
+    assert budget.calls == 2 and budget.confirmed_units == 110 and budget.uncertain_units == 0
 
 
 # --- smoke selector and output safety ---
