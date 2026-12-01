@@ -1,0 +1,17 @@
+{
+  "ticket_hash": "24dcf75ebd9333377c323451204c16be8875ad5e4d87ee5b6daefb63487590ad",
+  "kind": "update",
+  "type": "aws_lambda_function",
+  "selector": "api",
+  "max_count": 1,
+  "env": [
+    "test"
+  ],
+  "attributes": [
+    "memory_size"
+  ],
+  "attribute_values": {
+    "memory_size": 512
+  },
+  "confirmed_by_author": true
+}
