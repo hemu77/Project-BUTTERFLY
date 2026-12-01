@@ -251,7 +251,8 @@ class Runner(Generic[_Credential, _Result]):
                                     self._policy_target["state_bucket"])
         verdict = decide(claim, effect, lookups, agent_findings=findings,
                          author_daily_used=self._author_daily_used(confirmed.author_id), now=self._now(),
-                         own_arns=own)
+                         own_arns=own, estate=(self._policy_target["account_id"],
+                                               self._policy_target["region"]))
         if seen is not None:
             seen["outcome"] = verdict.outcome
         if verdict.outcome is not Outcome.PASS:
