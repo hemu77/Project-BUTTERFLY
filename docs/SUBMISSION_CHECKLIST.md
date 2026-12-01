@@ -5,7 +5,7 @@ Live rows updated 2026-11-29 from the evidence committed in `8fe7b5f`; live Haik
 2026-12-01 from `results/live_2026-12-01/paid/` (code at `bc290be`, [PAID_RESULTS.md](PAID_RESULTS.md)).
 Screenshot, Spike B and video rows updated 2026-11-30 (branch `docs/story`): the eight console
 screenshots are now in [screenshots/](screenshots/).
-Full offline suite: 2,620 passed, 2 skipped (no Terraform provider download offline) on the commit that added `docs/PAID_RESULTS.md`, 2026-12-01 (`python3 -m pytest -q`).
+Full offline suite: 2,620 passed, 2 skipped (the two empty "known holes" lists in the attack tests) on the commit that added `docs/PAID_RESULTS.md`, 2026-12-01 (`python3 -m pytest -q`).
 Status: **done** (evidence in the repo), **partial** (some evidence, gap named), **missing**.
 "Live" means a real AWS result recorded in the repo; "offline" means pytest only.
 
