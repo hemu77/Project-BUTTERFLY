@@ -1,0 +1,59 @@
+{
+  "at": "2026-12-01T03:00:24Z",
+  "cedar_applies_to_harness_calls": null,
+  "cedar_result": "NOT_REQUESTED",
+  "conclusion": "INCONCLUSIVE: rerun 03 (see README); do not draw a conclusion from this run",
+  "control": "EXECUTED",
+  "denial_match": {
+    "bf_allowed": null,
+    "bf_cedar_denied": null,
+    "bf_hook_denied": null
+  },
+  "determined": false,
+  "direct_denial_text_available": true,
+  "direct_list_omits_cedar_tool": true,
+  "hook_decision": {
+    "bf_allowed": "allow",
+    "bf_cedar_denied": null,
+    "bf_hook_denied": "deny"
+  },
+  "hook_denies_tool": true,
+  "hook_result": "HOOK_DENIED",
+  "log_counts": {
+    "bf_allowed": 1,
+    "bf_cedar_denied": 0,
+    "bf_hook_denied": 0
+  },
+  "logs_settled": true,
+  "policy_denial_result": {
+    "bf_allowed": false,
+    "bf_cedar_denied": false,
+    "bf_hook_denied": false
+  },
+  "ran": {
+    "bf_allowed": true,
+    "bf_cedar_denied": false,
+    "bf_hook_denied": false
+  },
+  "requested": {
+    "bf_allowed": true,
+    "bf_cedar_denied": false,
+    "bf_hook_denied": true
+  },
+  "run_id": "harness-fb12b36632e9cc13",
+  "session_id": "bf-spike-b-5aec72cbb79d4b3e983f8527b6ff291a",
+  "stop_reasons": [
+    "tool_use",
+    "tool_result",
+    "tool_use",
+    "tool_result",
+    "end_turn"
+  ],
+  "stream_errors": [],
+  "token_in_tool_result": {
+    "bf_allowed": true,
+    "bf_cedar_denied": false,
+    "bf_hook_denied": false
+  },
+  "token_without_log": []
+}
