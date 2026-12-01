@@ -149,7 +149,7 @@ class BedrockModel:
         resp = self._client.converse(
             modelId=BEDROCK_INFERENCE_PROFILE,
             messages=[{"role": "user", "content": [{"text": prompt}]}],
-            inferenceConfig={"maxTokens": self.max_tokens, "temperature": 0},
+            inferenceConfig={"maxTokens": self.max_tokens},  # no temperature: Haiku 5.5 rejects it (live 2026-12-01 UTC)
         )
         self.budget.settle(attempt, resp.get("usage"), self.max_tokens)
         reason = resp.get("stopReason")

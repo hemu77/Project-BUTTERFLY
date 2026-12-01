@@ -108,6 +108,22 @@ def test_identity_or_endpoint_provider_args_unknown(arg):
     assert "provider-config-not-allowed" in reasons(plan([lam("bf-api", "api")], cfg(pc)))
 
 
+@pytest.mark.parametrize("arg", ["token", "insecure", "ec2_metadata_service_endpoint", "use_fips_endpoint",
+                                 "no_proxy", "s3_use_path_style", "an_argument_added_later"])
+def test_provider_args_are_an_allow_list_not_a_deny_list(arg):
+    """Review 2026-11-30: a deny-list missed token, insecure, the IMDS endpoint and anything new."""
+    pc = {"aws": {"name": "aws", "full_name": AWS,
+                  "expressions": {"region": {"constant_value": "us-east-1"}, arg: {"constant_value": "x"}}}}
+    assert "provider-config-not-allowed" in reasons(plan([lam("bf-api", "api")], cfg(pc)))
+
+
+def test_scan_allowed_and_offline_fixture_provider_args_still_parse():
+    args = set(scan.ALLOWED_PROVIDER_ARGS - {"alias"}) | set(effect_mod.OFFLINE_FIXTURE_PROVIDER_ARGS)
+    pc = {"aws": {"name": "aws", "full_name": AWS, "expressions": {a: {"constant_value": "us-east-1"} for a in args}}}
+    assert reasons(plan([lam("bf-api", "api")], cfg(pc))) == ()
+    assert not effect_mod.OFFLINE_FIXTURE_PROVIDER_ARGS & effect_mod.IDENTITY_PROVIDER_ARGS
+
+
 def test_alias_next_to_s3_change_is_unknown():
     pc = {"aws": {"name": "aws", "full_name": AWS},
           "aws.west": {"name": "aws", "full_name": AWS, "alias": "west",

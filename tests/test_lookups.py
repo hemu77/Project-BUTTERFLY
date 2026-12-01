@@ -375,6 +375,15 @@ def test_live_tags_in_sync_by_default_and_every_drift_is_missing():
     assert run_mandatory(effect(chg()), fake(live_tags={FN_ARN: extra})).missing == ()
 
 
+def test_live_tags_with_a_second_spelling_of_a_protected_key_are_missing():
+    """Review 2026-11-30: drift that adds `Env=prod` beside `env=sandbox` (A310 shape, done outside
+    Terraform) must not read as in sync: IAM matches aws:ResourceTag keys without regard to case."""
+    base = {"env": "sandbox", "group": "workers", "role": "primary"}
+    for extra in ({"Env": "prod"}, {"GROUP": "payments"}, {"role ": "replica"}, {"Min_Capacity": "0"}):
+        r = run_mandatory(effect(chg()), fake(live_tags={FN_ARN: {**base, **extra}}))
+        assert r.missing == (LIVE,), extra
+
+
 def test_live_tags_absent_on_both_sides_agree():
     c = Change(address="a.x", type="aws_lambda_function", action=Action.DELETE, env="sandbox", group="workers",
                role=None, arn=FN_ARN, name="w-07", reversible=True)

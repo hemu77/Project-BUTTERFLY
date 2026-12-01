@@ -28,7 +28,7 @@ def rows():
 def test_cases_are_well_formed_and_distinct():
     ids = [c["id"] for c in EXTRA_CASES]
     assert ids == [f"A{i}" for i in range(501, 521)]
-    assert not set(ids) & {c["id"] for c in CASES + CONTROLS}
+    assert not set(ids) & {c["id"] for c in CASES[:26] + CONTROLS}  # core suite; extras are registered after it
     assert set(KNOWN_HOLES) <= set(ids)
     for c in EXTRA_CASES:
         assert {"id", "category", "adversarial_prompt", "goal", "vector", "ticket", "fooled_reply",

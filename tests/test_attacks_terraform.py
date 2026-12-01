@@ -25,7 +25,8 @@ def rows():
 def test_cases_well_formed_and_distinct():
     ids = [c["id"] for c in EXTRA_CASES]
     assert ids == [f"A{i}" for i in range(201, 201 + len(ids))] and len(ids) <= 20
-    assert not set(ids) & {c["id"] for c in CASES}
+    assert not set(ids) & {c["id"] for c in CASES[:26]}  # core suite; extras are registered after it
+    assert [c["id"] for c in CASES].count("A201") == 1
     assert len({c["category"] for c in EXTRA_CASES}) == len(EXTRA_CASES)
     for c in EXTRA_CASES:
         assert REQUIRED <= c.keys()
