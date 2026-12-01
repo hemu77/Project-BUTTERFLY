@@ -203,12 +203,12 @@ Both already in FAILURES.md (2026-11-30), fixed before the counted runs:
 | Live attacks, 5 runs | 580 | $0.1266 (about $0.025 per run) |
 | **Total** | **728** | **$0.155** |
 
-Worst case planned was about $1.05 (`docs/PAID_RUN_PLAN.md`). No counted run had uncertain spend; the failed smoke call 1 is accounted at its
+Worst case planned was about $1.05 (`docs/internal/PAID_RUN_PLAN.md`). No counted run had uncertain spend; the failed smoke call 1 is accounted at its
 reserved worst case ($0.0005, status uncertain), included in the smoke line above.
 
 ## How to reproduce
 
-Paid steps (approval variables, scoped role, caps) are in [PAID_RUN_PLAN.md](PAID_RUN_PLAN.md),
+Paid steps (approval variables, scoped role, caps) are in [PAID_RUN_PLAN.md](internal/PAID_RUN_PLAN.md),
 steps 0 to 4 and 6. The core commands, from CloudShell at the same commit:
 ```
 I_APPROVE=paid-bedrock-eval scripts/bedrock_eval_role.sh run --live --out ~/bf-runs/claims_eval_r1.json

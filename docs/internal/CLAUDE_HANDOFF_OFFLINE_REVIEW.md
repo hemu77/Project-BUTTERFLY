@@ -20,7 +20,7 @@ Astra returned **DISAGREE** on the first PR head, `5953479`. Three additional re
 
 ## What to verify before merge
 
-1. Read `AGENTS.md` and `docs/CODEX_REVIEW_BRIEF.md`. Inspect the PR findings table and the appended rows in `FAILURES.md`. Review the exact SHA in the PR conversation.
+1. Read `AGENTS.md` and `docs/internal/CODEX_REVIEW_BRIEF.md`. Inspect the PR findings table and the appended rows in `FAILURES.md`. Review the exact SHA in the PR conversation.
 2. Use a full Git checkout, Python 3.12, Bash, jq, Terraform 1.10.5 and a local mirror/cache containing the locked AWS provider 5.100.0. Run the following in a network-isolated checkout.
 
 ```sh
@@ -34,7 +34,7 @@ python corpus/run.py --check
 
 The original full suite produced 1,849 passes and one skip. The skipped test checks a committed `DOGFOOD.md` against published heads. The repository currently has no such live artifact. Generate it only from the locked store. A replay transcript’s declared mode and commit describe its origin; the fields alone cannot authenticate a paid run.
 
-Bedrock access and the first paid evaluation are separate pending operator work. Before a human schedules a run, check the account access status, pinned model and region, current pricing against the runbook’s ceiling, fixture manifest, single-attempt configuration, exact approval and unique artifact destination. Preserve the actual invocation count, usage, per-ticket errors, scoring denominator and source commit with the results. Treat an interrupted attempt as potentially billable when deciding whether any budget remains. This PR provides offline evidence only. See [paid-run runbook](PAID_RUN_RUNBOOK.md) and [recorded access check](../results/bedrock_access_check.md).
+Bedrock access and the first paid evaluation are separate pending operator work. Before a human schedules a run, check the account access status, pinned model and region, current pricing against the runbook’s ceiling, fixture manifest, single-attempt configuration, exact approval and unique artifact destination. Preserve the actual invocation count, usage, per-ticket errors, scoring denominator and source commit with the results. Treat an interrupted attempt as potentially billable when deciding whether any budget remains. This PR provides offline evidence only. See [paid-run runbook](PAID_RUN_RUNBOOK.md) and [recorded access check](../../results/bedrock_access_check.md).
 
 For judges, keep the 52 authored scenarios, the three incident miniatures, the fake-model results and any later live results separate. Include the positive controls and the measured false refusals alongside refusals of overreach.
 

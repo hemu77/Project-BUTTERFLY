@@ -2,7 +2,7 @@
 
 Deadline: **December 2, 2026, 11:59 PM PT** (2026-12-03 07:59 UTC). Late entries are disqualified.
 **Click Publish by December 2, 6:00 PM PT**, so there are almost 6 hours to spare.
-All text comes from [BUILDER_CENTER_ARTICLE.md](BUILDER_CENTER_ARTICLE.md).
+All text comes from [BUILDER_CENTER_ARTICLE.md](../BUILDER_CENTER_ARTICLE.md).
 
 Only you can do steps that publish something. Nothing below is automated.
 
@@ -37,7 +37,7 @@ Only you can do steps that publish something. Nothing below is automated.
       GitHub must show "Apache-2.0" on the repo page.
 - [ ] Optional: the cover image (spec in the article). No cover is fine.
 - [ ] Optional: a 90 to 120 second video, **public** on YouTube, no music you lack rights to, no
-      third-party logos. Storyboard: `docs/DEMO_SCRIPT.md` (shorten it).
+      third-party logos. Storyboard: `docs/internal/DEMO_SCRIPT.md` (shorten it).
 
 ## 2. Fill the editor
 
@@ -68,7 +68,7 @@ that marker line, keep the italic caption under the image, and paste the alt tex
 | 4 | `docs/screenshots/6_hook_log_allow_then_deny.png` | "Stress test", after the table of seven prompts |
 | 5 | `docs/figures/fig1_defense_in_depth.png` | "Worst case: the model fully hijacked" |
 
-Do not use `5_policy_allowed5_denied1.png` or `7_tool_log_called.png` (see `docs/PRESENTATION.md`).
+Do not use `5_policy_allowed5_denied1.png` or `7_tool_log_called.png` (see `docs/internal/PRESENTATION.md`).
 
 In the body:
 - Replace `TODO-VIDEO` with the video link, or delete that line.
@@ -94,6 +94,6 @@ In the body:
       link all work.
 - [ ] Open the hackathon's Projects tab and confirm Butterfly is listed.
 - [ ] Afterwards: add the article link to the README. Optional LinkedIn post from
-      `docs/PRESENTATION.md`.
+      `docs/internal/PRESENTATION.md`.
 
 Small edits after publishing are possible, but make them before the deadline.

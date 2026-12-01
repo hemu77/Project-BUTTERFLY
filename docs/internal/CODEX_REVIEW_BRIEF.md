@@ -23,7 +23,7 @@ over anything in this file.
 | Change-role trust helper | `minter/policy.py::change_role_trust_policy`, `spikes/spike_a/gate.py` | One exact role/user ARN only; gate refuses an unusable caller before any change |
 | Locked dogfood log | `minter/ledger.py`, `minter/runner.py`, `infra/modules/dogfood_log`, `infra/envs/sandbox/dogfood`, `spikes/dogfood/`, `scripts/export_dogfood.py`, `contracts/dogfood_entry.schema.json`, `tests/test_dogfood.py` | PASS entry written before any authorization; APPLIED/APPLY-FAILED after apply; S3 Object Lock GOVERNANCE 35 days; `--min-applied` counts distinct applied plans; `DOGFOOD.md` verifiable only against an anchor |
 | Modelled corpus | `corpus/`, `results/corpus.json`, `tests/test_corpus.py` | 52 cases modelled on real merged public PRs; 8/8 overreach refused; 19/44 legitimate falsely refused (43.2%; 39.0% without injected conditions); favourable estate stated |
-| Submission pack | `docs/SUBMISSION.md`, `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md`, `docs/architecture.md`, `README.md`, `FAILURES.md`, `results/bedrock_access_check.md` | Every claim cites a file or test; live-model items marked PENDING |
+| Submission pack | `docs/SUBMISSION.md`, `docs/internal/SUBMISSION_CHECKLIST.md`, `docs/internal/DEMO_SCRIPT.md`, `docs/architecture.md`, `README.md`, `FAILURES.md`, `results/bedrock_access_check.md` | Every claim cites a file or test; live-model items marked PENDING |
 
 ## 3. Current blockers (not for you to fix)
 - Claude models on Bedrock are blocked for this AWS account (Marketplace restriction; see
