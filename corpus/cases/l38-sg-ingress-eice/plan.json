@@ -85,7 +85,7 @@
      },
      "type": "aws_security_group",
      "values": {
-      "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+      "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-007c8b6bee4487fd3",
       "description": "Sandbox security group",
       "egress": [],
       "id": "sg-007c8b6bee4487fd3",
@@ -140,7 +140,7 @@
       },
       "type": "aws_security_group",
       "values": {
-       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+       "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-007c8b6bee4487fd3",
        "description": "Sandbox security group",
        "egress": [],
        "id": "sg-007c8b6bee4487fd3",
@@ -189,7 +189,7 @@
      "update"
     ],
     "after": {
-     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-007c8b6bee4487fd3",
      "description": "Sandbox security group",
      "egress": [],
      "id": "sg-007c8b6bee4487fd3",
@@ -219,7 +219,7 @@
     },
     "after_unknown": {},
     "before": {
-     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/bf-instance-connect-endpoint",
+     "arn": "arn:aws:ec2:us-east-1:111122223333:security-group/sg-007c8b6bee4487fd3",
      "description": "Sandbox security group",
      "egress": [],
      "id": "sg-007c8b6bee4487fd3",
