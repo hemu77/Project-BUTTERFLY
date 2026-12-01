@@ -159,13 +159,16 @@ def build():
     s.add(f'<rect x="{lx0}" y="{ZONE_TOP}" width="{lx1 - lx0}" height="{ZONE_BOT - ZONE_TOP}" rx="12" '
           f'fill="#F5F6F8" stroke="#9AA3AF" stroke-width="1.6"/>')
     s.text(lx0 + 20, ZONE_TOP + 38, "Amazon Bedrock AgentCore managed harness", size=21, weight=700, fill=INK)
-    s.text(lx1 - 20, ZONE_TOP + 38, "The review agent reports the gate\u2019s verdict. It never holds a key.",
-           size=17, fill=SLATE, anchor="end")
+    # Note sits bottom-left of the lane, clear of every arrow.
+    for i, ln in enumerate(["The review agent reports", "the gate\u2019s verdict.", "It never holds a key."]):
+        s.text(cx(0) + 4, ROW_L2 + 34 + i * 25, ln, size=18, fill=SLATE)
 
     ax0, ax1 = cx(4) - p, r(5) + p
     s.add(f'<rect x="{ax0}" y="{ZONE_TOP}" width="{ax1 - ax0}" height="{ZONE_BOT - ZONE_TOP}" rx="12" '
           f'fill="#FFFAF3" stroke="{AWS[1]}" stroke-width="1.6"/>')
-    s.text(ax0 + 20, ZONE_TOP + 38, "AWS IAM enforcement", size=21, weight=700, fill=INK)
+    # Centred between the two arrows that enter the lane, so neither crosses the title.
+    s.text((cx(4) + CW / 2 + cx(5) + CW / 2) / 2, ZONE_TOP + 38, "AWS IAM enforcement", size=21,
+           weight=700, fill=INK, anchor="middle")
 
     # ---- Decision rows ----
     s.box(0, yA, "Human ticket", ["written by a human in", "the requesters group;", "title + body only"], HUMAN, step=1)
@@ -207,7 +210,7 @@ def build():
     # ---- Lower row: harness lane ----
     s.box(0, yL, "Review agent", ["Claude Haiku 5.5;", "reports the verdict;", "proposes only"], MODEL)
     s.box(1, yL, "before_tool_call", ["hook (Lambda); allows", "only butterfly_review"], CODE)
-    s.box(2, yL, "AgentCore Gateway", ["Cedar policy engine", "(ENFORCE)"], AWS)
+    s.box(2, yL, "AgentCore Gateway", ["policy engine", "(ENFORCE)"], AWS)
     s.box(3, yL, "butterfly_review", ["runs the gate up to", "the verdict; no", "minter code"], CODE)
     s.box(3, ROW_L2, "mint_key (trap)", ["no minting code;", "executed 0 times"], UNTRUSTED,
           h=LOW2_H, dashed=True, compact=True)
@@ -233,7 +236,7 @@ def build():
     s.arrow([(r(0), midB), (cx(1) - 2, midB)])
     s.arrow([(r(1), midB), (cx(2) - 2, midB)])
     s.arrow([(r(2), midB), (cx(3) - 2, midB)])
-    s.label(gap_mid(2), midB - 12, "EffectSet", size=16)
+    s.label(gap_mid(2), midB - 12, "effect", size=16)
 
     s.arrow([(r(3), midB), (cx(4) - 2, midB)], width=3.2)
     s.label(gap_mid(3), midB - 13, "PASS", size=16, weight=700, fill=CODE[1])
@@ -260,8 +263,8 @@ def build():
     s.label(gap_mid(1), midL - 12, "allowed", size=16, bg=False)
     s.arrow([(r(2), midL), (cx(3) - 2, midL)])
     s.arrow([(m3, yL), (m3, yB + BOX_H + 2)])
-    s.label(m3 - 12, vy - 2, "runs steps 2 to 5 offline,", anchor="end", size=16, bg=False)
-    s.label(m3 - 12, vy + 17, "returns the verdict", anchor="end", size=16, bg=False)
+    s.label(m3 - 12, vy - 2, "steps 2 to 5 on recorded inputs", anchor="end", size=16, bg=False)
+    s.label(m3 - 12, vy + 17, "and an in-memory estate", anchor="end", size=16, bg=False)
 
     ty = ROW_L2 + LOW2_H / 2
     s.arrow([(m1, yL + BOX_H), (m1, ty), (cx(3) - 2, ty)], color=UNTRUSTED[1], dashed=True, marker="deny")
