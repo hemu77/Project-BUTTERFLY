@@ -824,3 +824,11 @@ def test_readme_has_the_run_commands_and_an_empty_live_section():
                 "I_APPROVE=teardown-spike-b2 ./99_teardown.sh", "./02_review_runs.sh"):
         assert cmd in t, cmd
     assert "## Live run" in t
+
+
+def test_requirements_pin_typing_extensions_for_the_312_runtime():
+    # Live 2026-12-01: pip on CloudShell's Python 3.13 skipped typing_extensions (a "< 3.13" marker
+    # of referencing) even with --python-version 3.12, and the 3.12 Lambda failed on import.
+    reqs = [l.split("==")[0].lower() for l in (LAMBDA / "requirements.txt").read_text().splitlines()
+            if l and not l.startswith("#")]
+    assert "typing-extensions" in reqs
