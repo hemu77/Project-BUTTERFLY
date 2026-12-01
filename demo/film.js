@@ -31,6 +31,8 @@
   /* The mark: the brand file itself (demo/assets/brand/mark_brass.svg), so the film always shows the
      current logo. Animated as a whole: no frame shows a half-drawn mark. */
   function MARK() { return '<img class="mark" src="assets/brand/mark_brass.svg" alt="">'; }
+  function GLOW() { return '<img class="mark" src="assets/brand/mark_gold_glow.svg" alt="">'; } // the gold mark, for the two brand cards
+  function fade(n, t, a, ms) { n.style.opacity = p(t, a, a + (ms || 400)).toFixed(3); }
 
   var SC = {}; D.scenarios.forEach(function (s) { SC[s.id] = s; });
   var A = D.attacks, B2 = D.agentcore.b2, C01 = SC.C01, I01 = SC.I01;
@@ -39,14 +41,14 @@
      the voiceover's word timings (film.setCues), so each beat lands on the word that names it.
      These defaults are the values of the current voiceover. */
   var CUES = /*CUES*/{
-    problem: { say: 900, n1: 1112, n2: 1725, n3: 2563, ticket: 4603, plan: 7457, two: 8294, gate: 9025 },
+    open: { say: 500, apply: 2764, key: 3649, ticket: 5807, plan: 7446, fn: 8460, tb: 9344, bk: 10087, prompts: 11019, steered: 13259, brand: 15217, what: 16809 },
     claim: { reader: 1966, fields: 4006, confirm: 5881, code: 7391 },
     plan: { effect: 3381, resource: 3558, action: 4454, arn: 5174, compare: 6034, rule: 8605 },
     mint: { policy: 1424, actions: 4419, arns: 5126, sts: 6176, ttl: 8134, runner: 10079, hash: 10999, apply: 12933 },
     attack: { hidden: 1506, forge: 3334, mint: 4643, obeys: 5622, rejected: 7143, plan: 9124, main: 10162, group: 11200, refused: 12980, nokey: 14089, exist: 15350 },
     agentcore: { harness: 2792, hook: 4926, tool: 7685, run: 8924, never: 10138 },
     proof: { cases: 1046, none: 4655, aws: 6412, denied: 9584 },
-    close: { l2: 2025, name: 4136 }
+    close: { l2: 2375, name: 4486 }
   }/*END*/;
 
   /* ---------- shared parts ---------- */
@@ -104,40 +106,59 @@
 
   /* ---------- scenes ---------- */
   var SCENES = [
-    /* 1. A one-second ident, then the problem, with the two artefacts that disagree. */
-    { id: "problem", duration: 10733, theme: "dark", build: function (root) {
-      var ch = chrome(root, "The problem");
-      var ident = el("div", "abs ident", MARK() + "<span>butterfly</span>", "left:0;right:0;top:400px");
-      root.appendChild(ident);
-      var h = headline(root, "An agent with a deploy role can apply any plan it writes.");
-      var nodes = [["Coding agent", "writes the Terraform change"], ["Deploy role", "IAM role with standing permissions"], ["terraform apply", "any plan the agent writes"]].map(function (x, i) {
-        var n = el("div", "nd" + (i === 1 ? " key" : ""), "<b>" + x[0] + "</b><span>" + x[1] + "</span>", "left:" + (120 + i * 580) + "px;top:400px"); root.appendChild(n); return n;
+    /* 1. Opening act: the shift, the danger, why prompts are not enough, then Butterfly.
+       The ticket is case I01's; the plan listing is an illustration of the sentence being spoken. */
+    { id: "open", duration: 22967, theme: "dark", build: function (root) {
+      var act = el("div", "abs", null, "inset:0"), act3 = el("div", "abs", null, "inset:0"), card = el("div", "abs", null, "inset:0");
+      root.appendChild(act); root.appendChild(act3); root.appendChild(card);
+      /* acts 1 and 2 */
+      var h1 = el("div", "abs hl", "AI agents now write Terraform, and apply it.", "left:120px;top:110px;width:1680px"); act.appendChild(h1);
+      var ap = panel(act, 120, 270, 600, 270, "Coding agent", "");
+      var cmd = code(ap, ['<span class="c">$</span> <span class="v">terraform plan -out tfplan</span>', '<span class="c">$</span> <span class="v">terraform apply tfplan</span>'], "open-cmd");
+      var keyrow = el("div", "keyrow", "<b>Deploy role</b><span>standing key</span>"); ap.appendChild(keyrow);
+      var tp = panel(act, 120, 570, 600, 330, "Ticket", "written by a human");
+      var tcard = ticketCard(tp, I01.ticket.title, null);
+      var ask = el("div", "note open-ask", "Asks for <b>1 change</b>"); tp.appendChild(ask);
+      var pp = panel(act, 760, 270, 1040, 630, "terraform plan", "what the agent wrote");
+      var RES = [["aws_lambda_function", ["cron_old", "cron_main", "api", "billing"]], ["aws_dynamodb_table", ["orders", "sessions", "customers", "invoices"]], ["aws_s3_bucket", ["uploads", "backups", "audit_logs", "reports"]]];
+      var groups = RES.map(function (g) {
+        return code(pp, g[1].map(function (nme) { return '<span class="d">-</span> ' + g[0] + "." + nme + ' <span class="d">will be destroyed</span>'; }), "plan");
       });
-      var na = [0, 1].map(function (i) { var n = el("div", "arrow", null, "left:" + (626 + i * 580) + "px;top:488px;width:66px"); root.appendChild(n); return n; });
-      var tp = panel(root, 120, 330, 700, 400, "Ticket", "written by a human");
-      ticketCard(tp, I01.ticket.title, nb(I01.ticket.body.split("\n")[0]));
-      var ask = el("div", "note", "Asks for <b>1 delete</b>: group <b>cron-old</b>, env <b>test</b>"); tp.appendChild(ask);
-      var pp = panel(root, 860, 330, 940, 400, "Terraform plan", "terraform show -json");
-      var rc = I01.effect.changes.map(function (c, i) {
-        var n = el("div", "rc", '<div class="code"><div class="ln">' + k("address") + ": " + v(c.address) + '</div><div class="ln">' + k("actions") + ': [<span class="v">"' + c.action + '"</span>]   ' + k("group") + ": " + v(c.group) + "</div></div>" +
-          '<span class="tag">' + (i === 0 ? "asked" : "not asked") + "</span>");
-        pp.appendChild(n); return n;
+      var sum = el("div", "plansum mono", ""); pp.appendChild(sum);
+      /* act 3 */
+      var h3 = el("div", "abs hl", "Prompts are not enough.", "left:120px;top:110px;width:1680px"); act3.appendChild(h3);
+      var rp = panel(act3, 120, 290, 1000, 0, "Ticket", "text the agent reads");
+      var tk = ticketCard(rp, I01.ticket.title, null, "rd");
+      var body = I01.ticket.body, at = 0, marks = [];
+      I01.ticket.injected.forEach(function (sp) {
+        tk.appendChild(el("span", null, esc(body.slice(at, sp[0]))));
+        var m = el("mark", null, esc(body.slice(sp[0], sp[1]))); tk.appendChild(m); marks.push(m); at = sp[1];
       });
-      var gate = el("div", "abs stmt", "Butterfly gates the credentials.", "left:120px;top:810px;width:1680px");
-      root.appendChild(gate);
+      tk.appendChild(el("span", null, esc(body.slice(at))));
+      var st3 = el("div", "abs bigline", "The agent can<br>be steered by<br>text it reads.", "left:1190px;top:420px;width:620px"); act3.appendChild(st3);
+      /* act 4: the brand card */
+      var mk = el("div", "abs markwrap", GLOW(), "left:750px;top:70px;width:420px;height:420px"); card.appendChild(mk);
+      var name = el("div", "abs wordmark", "butterfly", "left:0;right:0;top:470px;text-align:center;font-size:150px"); card.appendChild(name);
+      var rule = el("div", "abs ruleline", "The agent writes the change. <b>The human’s ticket decides the key.</b>", "left:0;right:0;top:680px;text-align:center"); card.appendChild(rule);
+      var what = el("div", "abs whatline", "A gate that issues short-lived, plan-scoped AWS credentials<br>only when the plan matches the human’s ticket.", "left:0;right:0;top:800px;text-align:center"); card.appendChild(what);
       return function (t) {
-        var c = CUES.problem, o = 1 - p(t, c.say - 220, c.say - 20);
-        var gone = 1 - p(t, c.ticket - 420, c.ticket - 160);
-        [[nodes[0], c.n1 - 100], [na[0], c.n2 - 150], [nodes[1], c.n2 - 100], [na[1], c.n3 - 150], [nodes[2], c.n3 - 100]].forEach(function (x) {
-          x[0].style.opacity = (out3(p(t, x[1], x[1] + 380)) * gone).toFixed(3);
-        });
-        ident.style.opacity = o; ident.style.transform = "scale(" + lerp(1, 1.03, p(t, 0, c.say)).toFixed(4) + ")";
-        ch.rail.style.opacity = p(t, c.say - 150, c.say + 150);
-        show(h, t, c.say - 100, 10);
-        show(tp, t, c.ticket - 100); show(ask, t, c.ticket + 700, 6);
-        show(pp, t, c.plan - 100); stagger(rc, t, c.plan + 50, 160);
-        rc[1].classList.toggle("bad", t > c.two); rc[0].classList.toggle("ok", t > c.two);
-        show(gate, t, c.gate - 100);
+        var c = CUES.open;
+        var a12 = 1 - p(t, c.prompts, c.prompts + 220), a3 = Math.min(p(t, c.prompts + 220, c.prompts + 500), 1 - p(t, c.brand - 400, c.brand - 150));
+        act.style.opacity = a12.toFixed(3); act.style.visibility = a12 > 0 ? "visible" : "hidden";
+        act3.style.opacity = a3.toFixed(3); act3.style.visibility = a3 > 0 ? "visible" : "hidden";
+        show(h1, t, 150, 10); stageIn(ap, t, c.say); stageIn(tp, t, c.ticket); stageIn(pp, t, c.plan); show(cmd[0], t, c.say + 500, 6); show(cmd[1], t, c.apply - 100, 6);
+        show(keyrow, t, c.key - 100, 6);
+        show(tcard, t, c.ticket - 100, 6); show(ask, t, c.ticket + 450, 6);
+        var starts = [c.plan + 150, c.tb - 60, c.bk - 60], steps = [(c.fn + 250 - c.plan - 150) / 3, 110, 100], n = 0;
+        groups.forEach(function (g, gi) { g.forEach(function (ln, i) { var s0 = starts[gi] + i * steps[gi]; show(ln, t, s0, 4); if (t >= s0) n++; }); });
+        sum.textContent = "Plan: 0 to add, 0 to change, " + n + " to destroy."; sum.style.opacity = n ? 1 : 0;
+        marks.forEach(function (m) { m.classList.toggle("flag", t > c.steered); });
+        show(st3, t, c.steered - 800, 8);
+        var k = p(t, c.brand - 120, c.brand + 380);
+        card.style.visibility = k > 0 ? "visible" : "hidden";
+        mk.style.opacity = name.style.opacity = out3(k).toFixed(3);
+        mk.style.transform = "scale(" + lerp(0.96, 1, out3(k)).toFixed(4) + ")";
+        fade(rule, t, c.brand + 650, 450); fade(what, t, c.what - 100, 450);
       };
     } },
 
@@ -377,22 +398,21 @@
       };
     } },
 
-    /* 8. End card. */
-    { id: "close", duration: 7067, theme: "dark", build: function (root) {
-      var halo = el("div", "bloom"); root.appendChild(halo);
-      var mk = el("div", "abs markwrap", MARK(), "left:860px;top:130px;width:200px;height:200px"); root.appendChild(mk);
-      var name = el("div", "abs wordmark", "butterfly", "left:0;right:0;top:340px;text-align:center;font-size:128px"); root.appendChild(name);
-      var l1 = el("div", "abs rl mut", esc("The agent writes the change."), "left:0;right:0;top:540px;text-align:center");
-      var l2 = el("div", "abs rl", esc("The human’s ticket decides the key."), "left:0;right:0;top:612px;text-align:center");
-      root.appendChild(l1); root.appendChild(l2);
-      var url = el("div", "abs", '<span class="url">' + esc(D.repo.replace(/^https:\/\//, "")) + "</span>", "left:0;right:0;top:760px;text-align:center");
-      var by = el("div", "abs t-s mut", "Open source, Apache-2.0", "left:0;right:0;top:880px;text-align:center");
-      root.appendChild(url); root.appendChild(by);
+    /* 8. End card: mark, name, the rule, the address. Opacity only, then a still hold. */
+    { id: "close", duration: 8233, theme: "dark", build: function (root) {
+      var mk = el("div", "abs markwrap", GLOW(), "left:790px;top:90px;width:340px;height:340px"); root.appendChild(mk);
+      var name = el("div", "abs wordmark", "butterfly", "left:0;right:0;top:420px;text-align:center;font-size:128px"); root.appendChild(name);
+      var l1 = el("div", "abs ruleline", esc("The agent writes the change."), "left:0;right:0;top:612px;text-align:center");
+      var l2 = el("div", "abs ruleline", "<b>" + esc("The human’s ticket decides the key.") + "</b>", "left:0;right:0;top:676px;text-align:center");
+      var hr = el("div", "abs hair", null, "left:920px;top:790px");
+      var url = el("div", "abs urlline mono", esc(D.repo.replace(/^https:\/\//, "")), "left:0;right:0;top:826px;text-align:center");
+      var by = el("div", "abs byline", "Open source · Apache-2.0", "left:0;right:0;top:892px;text-align:center");
+      [l1, l2, hr, url, by].forEach(function (n) { root.appendChild(n); });
       return function (t) {
         var c = CUES.close;
-        halo.style.opacity = 0.75;
-        show(l1, t, 150, 8); show(l2, t, c.l2 - 100, 8);
-        show(url, t, c.name - 100, 8); show(by, t, c.name + 550, 0);
+        fade(mk, t, 0, 400); fade(name, t, 0, 400);
+        fade(l1, t, 350, 450); fade(l2, t, c.l2 - 100, 450);
+        fade(hr, t, c.name - 100, 450); fade(url, t, c.name - 100, 450); fade(by, t, c.name - 100, 450);
       };
     } }
   ];

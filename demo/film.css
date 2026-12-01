@@ -50,9 +50,6 @@ body { font-family: var(--font); color: var(--fg-d); -webkit-font-smoothing: ant
 .step.fail i { background: var(--stop); color: #2A0600; box-shadow: none; }
 .step.dead { color: #4C5F5E; text-decoration: line-through; }
 .sep { width: 22px; height: 1.5px; background: #3A5257; }
-.ident { display: flex; flex-direction: column; align-items: center; gap: 8px; transform-origin: 50% 50%; }
-.ident .mark { width: 190px; height: 190px; }
-.ident span { font-size: 120px; font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
 
 .nd { position: absolute; width: 500px; height: 176px; border-radius: 18px; padding: 40px 34px; background: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--line-d); display: flex; flex-direction: column; gap: 6px; }
 .nd b { font-size: 44px; font-weight: 660; letter-spacing: -0.02em; }
@@ -145,9 +142,23 @@ body { font-family: var(--font); color: var(--fg-d); -webkit-font-smoothing: ant
 .dots i { display: block; width: 40px; height: 28px; border-radius: 6px; background: #2F6660; }
 .rail .sect, .rail .railr.leave { filter: opacity(var(--out, 1)); }
 
-/* close */
-.url { display: inline-block; font-size: 40px; font-weight: 650; background: var(--brass); color: #1A1204; padding: 18px 40px; border-radius: 999px; letter-spacing: -0.01em; }
-.rl { font-size: 56px; font-weight: 640; letter-spacing: -0.035em; line-height: 1.1; }
+/* opening act and the two brand cards */
+.keyrow { display: flex; align-items: baseline; gap: 14px; margin-top: 22px; padding: 14px 18px; border-radius: 10px; box-shadow: inset 0 0 0 2px var(--brass); font-size: 26px; }
+.keyrow b { color: var(--brass); font-weight: 660; }
+.keyrow span { color: var(--mut-d); }
+.code.plan { font-size: 26px; line-height: 1.4; color: var(--fg-d); margin-bottom: 10px; }
+.code.plan .d { color: var(--stop); }
+.plansum { position: absolute; left: 28px; right: 28px; bottom: 22px; padding-top: 16px; border-top: 1.5px solid var(--line-d); font-size: 30px; font-weight: 650; color: var(--stop); }
+.open-cmd { font-size: 27px; }
+.open-ask { font-size: 32px; margin-top: 22px; }
+.ticket.rd { font-size: 25px; line-height: 1.5; padding: 24px 26px; }
+.bigline { font-size: 70px; font-weight: 650; letter-spacing: -0.038em; line-height: 1.1; }
+.ruleline { font-size: 46px; font-weight: 560; letter-spacing: -0.03em; line-height: 1.2; color: var(--fg-d); white-space: nowrap; }
+.ruleline b { font-weight: 560; color: var(--brass); }
+.whatline { font-size: 31px; line-height: 1.45; letter-spacing: -0.01em; color: var(--mut-d); }
+.hair { width: 80px; height: 1.5px; background: #3A5257; }
+.urlline { font-size: 32px; font-weight: 500; letter-spacing: -0.01em; color: var(--fg-d); }
+.byline { font-size: 23px; color: var(--mut-d); letter-spacing: .01em; }
 
 
 /* grain: a fixed, tiled noise texture over every scene (static, so frames stay deterministic) */

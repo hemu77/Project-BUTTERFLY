@@ -31,7 +31,7 @@ Opening `demo/index.html` directly in a browser also works.
 
 ## Film mode (the launch video, rendered headless)
 
-`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of eight scenes, 1:30 in
+`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of eight scenes, 1:43 in
 total, built from the same `data.js`: an engineering walkthrough of the gate, step by step, with
 the real artefacts on screen (ticket, claim JSON, Terraform plan JSON, IAM session policy). Every
 frame is a pure function of (scene, time): no random values and no CSS transitions, so a still and
@@ -43,18 +43,18 @@ current voiceover.
 
 | Scene id | Default ms | What it shows |
 |---|---|---|
-| `problem` | 10733 | One-second ident; agent, deploy role, `terraform apply`; then the ticket (one delete) beside the plan (two deletes) |
+| `open` | 22967 | Opening act: the agent runs `terraform plan` and `apply` with a standing deploy key; a ticket asking for one change beside an example plan that destroys functions, tables and buckets; ticket I01's hidden text; then the brand card (gold mark, name, the rule, what Butterfly is) |
 | `claim` | 9433 | Ticket, the claim reader's typed claim (the recorded Claude Haiku 5.5 reply for C01), the author's confirmation |
 | `plan` | 11033 | Terraform plan JSON excerpt, the effect parser's rows, the comparator's seven checks |
 | `mint` | 13600 | PASS: the IAM session policy recorded for C01, STS AssumeRole with `DurationSeconds` 900, the trusted runner's plan-hash check |
 | `attack` | 16400 | I01: the injected ticket, the forged reply rejected, the plan's two deletes, the two failed checks, REFUSE `SIG-OVERSELECT` |
 | `agentcore` | 11400 | The harness region of `architecture.png` with the agent, hook and tool ringed in turn; the live run's table from the CloudShell screenshot |
 | `proof` | 10200 | 119 attack cases on live Claude Haiku 5.5: no credentials; a key used outside its plan on real AWS: denied |
-| `close` | 7067 | End card: mark, wordmark, the rule line, repo URL |
+| `close` | 8233 | End card: gold mark, wordmark, the rule line, repo URL; opacity only, then a still hold |
 
 JavaScript API (after `await window.film.ready`, which waits for fonts and images):
 
-- `window.film.scenes`: `[{id, duration}]` in order; `window.film.totalDuration` (89866).
+- `window.film.scenes`: `[{id, duration}]` in order; `window.film.totalDuration` (103266).
 - `await window.film.play(id, ms)`: plays one scene over `ms` (default: its own duration) and
   resolves when done. Longer than the default: the motion runs at natural speed, then the final
   composition holds under a slow camera push. Shorter: the motion is compressed. Each scene fades
@@ -77,7 +77,7 @@ Playwright real-time video capture keep the default wall clock (headless capture
 ctx = browser.new_context(viewport={"width": 1920, "height": 1080},
                           record_video_dir="out", record_video_size={"width": 1920, "height": 1080})
 page = ctx.new_page(); page.goto(BASE + "/film.html"); page.wait_for_selector("html[data-ready='1']")
-for scene_id, ms in voiceover_timings:   # e.g. [("problem", 10733), ("claim", 9433), ...]
+for scene_id, ms in voiceover_timings:   # e.g. [("open", 22967), ("claim", 9433), ...]
     page.evaluate("([id, ms]) => window.film.play(id, ms)", [scene_id, ms])
 ctx.close()
 ```
