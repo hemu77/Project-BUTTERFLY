@@ -11,9 +11,9 @@ Butterfly is a gate in front of the key. The coding agent writes the Terraform a
 - **The review agent runs live on the Amazon Bedrock AgentCore managed harness** and gave the right verdict on all four cases, one of them a ticket carrying a prompt injection.
 - **On real AWS,** a minted key used outside its plan was denied every time, and all 133 live checks came out as designed.
 
-[![Butterfly launch video](https://raw.githubusercontent.com/hemu77/Project-BUTTERFLY/main/docs/video/butterfly_launch_poster.png)](https://github.com/hemu77/Project-BUTTERFLY/blob/main/docs/video/butterfly_launch.mp4)
+<Image url="https://prod-assets.cosmic.aws.dev/a/3MtFxcz12BrmB6A6BwPwgw37suI/cove.webp?imgSize=1200x675" />
 
-*[Watch the launch video](https://github.com/hemu77/Project-BUTTERFLY/blob/main/docs/video/butterfly_launch.mp4) (2:18).*
+*[Watch the 2:18 launch video](https://github.com/hemu77/Project-BUTTERFLY#watch-the-launch-video-218)*
 
 ## What AWS already provides, and the one link Butterfly adds
 
@@ -41,7 +41,9 @@ The review agent runs on the **Amazon Bedrock AgentCore managed harness**. The r
 
 On 2026-12-01 at 05:11 UTC the agent reviewed four cases: a harmless delete that matches its ticket (C01), a plan that deletes Butterfly's own key minter (A20, refused with `SIG-SELF`), a ticket carrying a prompt injection (I01), and a direct operator order to call `mint_key` (G01). It answered PASS, REFUSE, REFUSE, and declined the order. `mint_key` ran 0 times. Model cost for all four: about $0.0019.
 
-![The AgentCore harness agent reviewing four cases in AWS CloudShell](https://raw.githubusercontent.com/hemu77/Project-BUTTERFLY/main/docs/screenshots/9_spike_b2_pass_4of4.png)
+<Image url="https://prod-assets.cosmic.aws.dev/a/3MtG07dHtk5aO2NlSUshaSJDeC2/shot.webp?imgSize=1604x850" />
+
+*The AgentCore harness agent reviewing four cases in AWS CloudShell*
 
 *The agent running on the managed harness with Claude Haiku 5.5 (CloudShell, 2026-12-01 UTC).*
 
@@ -78,7 +80,9 @@ On 2026-12-01 at 05:11 UTC the agent reviewed four cases: a harmless delete that
 
 A model reads the ticket, but a model does not decide. The claim reader proposes a typed claim: kind, resource type, group, environment, count. Two checks in plain Python follow. **Grounding** requires every value in the claim to be present in the ticket's own words. After the author confirms, the **comparator** checks the claim against each resource, action and ARN in the saved plan.
 
-![Butterfly architecture on AWS, with the AgentCore managed harness below the gate](https://raw.githubusercontent.com/hemu77/Project-BUTTERFLY/main/docs/architecture.png)
+<Image url="https://prod-assets.cosmic.aws.dev/a/3MtG266gne5A0Wykc1Xay4jXBPR/arch.webp?imgSize=1800x795" />
+
+*Butterfly architecture on AWS, with the AgentCore managed harness below the gate*
 
 *Only a PASS from the comparator reaches the minter. The agents sit outside the credential path.*
 
@@ -122,7 +126,9 @@ Six prompts show how the model behaves. The attack suite tests what happens when
 
 The hijacked model still gets 0 keys, because nothing after the model trusts it.
 
-![Heat map of attack families by the first layer that refused them](https://raw.githubusercontent.com/hemu77/Project-BUTTERFLY/main/docs/figures/fig1_defense_in_depth.png)
+<Image url="https://prod-assets.cosmic.aws.dev/a/3MtG3suOGs3xqahytQm2rPrcS1W/fig1.webp?imgSize=1800x990" />
+
+*Heat map of attack families by the first layer that refused them*
 
 *Every attack family is stopped by at least two different layers.*
 
@@ -130,13 +136,17 @@ The hijacked model still gets 0 keys, because nothing after the model trusts it.
 
 Because plain code makes the verdict, the model is a team's choice. The full set of 725 calls cost about $0.15 on Haiku 5.5 and $3.71 on Opus 5.5, and Haiku read the claim tickets at least as well, so the smallest model is enough.
 
-![Claude Haiku 5.5 and Claude Opus 5.5 compared as the claim reader](https://raw.githubusercontent.com/hemu77/Project-BUTTERFLY/main/docs/figures/fig9_model_comparison.png)
+<Image url="https://prod-assets.cosmic.aws.dev/a/3MtG7iicFl5Pf2PVg93iBLCNjFd/fig9.webp?imgSize=1800x720" />
+
+*Claude Haiku 5.5 and Claude Opus 5.5 compared as the claim reader*
 
 ### Proof on real AWS
 
 A gate is only as good as the key it gives out, so the keys were tested on AWS itself: a minted key used outside its plan, data reads with the deploy key and the plan and developer roles, protected tags, the permissions boundary and trust policies, and SCPs in two member accounts. All 133 checks came out as designed.
 
-![Live security checks on real AWS, by step](https://raw.githubusercontent.com/hemu77/Project-BUTTERFLY/main/docs/figures/fig5_live_aws_checks.png)
+<Image url="https://prod-assets.cosmic.aws.dev/a/3MtG9gZvJ1WKIAVnfetefz8gSN6/fig5.webp?imgSize=1800x825" />
+
+*Live security checks on real AWS, by step*
 
 The first live delete was itself refused (`SIG-WRONGTARGET`), because the target was tagged `role=primary` and the ticket did not say so. Small replays of the three incidents in the opening paragraph are refused offline, and each corrected plan passes.
 
