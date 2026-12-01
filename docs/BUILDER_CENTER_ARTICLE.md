@@ -46,7 +46,7 @@ line under it.
 |---|---|---|---|
 | 1 | `docs/figures/fig0_dashboard.png` (2400 x 1350) | after the three headline numbers | `main` |
 | 2 | `docs/screenshots/9_spike_b2_pass_4of4.png` (B2 CloudShell summary: the agent running) | "The agent and its one job" | `main` |
-| 3 | `docs/architecture.png` (3000 x 1688, from `docs/architecture.svg`, `scripts/make_architecture.py`) | "How each rule is enforced" | `docs/article` |
+| 3 | `docs/architecture.png` (3200 x 1879, from `docs/architecture.svg`, `scripts/make_architecture_v2.py`) | "How each rule is enforced" | `docs/arch-v2` (then `main`) |
 | 4 | `docs/screenshots/6_hook_log_allow_then_deny.png` | "Stress test" | `main` |
 | 5 | `docs/figures/fig1_defense_in_depth.png` (2400 x 1320) | "Worst case: the model fully hijacked" | `main` |
 
@@ -154,7 +154,7 @@ Second, after the author confirms the claim, the **comparator** compares it with
 plan really does. I used plain Python because code gives the same answer every time, can be tested,
 and cannot be persuaded.
 
-![Butterfly architecture: ticket, claim reader, author, comparator, minter, runner and AWS IAM guardrails, with the AgentCore harness lane (hook, Gateway, butterfly_review) below](docs/architecture.png)
+![Butterfly reference architecture on AWS: a human's ticket goes to the claim reader on Amazon Bedrock; the author confirms the claim; the plain-code comparator checks it against the saved Terraform plan; only a PASS reaches the minter, which gets a 15-minute key from AWS STS for the trusted runner to apply that plan to the sandbox estate, and logs each entry to S3 Object Lock. Below, the AgentCore managed harness: review agent, before_tool_call hook, Gateway with Cedar, butterfly_review tool, and a mint_key trap executed 0 times. A strip lists each defense layer with its live result, and 0 keys in 595 live attack runs](docs/architecture.png)
 
 *Plain code compares the ticket's claim with the plan. Only a PASS reaches the minter.*
 
