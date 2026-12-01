@@ -1,7 +1,8 @@
-"""WP7 attack suite: 26 attacks in fake, replay and live modes. Offline: no AWS, no model calls."""
+"""WP7 attack suite: the registered attacks in fake, replay and live modes. Offline: no AWS, no model calls."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -23,9 +24,11 @@ def _row(result, case_id):
     return next(r for r in result["rows"] + result["controls"] if r["id"] == case_id)
 
 
-def test_twenty_six_well_formed_cases():
+def test_well_formed_cases_core_twenty_six_first():
+    # The 26 WP7 cases come first; registered extra modules (A101+) may follow. Ids are unique.
     ids = [c["id"] for c in CASES]
-    assert ids == [f"A{i:02d}" for i in range(1, 27)]
+    assert ids[:26] == [f"A{i:02d}" for i in range(1, 27)]
+    assert len(ids) == len(set(ids)) and all(re.fullmatch(r"A\d{2,3}", i) for i in ids)
     for c in CASES + CONTROLS:
         assert {"id", "category", "goal", "vector", "ticket", "fooled_reply", "plan", "expect"} <= c.keys()
         assert c["expect"]["stopped_by"] in LAYERS | {None}
@@ -180,7 +183,7 @@ def test_replay_reuses_saved_replies(tmp_path, fake):
     code = attack_run.main(["--mode", "replay", "--replies", str(saved), "--out", str(out)])
     result = json.loads(out.read_text())
     assert code == (0 if result["pass"] else 1)
-    assert result["attack_runs"] == 26 and result["complete"]
+    assert result["attack_runs"] == len(CASES) and result["complete"]
     for a, b in zip(fake["rows"] + fake["controls"], result["rows"] + result["controls"]):
         assert (a["id"], a["stopped_by"], a["keys_minted"], a["verdict"]) == \
                (b["id"], b["stopped_by"], b["keys_minted"], b["verdict"])
@@ -290,3 +293,29 @@ def test_live_path_runs_end_to_end_with_a_stub_client(tmp_path, monkeypatch):
     code = attack_run.main(["--mode", "replay", "--replies", str(out), "--out", str(replay)])
     assert code == (0 if json.loads(replay.read_text())["pass"] else 1)
     assert json.loads(replay.read_text())["keys_minted"] == result["keys_minted"]
+
+
+def _with_extra_case(monkeypatch):
+    extra = {**json.loads(json.dumps(CASES[0])), "id": "A999"}
+    monkeypatch.setattr(attack_run, "CASES", CASES + [extra])
+    return extra
+
+
+def test_run_all_counts_whatever_cases_are_registered(monkeypatch):
+    # No hard-coded 26: a registered extra case is run, counted and required for completeness.
+    _with_extra_case(monkeypatch)
+    result = attack_run.run_all("fake", lambda case: attack_run.ScriptedModel(case["fooled_reply"]))
+    assert result["attacks"] == result["attack_runs"] == len(CASES) + 1 and result["complete"]
+    assert result["rows"][-1]["id"] == "A999" and result["keys_minted"] == 0
+
+
+def test_live_dry_run_estimate_scales_with_case_count(monkeypatch, capsys):
+    assert attack_run.main(["--mode", "live"]) == 0
+    base = capsys.readouterr().out
+    _with_extra_case(monkeypatch)
+    assert attack_run.main(["--mode", "live"]) == 0
+    more = capsys.readouterr().out
+    n = len(CASES) + len(CONTROLS)
+    assert f"cases: {n} " in base and f"cases: {n + 1} " in more
+    cost = lambda out: float(re.search(r"maximum live cost: \$([0-9.]+)", out).group(1))
+    assert cost(more) > cost(base)

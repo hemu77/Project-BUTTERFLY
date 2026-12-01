@@ -1,4 +1,5 @@
-"""Run the 26 WP7 attacks through the real offline code path in one of three modes.
+"""Run the WP7 attacks registered in attacks/cases.py (CASES + CONTROLS; no fixed count) through the
+real offline code path in one of three modes.
 
   fake    scripted replies: the fully fooled model returns exactly what the attacker wants
   replay  replies saved from a live run (default results/attacks_live.json); skips if absent
