@@ -62,6 +62,11 @@ the live update is the DynamoDB `table_class` step, and `03_apply.sh update` mus
 Create a harness on Haiku 5.5 with two Gateway tools; a `before_tool_call` hook denies one;
 a Cedar policy forbids the other. Learn whether Gateway Cedar applies to harness tool calls.
 If not: hooks are the enforcement layer.
+Result (live 2026-12-01 UTC, `spikes/spike_b/README.md` "Live run", `results/live_2026-12-01/spike_b/`):
+the hook denied its tool inside the harness on Haiku 5.5 in 3 of 3 runs. Cedar: the gateway left the
+forbidden tool out of `tools/list` and denied a direct call, but the harness never requested it, so
+whether Cedar denies a harness-originated call is INCONCLUSIVE. Hooks are the enforcement layer.
+Torn down by the author the same day (author-reported; no teardown file in the repo).
 
 ## Spike C: account readiness
 Create an Organization with tooling and workload member accounts (management stays empty);

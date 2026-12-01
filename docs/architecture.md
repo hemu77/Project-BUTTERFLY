@@ -20,7 +20,7 @@ flowchart TB
     end
 
     subgraph TOOL["Tooling account"]
-        subgraph AC["AgentCore managed harness (Spike B, prepared)"]
+        subgraph AC["AgentCore managed harness (Spike B, live with test tools)"]
             H["Agent harness, Claude Haiku 5.5"]
             HOOK["before_tool_call hook<br/>spikes/spike_b/lambda/hook.py"]
             GW["AgentCore Gateway + Cedar policy"]
@@ -70,8 +70,8 @@ saved plan hash. The 15-minute STS credentials limit write actions and resource 
 | Part | Account (target) | Code | Status |
 |---|---|---|---|
 | Ticket and author confirmation | outside AWS (ticket service) | `minter/runner.py` confirm adapter interface | offline double; ticket service not connected |
-| Claim reader | tooling | `agent/claim_reader.py`, `agent/bedrock_model.py` | offline tested; live Haiku 5.5 run pending (`docs/PAID_RUN_RUNBOOK.md`) |
-| Agent harness, hook, Gateway, Cedar | tooling | `spikes/spike_b/` | prepared, not run; review step is offline (`agent/harness.py`) |
+| Claim reader | tooling | `agent/claim_reader.py`, `agent/bedrock_model.py` | offline tested; live on Haiku 5.5, 2026-12-01 UTC: 5 runs of the 30-ticket eval, accuracy target missed (`docs/PAID_RESULTS.md`) |
+| Agent harness, hook, Gateway, Cedar | tooling | `spikes/spike_b/` | live as a spike with test tools, 2026-12-01 UTC: hook denied its tool in 3 of 3 harness runs; Cedar verdict for harness calls INCONCLUSIVE (`spikes/spike_b/README.md` "Live run"). Butterfly's review step is offline (`agent/harness.py`) |
 | Static scan, plan, EffectSet, lookups | tooling (plans with the plan role in workload) | `engine/` | offline tested; Spike A planned with operator credentials, not the plan role |
 | Comparator | tooling | `engine/comparator.py` | offline tested; live in Spike A via `gate.py` |
 | Minter, session-policy path | tooling, assumes deploy role in workload | `minter/policy.py`, `spikes/spike_a/gate.py` | live in one account (Spike A 03, 04, 05) |
