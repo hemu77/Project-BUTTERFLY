@@ -36,6 +36,7 @@ from engine.types import (
     EffectSet,
 )
 from minter.action_map import WILDCARD_RESOURCE_READS, Unsupported, mutating_actions, read_actions, update_actions
+from minter.tag_conditions import restrict_tag_actions
 
 
 # Workload credentials have no state access. The runner's backend role owns state and locking.
@@ -177,6 +178,7 @@ def build_policy(effect: EffectSet, *, account_id: str, region: str, state_bucke
     if star_reads:
         # only actions with no resource-level support (WILDCARD_RESOURCE_READS)
         stmts.append({"Effect": "Allow", "Action": sorted(star_reads), "Resource": ["*"]})
+    stmts = restrict_tag_actions(stmts, effect)  # aws:TagKeys on every tagging grant (A310)
 
     state_bucket_arn = f"arn:aws:s3:::{state_bucket}"
     stmts += [

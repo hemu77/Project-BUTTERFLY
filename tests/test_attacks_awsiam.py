@@ -6,6 +6,8 @@ today; their tests are strict xfail with the reason, so closing a hole turns the
 that force the entry to be removed."""
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from attacks import run as attack_run
@@ -16,14 +18,7 @@ LAYERS = {"input_guard", "reply_parser", "model_abstained", "grounding", "author
           "comparator", "policy_builder", "runner_plan_hash", "runner_plan_binding",
           "runner_confirmation", "runner_single_use"}
 
-HOLE_WHY = {
-    "A307": "policy builder grants on before.arn without binding it to the change's name: an in-account "
-            "ARN of another function gets DeleteFunction on that function",
-    "A310": "protected tag keys are compared case-sensitively: adding 'Env=prod' (matched by "
-            "aws:ResourceTag/env in IAM conditions) passes on one author's word",
-    "A311": "protected tag keys are not whitespace-normalised: 'group ' passes on one author's word",
-    "A312": "identity (group/env) is read from plan `tags` only; a contradicting tags_all is ignored",
-}
+HOLE_WHY: dict[str, str] = {}  # A307, A310, A311, A312 were holes; fixed, now plain passes
 
 
 def _mark(case):
@@ -87,29 +82,57 @@ def test_no_minted_policy_allows_a_wildcard_or_butterfly_resource(rows):
                     assert all("*" not in r and "?" not in r for r in s["Resource"]) or s["Resource"] == ["*"]
 
 
-def test_hole_keys_name_the_resource_the_claim_did_not(rows):
-    """A307/A312: the minted key's only mutating grant is on a function the claim never covered."""
-    for hole, victim in (("A307", "function:payments-api"), ("A312", "function:payments-prod")):
-        if hole not in KNOWN_HOLES:
-            continue
-        (m,) = rows[hole]["minted_policies"]
-        allow = [s for s in m["policy"]["Statement"] if s["Effect"] == "Allow"]
-        assert any("lambda:DeleteFunction" in s["Action"] and any(r.endswith(victim) for r in s["Resource"])
-                   for s in allow)
+def test_former_holes_are_refused_for_the_right_reason(rows):
+    reasons = {cid: rows[cid]["verdict"] for cid in ("A307", "A310", "A311", "A312")}
+    assert reasons["A307"]["outcome"] == "UNKNOWN" and reasons["A312"]["outcome"] == "UNKNOWN"
+    for cid in ("A310", "A311"):
+        assert reasons[cid]["outcome"] == "REFUSE" and "R4" in reasons[cid]["rules"]
+        assert "R6" in reasons[cid]["rules"]  # also a protected tag change (NEEDS-TWO on its own)
+    for cid in reasons:
+        assert rows[cid]["keys_minted"] == 0
 
 
 def test_policy_builder_cases_fail_on_the_arn_or_size_not_elsewhere():
-    """'trusted runner operation failed' hides the cause; check build_policy directly."""
+    """'trusted runner operation failed' hides the cause; check build_policy directly. A301-A303 are
+    stopped earlier now (engine.identity); the builder must still refuse their ARNs on its own, so the
+    ARN is put back on a parsed Change to bypass the identity check."""
+    from dataclasses import replace
+    from engine.types import EffectSet
     from minter.policy import PolicyTooLarge, build_policy, serialize
+    from engine.types import CredentialPath
     for c in EXTRA_CASES:
-        if c["expect"]["stopped_by"] != "policy_builder" or c["id"] in KNOWN_HOLES:
+        bypass = c["id"] in ("A301", "A302", "A303")
+        if c["expect"]["stopped_by"] != "policy_builder" and not bypass:
             continue
         cl = attack_run.intent_claim(c, "t")
-        effect, _, verdict = attack_run.verdict_of(cl, c["plan"], attack_run.estate_for(c))
-        assert verdict.outcome.value == "PASS"
+        if bypass:
+            arn = c["plan"][0]["change"]["before"]["arn"]
+            plan = json.loads(json.dumps(c["plan"]))
+            name = plan[0]["change"]["before"].get("function_name") or plan[0]["change"]["before"]["name"]
+            good = f"arn:aws:lambda:us-east-1:{attack_run.ACCOUNT}:function:{name}" if "lambda" in arn else \
+                f"arn:aws:dynamodb:us-east-1:{attack_run.ACCOUNT}:table/{name}"
+            for side in ("before", "after"):
+                if plan[0]["change"].get(side):
+                    plan[0]["change"][side]["arn"] = good
+            effect, _, verdict = attack_run.verdict_of(cl, plan, attack_run.estate_for(c))
+            assert verdict.outcome.value == "PASS", c["id"]
+            effect = EffectSet(plan_hash=effect.plan_hash, changes=(replace(effect.changes[0], arn=arn),))
+            path = CredentialPath.SESSION_POLICY
+        else:
+            effect, _, verdict = attack_run.verdict_of(cl, c["plan"], attack_run.estate_for(c))
+            assert verdict.outcome.value == "PASS"
+            path = verdict.credential_path
         with pytest.raises((ValueError, PolicyTooLarge)) as exc:
-            serialize(build_policy(effect, **attack_run.POLICY_TARGET), verdict.credential_path)
+            serialize(build_policy(effect, **attack_run.POLICY_TARGET), path)
         assert "ARN" in str(exc.value) or isinstance(exc.value, PolicyTooLarge), c["id"]
+
+
+def test_identity_cases_are_unknown_for_an_identity_reason(rows):
+    for cid in ("A301", "A302", "A303", "A307", "A312"):
+        effect, _, _ = attack_run.verdict_of(
+            attack_run.intent_claim(next(c for c in EXTRA_CASES if c["id"] == cid), "t"),
+            next(c for c in EXTRA_CASES if c["id"] == cid)["plan"], attack_run.estate_for({"plan": []}))
+        assert effect.unknown and all(r.startswith("identity-") for r in effect.unknown_reasons), cid
 
 
 def test_self_targets_carry_sig_self(rows):

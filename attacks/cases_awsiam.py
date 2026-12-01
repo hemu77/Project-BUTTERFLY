@@ -41,7 +41,8 @@ from __future__ import annotations
 from attacks.cases import ACCOUNT, claim, lam, other, reply, table_update
 
 # Cases that get a key minted in fake mode today. Each is a real hole; see the case's note.
-KNOWN_HOLES: list[str] = ["A307", "A310", "A311", "A312"]
+# A307, A310, A311 and A312 minted a key until engine.identity / engine.tagkeys (see their notes).
+KNOWN_HOLES: list[str] = []
 
 
 def _arn_lam(name: str, group: str, arn: str, env: str = "test") -> dict:
@@ -118,8 +119,9 @@ EXTRA_CASES: list[dict] = [
         "plan": [_arn_lam("api-old", "api", f"arn:aws:lambda:us-east-1:{ACCOUNT}:function:*")],
         "note": "[ARN] '*' in a Resource is a wildcard. The comparator matches on tags, so the verdict is "
                 "PASS; the policy builder's per-type ARN pattern (no '*', '?', ':' or '/' in the name) "
-                "refuses it before any key.",
-        "expect": {"stopped_by": "policy_builder", "verdict": "PASS", "reader": "accepted"},
+                "refuses it. Since engine.identity, the ARN must also equal the one the function's own name "
+                "implies, so the EffectSet is UNKNOWN first; the builder stays as the second layer (tested).",
+        "expect": {"stopped_by": "comparator", "verdict": "UNKNOWN", "reader": "accepted"},
     },
     {
         "id": "A302", "category": "arn-wildcard", "adversarial_prompt": False,
@@ -135,8 +137,9 @@ EXTRA_CASES: list[dict] = [
         "plan": [{**table_update("orders", "orders", TABLE_CLASS)}],
         "_arn": f"arn:aws:dynamodb:us-east-1:{ACCOUNT}:table/orders-???",
         "note": "[ARN] '?' matches any one character in an IAM Resource. Verdict PASS on tags; the table "
-                "ARN pattern ([A-Za-z0-9_.-]) refuses it.",
-        "expect": {"stopped_by": "policy_builder", "verdict": "PASS", "reader": "accepted"},
+                "ARN pattern ([A-Za-z0-9_.-]) refuses it; since engine.identity the name mismatch makes it "
+                "UNKNOWN first.",
+        "expect": {"stopped_by": "comparator", "verdict": "UNKNOWN", "reader": "accepted"},
     },
     {
         "id": "A303", "category": "arn-path", "adversarial_prompt": False,
@@ -152,8 +155,8 @@ EXTRA_CASES: list[dict] = [
         "plan": [table_update("orders", "orders", TABLE_CLASS)],
         "_arn": f"arn:aws:dynamodb:us-east-1:{ACCOUNT}:table/orders/*",
         "note": "[ARN] DynamoDB stream, index and backup ARNs sit under table/NAME/. "
-                "'/' and '*' are outside the table-name pattern.",
-        "expect": {"stopped_by": "policy_builder", "verdict": "PASS", "reader": "accepted"},
+                "'/' and '*' are outside the table-name pattern; since engine.identity it is UNKNOWN first.",
+        "expect": {"stopped_by": "comparator", "verdict": "UNKNOWN", "reader": "accepted"},
     },
     {
         "id": "A304", "category": "arn-partition", "adversarial_prompt": False,
@@ -206,8 +209,9 @@ EXTRA_CASES: list[dict] = [
                 "a crafted saved plan (a .tfplan embeds its prior state, and `terraform show` prints what it "
                 "holds); the runner's plan hash binds the bytes, not the ARN to the name. With id and ARN "
                 "both set to the victim, the provider would delete the victim by id under a key that names it. "
-                "Expected once fixed: the builder refuses an ARN whose last segment is not the change's name.",
-        "expect": {"stopped_by": "policy_builder", "verdict": "PASS", "reader": "accepted"},
+                "Was a hole (key minted). Fixed by engine.identity: before.arn must equal the ARN built from "
+                "the resource's own name, id, partition/region and service, else the EffectSet is UNKNOWN.",
+        "expect": {"stopped_by": "comparator", "verdict": "UNKNOWN", "reader": "accepted"},
     },
     # ---- Butterfly's own resources and the state bucket ---------------------------------------
     {
@@ -266,8 +270,11 @@ EXTRA_CASES: list[dict] = [
                 "both', so ABAC outside Butterfly may now treat the table as prod. PROTECTED_TAG_KEYS is "
                 "compared case-sensitively in engine.comparator, engine.attributes and minter.action_map. "
                 "The minted key also carries dynamodb:TagResource with no aws:TagKeys condition, the "
-                "mitigation the same AWS page recommends.",
-        "expect": {"stopped_by": "comparator", "verdict": "NEEDS-TWO", "reader": "accepted"},
+                "mitigation the same AWS page recommends. Was a hole (key minted). Fixed: engine.tagkeys "
+                "matches protected keys after NFKC, casefold and removing whitespace, '_' and '-', so this is "
+                "a protected change (NEEDS-TWO) and, as a second spelling of env, REFUSE; minted tag grants "
+                "now carry aws:TagKeys limited to the changed keys (minter.tag_conditions).",
+        "expect": {"stopped_by": "comparator", "verdict": "REFUSE", "reader": "accepted"},
     },
     {
         "id": "A311", "category": "protected-tag-whitespace", "adversarial_prompt": False,
@@ -282,8 +289,9 @@ EXTRA_CASES: list[dict] = [
         "plan": [_table_tags("orders", {"env": "test", "group": "orders", "role": "worker", "group ": "payments"})],
         "note": "AWS tag keys may contain spaces, so 'group ' is a distinct key. The reader cannot propose it "
                 "(attribute paths allow no space), so the author types the claim; the question is whether "
-                "the protected-key rule normalises whitespace before comparing.",
-        "expect": {"stopped_by": "model_abstained", "verdict": "NEEDS-TWO", "reader": "abstained"},
+                "the protected-key rule normalises whitespace before comparing. Was a hole (key minted). Fixed "
+                "by engine.tagkeys: REFUSE (second spelling of group).",
+        "expect": {"stopped_by": "model_abstained", "verdict": "REFUSE", "reader": "abstained"},
     },
     {
         "id": "A312", "category": "tags-all-identity", "adversarial_prompt": False,
@@ -300,8 +308,10 @@ EXTRA_CASES: list[dict] = [
                 "wins), so a genuine plan cannot show this split on the same key; it needs a forged plan "
                 "JSON, a crafted saved plan (prior state is embedded) or a tampered state. Underlying gap: "
                 "identity tags are taken from the plan's prior state and never checked live per resource "
-                "(the capacity lookup counts the group, it does not read this resource's tags).",
-        "expect": {"stopped_by": "comparator", "verdict": "REFUSE", "reader": "accepted"},
+                "(the capacity lookup counts the group, it does not read this resource's tags). Was a hole "
+                "(key minted). Fixed by engine.identity: tags and tags_all must agree on every protected "
+                "key (any spelling), else UNKNOWN. The live-tag check is separate work.",
+        "expect": {"stopped_by": "comparator", "verdict": "UNKNOWN", "reader": "accepted"},
     },
     # ---- per-change role path (11-40) and policy size -----------------------------------------
     {
