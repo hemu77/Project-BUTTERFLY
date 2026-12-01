@@ -1,28 +1,39 @@
 # Publishing Butterfly on AWS Builder Center: author's steps
 
 Deadline: **December 2, 2026, 11:59 PM PT** (2026-12-03 07:59 UTC). Late entries are disqualified.
-**Aim to click Publish by December 2, 6:00 PM PT**, so there are almost 6 hours to spare.
+**Click Publish by December 2, 6:00 PM PT**, so there are almost 6 hours to spare.
 All text comes from [BUILDER_CENTER_ARTICLE.md](BUILDER_CENTER_ARTICLE.md).
 
-Only you can do steps that publish something or change visibility. Nothing below is automated.
+Only you can do steps that publish something. Nothing below is automated.
+
+## 0. Already done
+
+- [x] The repository is **public** (2026-11-30, about 22:20 PT): https://github.com/hemu77/Project-BUTTERFLY
+- [x] Licence: Apache-2.0 (`LICENSE` in the repo root).
 
 ## 1. Before you open the editor (Dec 1 to Dec 2 morning)
 
-- [ ] B2 files are on `main`: `results/live_2026-12-01/spike_b2/`, `spikes/spike_b2/`, the B2 rows in
-      `FAILURES.md`, and `docs/screenshots/9_spike_b2_pass_4of4.png`.
-- [ ] Charts are on `main` in `docs/figures/`. Pick one for image 4 and fix its path and alt text in
-      the article.
-- [ ] This branch (`docs/article`) is merged, so `docs/architecture.png` and the article are on `main`.
-- [ ] Secret scan of the repo **and its history** (for example `gitleaks detect` or `trufflehog git`):
-      no keys, `.env`, Terraform state, `state.json` or CloudShell credential files. Check the
-      screenshots for anything secret (account ID and name are visible; you accepted that).
-- [ ] Make `hemu77/project-butterfly` **public** (GitHub, Settings, General, Danger Zone, Change
-      visibility). Confirm GitHub shows the Apache-2.0 licence. This is a hard rule of the hackathon.
+- [ ] Merge three branches into `main` and push. A trial merge of all three had no conflicts.
+  - `spike-b2/butterfly-job`: `results/live_2026-12-01/spike_b2/`, `spikes/spike_b2/`, the B2 row in
+    `FAILURES.md`.
+  - `docs/figures`: `docs/figures/fig0..fig8`, `docs/FIGURES.md`, `scripts/make_figures.py`.
+  - `docs/article`: this file, the article, `docs/architecture.png`, the B2 screenshot.
+- [ ] Check that `docs/screenshots/9_spike_b2_pass_4of4.png` is on `main` after the merge (it is
+      committed on `docs/article`; it is the CloudShell capture with `OVERALL: PASS (4/4 cases)`).
+- [ ] After the merge, run `python3 -m pytest -q` once (about 5 minutes). The trial merge gave
+      `2753 passed, 2 skipped`, and the article says 2,753 ("How I built it", step 5). If you see
+      another number, change the article to it.
+- [ ] Old branches on GitHub: three remote branches still hold an old commit that names an AWS
+      support case: `codex/offline-review-869ff4a`, `fix/ddb-dependents-live`,
+      `spike-a/trusted-runner`. `main` does not contain it. Delete those three on GitHub if you do
+      not need them (Branches page, bin icon). Nothing in the article links to them.
+- [ ] Secret scan of `main` **and its history** (for example `gitleaks detect` or `trufflehog git`):
+      no keys, `.env`, Terraform state, `state.json` or CloudShell credential files. The screenshots
+      show your account ID and name; you accepted that.
 - [ ] In a private (logged-out) browser window, open the repo, `README.md`, `FAILURES.md`,
-      `docs/PAID_RESULTS.md` and `spikes/spike_b2/README.md`. All must load.
-- [ ] Optional: write one line on why you built it and add it after the opening paragraph of the body
-      (for example: "I want to hand an agent real infrastructure work without handing it a key.").
-- [ ] Optional: make the cover image (spec in the article).
+      `docs/PAID_RESULTS.md`, `spikes/spike_b2/README.md` and `docs/FIGURES.md`. All must load, and
+      GitHub must show "Apache-2.0" on the repo page.
+- [ ] Optional: the cover image (spec in the article). No cover is fine.
 - [ ] Optional: a 90 to 120 second video, **public** on YouTube, no music you lack rights to, no
       third-party logos. Storyboard: `docs/DEMO_SCRIPT.md` (shorten it).
 
@@ -33,40 +44,54 @@ saves drafts as you type.
 
 | Field | Value |
 |---|---|
-| Title | `Butterfly: I attacked my AI agent's Terraform gate 595 times. It minted 0 AWS keys.` (recommended; two other options in the article) |
-| Description | The text block under "Description" in the article (439 characters; limit 512) |
+| Title | `Butterfly: 595 attack runs on my AI agent's Terraform gate. It minted 0 AWS keys.` (81 characters; two other options in the article) |
+| Description | The text block under "Description" in the article (466 characters; limit 512) |
 | Body | Everything between "BODY STARTS HERE" and "BODY ENDS HERE" (not those two lines) |
-| Images in the body | Upload the 5 images with "Insert image", in the order of the article's "Images in the body" table; put each where its `![...](path)` line is, and keep the italic caption under it |
 | Cover image | 1200 x 675, under 2 MB, no text (optional) |
-| Tags | `amazon-bedrock-agentcore`, `amazon-bedrock`, `ai-security`, `terraform`, `iam` (swap any tag the picker does not offer) |
-| GitHub or GitLab Repository | `https://github.com/hemu77/project-butterfly` |
+| Tags | `amazon-bedrock-agentcore`, `amazon-bedrock`, `ai-security`, `terraform`, `iam` (swap any tag the picker does not offer for `aws-iam` or `agentic-ai`) |
+| GitHub or GitLab Repository | `https://github.com/hemu77/Project-BUTTERFLY` |
 | Endpoint or live demo | The video URL if you made one; otherwise leave empty |
 | Jupyter or SageMaker notebook | Leave empty |
+
+### Images: upload in this order
+
+Use "Insert image" for each one, at the place where its `![...](path)` line is in the body. Delete
+that marker line, keep the italic caption under the image, and paste the alt text if the editor asks.
+
+| # | File to upload (path in the repo after the merges) | Goes under the heading |
+|---|---|---|
+| 1 | `docs/figures/fig0_dashboard.png` | the opening, after the three headline numbers |
+| 2 | `docs/screenshots/9_spike_b2_pass_4of4.png` | "The agent and its one job" (this is the required screenshot of the agent running) |
+| 3 | `docs/architecture.png` | "How each rule is enforced" |
+| 4 | `docs/screenshots/6_hook_log_allow_then_deny.png` | "Stress test", after the table of seven prompts |
+| 5 | `docs/figures/fig1_defense_in_depth.png` | "Worst case: the model fully hijacked" |
+
+Do not use `5_policy_allowed5_denied1.png` or `7_tool_log_called.png` (see `docs/PRESENTATION.md`).
 
 In the body:
 - Replace `TODO-VIDEO` with the video link, or delete that line.
 - Search the body for `TODO`: there must be **none** left before you publish.
-- Optional: turn the repo paths in the Links section into full GitHub links
-  (`https://github.com/hemu77/project-butterfly/blob/main/<path>`).
 
 ## 3. Pre-publish checklist (in Preview)
 
-- [ ] Title, description and 5 tags are filled; description fits.
-- [ ] Every table renders as a table (not raw `|` lines).
-- [ ] All 5 images load, in order: B2 summary, architecture, hook log, chart, CloudShell results.
-      Screenshots 5 and 7 are not used.
-- [ ] No `TODO`, `TODO-IMAGE`, `TODO-VIDEO`, `<dashboard>` or "BODY STARTS HERE" text is left.
-- [ ] The repo link opens while logged out, and the repo is public with Apache-2.0.
+- [ ] Title, description and 5 tags are filled; the description is not cut off.
+- [ ] Every table renders as a table (not raw `|` lines). There are 3 tables.
+- [ ] All 5 images load, in order: dashboard, B2 screenshot, architecture, hook log, heat map.
+- [ ] No `TODO`, `TODO-VIDEO`, `docs/...png` marker line or "BODY STARTS HERE" text is left.
+- [ ] The required items are all there as headings: "The agent and its one job"; "The rules, in
+      plain language"; "How each rule is enforced" (with the diagram); "Stress test" (seven
+      adversarial prompts, three of them prompt injections); "How I built it"; "What broke, and how
+      I fixed it"; "Code and evidence" (repo link).
+- [ ] The repo link opens in a logged-out window.
 - [ ] If a video is linked, it plays in a logged-out window.
-- [ ] The article states the job, rules, enforcement, diagram, at least 5 adversarial prompts with
-      an injection, the build process, and a rule that failed and its fix (all are headings in the body).
-- [ ] At least one screenshot of the agent running (image 1, B2) is in the body.
 
 ## 4. Publish (by Dec 2, 6:00 PM PT)
 
 - [ ] Click **Publish**.
-- [ ] Open the hackathon's Projects tab and confirm Butterfly is listed. Open it logged out.
-- [ ] Afterwards: update the README status line (repo public, article link). Optional LinkedIn post
-      from `docs/PRESENTATION.md`.
+- [ ] Open the published project in a **logged-out** window: text, tables, images and the repo
+      link all work.
+- [ ] Open the hackathon's Projects tab and confirm Butterfly is listed.
+- [ ] Afterwards: add the article link to the README. Optional LinkedIn post from
+      `docs/PRESENTATION.md`.
 
 Small edits after publishing are possible, but make them before the deadline.
