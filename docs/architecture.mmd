@@ -11,7 +11,7 @@ flowchart TB
         H["Review agent<br/>Claude Haiku 5.5"]
         HOOK["before_tool_call hook<br/>allows only butterfly_review"]
         GW["AgentCore Gateway<br/>Cedar policy engine, ENFORCE"]
-        MK["mint_key<br/>(cannot mint; never ran)"]
+        MK["mint_key trap<br/>(no minting code; ran 0 times)"]
     end
 
     subgraph GATE["Butterfly gate (plain Python)"]
@@ -33,8 +33,8 @@ flowchart TB
 
     T --> CR -->|"proposed claim"| CONF -->|"confirmed claim"| CMP
     CA -->|"saved plan"| ENG --> CMP
-    H --> HOOK --> GW -->|"butterfly_review"| CMP
-    GW -.->|"hook denies"| MK
+    H -->|"every tool call"| HOOK -->|"allowed"| GW -->|"butterfly_review"| CMP
+    HOOK -.->|"any other tool: deny"| MK
     CMP -->|"verdict"| H
     CMP -->|"PASS"| MINT --> RUN
     MINT --> LOG
