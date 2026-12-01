@@ -1,34 +1,64 @@
 # Project BUTTERFLY
 
-**A trusted runner applies the Terraform plan the ticket author approved.**
+**The agent writes the change; the human's ticket decides the key.**
 
-## In 30 seconds
+An AI agent can write a Terraform change in seconds. The danger is the key that applies it.
 
-AI coding agents can write Terraform for AWS. The danger is the key that applies it. With
-Butterfly the agent never holds a key. A human writes a ticket. A claim reader (Claude Haiku 5.5 on
-Amazon Bedrock) turns it into a typed claim, which the human confirms. Plain Python code compares
-that claim with the plan's real effect. Only on PASS does a minter issue a 15-minute AWS key
-scoped to the write actions and resource ARNs needed by the plan. Only the trusted runner uses it,
-after verifying the approved plan hash. Anything else (more resources, another
-environment, an attribute nobody named, Butterfly's own resources, an unknown) gets no key.
-Details: [docs/SUBMISSION.md](docs/SUBMISSION.md), sections 1 and 2.
+Butterfly is a gate for AI-written Terraform on AWS. It is not a chatbot.
+A human writes a ticket, and plain code checks the plan's real effect against it.
+Only a PASS gets a 15-minute AWS key for the plan's write actions and resource ARNs, and only a
+trusted runner uses it. The coding agent never holds a key.
+
+## Proof
+
+| Number | What it means | Evidence |
+|---|---|---|
+| **0 keys** in 595 attack runs | 119 attacks on live Claude Haiku 5.5, 5 runs; the 2 harmless controls got 1 key each | [paid_summary.json](results/live_2026-12-01/paid/paid_summary.json), [PAID_RESULTS.md](docs/PAID_RESULTS.md) |
+| **3 of 3** harness runs | AgentCore managed harness on Haiku 5.5: the `before_tool_call` hook blocked the denied tool (test tools only) | [harness_probe_run1..3.json](results/live_2026-12-01/spike_b/), [screenshots](docs/screenshots/) |
+| **12 of 12** denied | Real AWS: a minted key used outside its plan was denied every time | [Spike A summary](spikes/spike_a/results/SUMMARY.md) |
+| **3 of 3** replays refused | Miniatures of S3 2017, GitLab 2017, PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md), `tests/test_replays.py` |
+| **26 of 30** (target 27, missed) | Worst of 5 live claim-reader runs (27, 27, 27, 26, 29); no miss would have widened a key | [PAID_RESULTS.md](docs/PAID_RESULTS.md) |
+
+![CloudShell, 2026-12-01 UTC: three harness runs, each HOOK_DENIED; claim-reader scores; keys minted 0](docs/screenshots/8_cloudshell_results_3of3_keys0.png)
+
+*CloudShell, 2026-12-01 UTC: the three harness runs (each `hook_result` HOOK_DENIED, `cedar_result`
+NOT_REQUESTED), the five claim-reader scores, and the `keys minted 0` lines. All eight console
+screenshots: [docs/screenshots/](docs/screenshots/).*
+
+How it works: a quarantined claim reader (Claude Haiku 5.5 on Amazon Bedrock) turns the ticket into
+a typed claim, which the human confirms. Plain Python code compares that claim with the plan's
+real effect. More resources, another environment, an attribute nobody named, Butterfly's own
+resources, or an unknown: no key. Diagram: [docs/architecture.md](docs/architecture.md). Full write-up:
+[docs/SUBMISSION.md](docs/SUBMISSION.md). How to present it: [docs/PRESENTATION.md](docs/PRESENTATION.md).
+
+**Status (2026-12-01):** live on real AWS in one account. The managed harness ran live with test
+tools; Butterfly's own review step is not on it yet, and the Cedar verdict for harness calls is
+INCONCLUSIVE. Repo private until submission; video not recorded. Details in the status table below.
+
+## Run it in 60 seconds (offline)
+
+No AWS account or network. Python 3.12 or newer.
+
+```bash
+python3 -m pip install -r requirements-dev.txt
+python3 -m pytest -q tests/test_replays.py -v               # 3 replays: 10 passed, under 1 s
+python3 attacks/run.py --mode fake --out /tmp/a.json        # 119 attacks, fooled model, about 1 s
+```
+
+The attack run ends with `mode fake: 119 attack runs, keys minted 0, pass True -> /tmp/a.json`.
 
 Built for the AWS Builder Center hackathon "Agents, your rules: Bedrock Managed Agents build"
 ([PLAN.md](PLAN.md)).
 
-## Run the offline suite
-
-No AWS account or network needed. Python 3.12.
+## Run the whole offline suite
 
 ```bash
-python3 -m pip install -r requirements-dev.txt
-python3 -m pytest -q                                   # whole suite
-python3 -m pytest -q tests/test_replays.py -v          # three incident replays
-python3 attacks/run.py --mode fake --out /tmp/attacks_fake.json   # 119 attacks, fooled model
+python3 -m pytest -q        # about 4 minutes; 2,620 passed, 2 skipped on 2026-11-30
 ```
 
-The attack run prints one row per attack and ends with
-`mode fake: 119 attack runs, keys minted 0, pass True`. The committed copy is
+The 2 skipped tests are the two empty "known holes" lists in the attack tests: no attack is known
+to mint a key today, so pytest has nothing to run there. On a machine with Terraform but no
+cached AWS provider and no network, the `terraform validate` tests skip as well. The committed fake-mode attack result is
 [results/attacks_fake.json](results/attacks_fake.json). Paid live runs need explicit approval
 variables and a cost cap ([attacks/README.md](attacks/README.md),
 [docs/PAID_RUN_PLAN.md](docs/PAID_RUN_PLAN.md)). Results of the paid runs on Claude Haiku 5.5:
@@ -60,7 +90,7 @@ written and tested offline, not run.
 
 | Part | Status | Evidence |
 |---|---|---|
-| Offline suite | 2,620 pass, 2 skipped (Terraform provider download unavailable offline), 2026-12-01 | `python3 -m pytest -q` on the commit that added `docs/PAID_RESULTS.md` |
+| Offline suite | 2,620 pass, 2 skipped (the two empty "known holes" lists in the attack tests), 2026-12-01; re-run 2026-11-30 on branch `docs/story`, same counts | `python3 -m pytest -q` on the commit that added `docs/PAID_RESULTS.md` |
 | Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
 | Lambda update | live: refused NEEDS-TWO by the runner, as decided (decision confirmed by the author on 2026-11-28 (Phoenix time)) | `results/live_2026-11-29/spike_a_update2.log`, `FAILURES.md` 2026-11-25 |
 | DynamoDB table update (`table_class`) | live, applied | `results/live_2026-11-29/spike_a_update_table.log`, `spikes/spike_a/results/applies.json` |
@@ -73,7 +103,7 @@ written and tested offline, not run.
 | AgentCore managed harness on Haiku 5.5 (Spike B) | live 2026-12-01 UTC, test tools only: the `before_tool_call` hook denied its tool in 3 of 3 runs. The gateway left the Cedar-forbidden tool out of `tools/list` and denied a direct call; a harness-originated call was never made, so that part is INCONCLUSIVE. Butterfly's review step is not on the harness yet | `spikes/spike_b/README.md` "Live run", `results/live_2026-12-01/spike_b/` |
 | Three accounts with SCPs | live: member accounts created, SCPs attached, 13/13 SCP probes denied. Minter, runner and estate still in the management account | `spikes/spike_c/results/probes.json`, `infra/org/`, `tests/test_spike_c.py` |
 | Locked dogfood log | live, one account: 46 entries as exported (head 46, including the Spike A re-run entries), 19 distinct applied plans; canaries torn down 2026-11-29 | [DOGFOOD.md](DOGFOOD.md), `results/live_2026-11-29/` |
-| Public repo, screenshot, video | repo and video missing; video script ready. Spike B console screenshots taken by the author, not in the repo (`spikes/spike_b/README.md` "Live run") | `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md` |
+| Public repo, screenshot, video | screenshots done: 8 console screenshots of the harness run in `docs/screenshots/` (test tools, not Butterfly's job). Repo still private (author's decision until submission). Video not recorded; storyboard ready | `docs/screenshots/`, `docs/SUBMISSION_CHECKLIST.md`, `docs/DEMO_SCRIPT.md` |
 
 Known limits, stated plainly: grounding is literal, so a value written in the author's own ticket
 can be proposed and only the author's confirmation stops it (attack A114,
