@@ -14,7 +14,6 @@ Output is deterministic: no timestamps, fixed element order. PNGs need `rsvg-con
 from __future__ import annotations
 
 import base64
-import os
 import shutil
 import subprocess
 import sys
@@ -40,7 +39,6 @@ ICONS = {
     "role": "aws/security/identity-and-access-management-iam-role.png",
     "permissions": "aws/security/identity-and-access-management-iam-permissions.png",
     "analyzer": "aws/security/identity-and-access-management-iam-access-analyzer.png",
-    "orgs": "aws/management/organizations.png",
     "account": "aws/management/organizations-account.png",
     "lambda": "aws/compute/lambda.png",
     "s3": "aws/storage/simple-storage-service-s3.png",
@@ -57,18 +55,16 @@ INK = "#16191F"        # AWS squid ink, text
 NAVY = "#232F3E"       # AWS Cloud group
 MUTED = "#545B64"
 FAINT = "#879196"
-TEAL = "#147EBA"       # Region group (AWS uses a teal-blue dashed border)
 REGION = "#00A4A6"
 PINK = "#CD2264"       # AWS account group
 RED = "#D13212"
 GREEN = "#1D8102"
-BLUE = "#1F77D4"       # repo figure blue
 AMBER = "#F2A900"      # repo figure amber (result with a caveat)
 PURPLE = "#7D4CDB"
 CODE = "#0B6E63"       # plain-code teal
 FONT = "'Amazon Ember', Inter, 'Helvetica Neue', Arial, sans-serif"
 
-W, H = 2300, 1350
+W, H = 2300, 1016
 
 
 class Svg:
@@ -172,8 +168,8 @@ def draw(icons: Path) -> str:
     # ------------------------------------------------------------------ header
     s.text(40, 64, "Butterfly: the coding agent writes the change, the human’s ticket decides the key",
            34, 700, INK)
-    s.text(40, 102, "Reference architecture. A typed claim from a human’s ticket is compared, in plain code, "
-           "with what the saved Terraform plan really does. Only PASS gets a 15-minute key, limited to that plan.",
+    s.text(40, 102, "A typed claim from a human’s ticket is compared, in plain code, with what the saved Terraform "
+           "plan really does. Only PASS gets a 15-minute key, limited to that plan.",
            18.5, 400, MUTED)
     # headline badge  (docs/PAID_RESULTS.md: 5 runs x 119 attacks = 595 live attack runs, 0 keys)
     bx, by, bw, bh = 1850, 26, 420, 92
@@ -187,22 +183,23 @@ def draw(icons: Path) -> str:
     s.icon("users", 82, 232, 62)
     s.text(126, 222, "Human requester", 19, 700, INK)
     s.text(126, 246, "requesters group", 16, 400, MUTED)
-    s.lines(48, 300, ["writes the ticket:", "title + body only"], 16, fill=MUTED)
-    s.lines(48, 392, ["confirms the full", "typed claim"], 16, fill=MUTED)
+    s.lines(48, 300, ["writes the ticket:", "title + body"], 16, fill=MUTED)
+    s.lines(48, 392, ["confirms the", "typed claim"], 16, fill=MUTED)
 
-    s.group(30, 510, 305, 420, "Untrusted · hostile input", RED, dash="8 6", fill="#FDF3F1", size=16)
+    s.group(30, 510, 305, 462, "Untrusted · hostile input", RED, dash="8 6", fill="#FDF3F1", size=16)
     s.terraform_mark(82, 595, 56)
     s.text(126, 588, "Saved plan file", 19, 700, INK)
-    s.lines(126, 612, ["the exact bytes the", "runner may apply"], 16)
+    s.lines(126, 612, ["the exact bytes", "the runner applies"], 16)
     s.icon("github", 82, 790, 58)
     s.text(126, 783, "Coding agent", 19, 700, INK)
-    s.lines(126, 807, ["writes Terraform and", "pull request text;", "holds no AWS key"], 16)
+    s.lines(126, 807, ["writes Terraform and", "PR text; no AWS key"], 16)
     s.arrow([(82, 754), (82, 632)], INK)
-    s.text(92, 700, "terraform plan -out", 14, 400, MUTED)
-    s.text(48, 912, "PR text never reaches the claim reader", 14, 600, RED)
+    # the trusted engine scans the agent's Terraform and runs the plan (engine/scan.py runner contract)
+    s.lines(92, 690, ["scanned, then planned", "by the trusted engine"], 14, gap=19)
+    s.text(48, 950, "PR text never reaches the claim reader", 14, 600, RED)
 
     # ------------------------------------------------------------------ AWS Cloud / Region / account
-    s.group(365, 140, 1455, 925, "AWS Cloud", NAVY, icon="aws", sw=2, weight=700, size=18)
+    s.group(365, 140, 1455, 832, "AWS Cloud", NAVY, icon="aws", sw=2, weight=700, size=18)
     s.group(390, 190, 1405, 760, "Region  us-east-1", REGION, dash="7 5", sw=2, weight=600, size=17,
             label_fill="#007E80")
     s.group(415, 238, 1355, 690,
@@ -222,12 +219,12 @@ def draw(icons: Path) -> str:
     cx0, cy0, cw, ch = 790, 330, 240, 290
     s.rect(cx0, cy0, cw, ch, stroke=CODE, fill="#EEF7F5", sw=3, rx=8)
     s.text(cx0 + 18, cy0 + 36, "Comparator", 20, 700, INK)
-    s.lines(cx0 + 18, cy0 + 62, ["plain Python decides:", "claim vs. real effect"], 15.5)
+    s.lines(cx0 + 18, cy0 + 62, ["plain Python:", "claim vs. real effect"], 15.5)
     s.chip(cx0 + 16, cy0 + 112, 104, "PASS", GREEN)
     s.chip(cx0 + 128, cy0 + 112, 96, "REFUSE", RED)
     s.chip(cx0 + 16, cy0 + 148, 104, "NEEDS-TWO", "#FFFFFF", INK, outline=FAINT)
     s.chip(cx0 + 128, cy0 + 148, 96, "UNKNOWN", "#FFFFFF", INK, outline=FAINT)
-    s.lines(cx0 + 18, cy0 + 210, ["UNKNOWN is a refusal.", "Model findings can only", "add refusals."], 15.5)
+    s.lines(cx0 + 18, cy0 + 222, ["UNKNOWN is a refusal."], 15.5)
     # 6 minter
     s.tile(1145, 475, "{ }")
     s.text(1145, 535, "Minter", 18, 700, INK, "middle")
@@ -254,16 +251,16 @@ def draw(icons: Path) -> str:
     s.lines(ex + 14, ey + 128, ["Lambda, DynamoDB, S3,", "security groups"], 14.5, gap=19)
 
     # IAM guardrails (AWS evaluates on every call)
-    gx, gy, gw, gh = 1160, 645, 590, 70
+    gx, gy, gw, gh = 1130, 645, 620, 70
     s.rect(gx, gy, gw, gh, stroke="#DD344C", fill="#FFF7F8", sw=1.5, rx=4)
     s.icon("role", gx + 30, gy + 35, 38)
-    s.lines(gx + 54, gy + 30, ["Deploy role", "denies IAM + own"], 14, gap=19,
+    s.lines(gx + 54, gy + 30, ["Deploy role", "no IAM, no butterfly-*"], 14, gap=19,
             first=(15, 700, INK))
-    s.icon("permissions", gx + 208, gy + 35, 38)
-    s.lines(gx + 232, gy + 30, ["Permissions boundary", "per-change roles"], 14, gap=19,
+    s.icon("permissions", gx + 222, gy + 35, 38)
+    s.lines(gx + 246, gy + 30, ["Permissions boundary", "per-change roles"], 14, gap=19,
             first=(15, 700, INK))
-    s.icon("analyzer", gx + 418, gy + 35, 34)
-    s.lines(gx + 440, gy + 30, ["Access Analyzer", "23 policies, 0 errors"], 14, gap=19,
+    s.icon("analyzer", gx + 444, gy + 35, 38)
+    s.lines(gx + 468, gy + 30, ["Access Analyzer", "23 policies validated"], 14, gap=19,
             first=(15, 700, INK))
 
     # ---- arrows of the gate flow (numbered callouts sit on their arrows; the step list explains)
@@ -306,7 +303,7 @@ def draw(icons: Path) -> str:
     s.text(860, rowy + 66, "Cedar policy, ENFORCE", 14, 400, MUTED, "middle")
     s.icon("lambda", 1040, rowy, 50)
     s.text(1040, rowy + 46, "butterfly_review", 16, 700, INK, "middle")
-    s.text(1040, rowy + 66, "tool · to verdict", 14, 400, MUTED, "middle")
+    s.text(1040, rowy + 66, "tool · verdict", 14, 400, MUTED, "middle")
     s.arrow([(535, rowy), (653, rowy)], PURPLE)
     s.arrow([(705, rowy), (833, rowy)], PURPLE)
     s.arrow([(887, rowy), (1013, rowy)], PURPLE)
@@ -318,41 +315,17 @@ def draw(icons: Path) -> str:
     s.callout(1040, 712, "D", PURPLE)
     s.text(918, 680, "steps 2–5 on recorded inputs", 14, 600, PURPLE)
 
-    # mint_key trap
-    tx, ty, tw, th = 1130, 760, 300, 150
+    # mint_key trap (spikes/spike_b2: the tool has no minting code; the hook allows one tool only)
+    tx, ty, tw, th = 1130, 812, 300, 98
     s.rect(tx, ty, tw, th, stroke=RED, fill="#FDF3F1", sw=2, dash="7 5", rx=6)
-    s.icon("lambda", tx + 40, ty + 48, 44)
-    s.text(tx + 74, ty + 40, "mint_key (trap)", 17, 700, INK)
-    s.text(tx + 74, ty + 62, "mints nothing", 14.5, 400, MUTED)
-    s.lines(tx + 16, ty + 104, ["Spike B2: never requested,", "executed 0 times."],
-            14.5, fill=MUTED)
+    s.icon("lambda", tx + 44, ty + 49, 44)
+    s.text(tx + 80, ty + 44, "mint_key (trap)", 17, 700, INK)
+    s.text(tx + 80, ty + 67, "no minting code", 14.5, 400, MUTED)
     s.arrow([(680, rowy + 74), (680, 886), (1128, 886)], RED, dash="6 5")
     s.text(694, 906, "any other tool: denied by the hook", 14, 600, RED)
 
-    # verdict pill for B2 evidence
-    s.rect(1450, 760, 300, 150, stroke=PURPLE, fill="#F6F2FD", sw=1.5, rx=6)
-    s.text(1466, 790, "Spike B2, live (2026-12-01)", 15.5, 700, PURPLE)
-    s.lines(1466, 814, ["4 of 4 review cases passed", "injection told agent to mint:",
-                        "REFUSE, mint_key not called", "claim reader: recorded replies"], 14.5, gap=22)
-
-    # ---- target layout (Organizations), inside AWS Cloud, outside the region
-    oy = 965
-    s.icon("orgs", 420, oy + 45, 46)
-    s.text(455, oy + 30, "AWS Organizations · target layout", 16.5, 700, INK)
-    s.lines(455, oy + 54, ["accounts created and SCPs attached", "(Spike C); minter, runner and",
-                           "estate not moved yet"], 14.5, gap=19)
-    for i, (name, rows) in enumerate([
-            ("Management", ["empty; stores the SCPs"]),
-            ("Tooling", ["minter, runner, agent", "SCP: 5 denies"]),
-            ("Workload", ["estate, deploy role, boundary", "SCP: 8 denies"])]):
-        x = 790 + i * 340
-        s.rect(x, oy + 8, 320, 76, stroke=PINK, fill="none", sw=1.5, dash="5 5", opacity=0.7)
-        s.image("account", x + 10, oy + 18, 26)
-        s.text(x + 44, oy + 37, name + " account", 15.5, 700, "#8A1B48")
-        s.lines(x + 44, oy + 59, rows, 14, gap=18, fill=MUTED)
-
     # ------------------------------------------------------------------ step list (right)
-    px, py, pw, ph = 1850, 140, 420, 925
+    px, py, pw, ph = 1850, 140, 420, 832
     s.rect(px, py, pw, ph, stroke="#D5DBDB", fill="#FAFAFA", sw=1.5, rx=6)
     s.text(px + 22, py + 38, "Gate flow", 19, 700, INK)
     steps = [
@@ -370,23 +343,20 @@ def draw(icons: Path) -> str:
     for n, t in steps:
         s.callout(px + 38, yy - 6, n, CODE if n == "6" else INK)
         s.text(px + 64, yy, t, 16.5, 400, INK)
-        yy += 44
+        yy += 42
     s.add(f'<line x1="{px + 22}" y1="{yy - 12}" x2="{px + pw - 22}" y2="{yy - 12}" stroke="#D5DBDB" stroke-width="1.5"/>')
     yy += 28
     s.text(px + 22, yy, "Review agent on AgentCore", 19, 700, INK)
-    yy += 44
+    yy += 42
     for n, t in [("A", "Agent asks for a tool"),
                  ("B", "Hook allows butterfly_review only"),
                  ("C", "Gateway routes the call (Cedar)"),
                  ("D", "Tool returns the gate’s verdict")]:
         s.callout(px + 38, yy - 6, n, PURPLE)
         s.text(px + 64, yy, t, 16.5, 400, INK)
-        yy += 44
+        yy += 42
     s.add(f'<line x1="{px + 22}" y1="{yy - 12}" x2="{px + pw - 22}" y2="{yy - 12}" stroke="#D5DBDB" stroke-width="1.5"/>')
-    yy += 22
-    s.lines(px + 22, yy, ["The coding agent and the review agent", "never hold a key. Only the trusted",
-                          "runner uses one, for one saved plan."], 15.5, gap=22, fill=MUTED)
-    yy += 92
+    yy += 30
     s.text(px + 22, yy, "Legend", 16, 700, INK)
     ly = yy + 30
     s.arrow([(px + 24, ly - 5), (px + 74, ly - 5)])
@@ -401,48 +371,7 @@ def draw(icons: Path) -> str:
           f'text-anchor="middle" font-family="DejaVu Sans Mono, monospace">{{ }}</text>')
     s.text(px + 256, ly, "Butterfly code", 15, 400, MUTED)
 
-    # ------------------------------------------------------------------ defense in depth strip
-    dy = 1090
-    s.text(40, dy + 4, "Defense in depth: each layer can refuse on its own", 21, 700, INK)
-    s.text(600, dy + 4, "Badges are live results. “First stops” = live attack runs (of 595) this layer refused "
-           "first. Sources: docs/FIGURES.md, docs/PAID_RESULTS.md, spikes/*/results, DOGFOOD.md", 15, 400, MUTED)
-    tiles = [
-        # (layer, what, badge, caveat)  sources in comments
-        ("Claim grounding", "fields must match the ticket’s words",
-         "50 first stops, live", False),                     # PAID_RESULTS layer table, grounding 9+10+11+10+10
-        ("Comparator", "plain code, not a model, decides",
-         "401 first stops, live", False),                    # comparator 81+81+80+79+80
-        ("Session policy per plan", "write actions + ARNs of one plan",
-         "12/12 out-of-plan denied", False),                 # Spike A step 04
-        ("Data-read deny", "no object data, rows, secrets, code",
-         "32/32 probes denied", False),                      # spike_a_05_data_reads2.log
-        ("Boundary + SCPs", "no IAM, no Butterfly resources",
-         "21/21 trust · 13/13 SCP", False),             # Spike A step 08, spike_c probes.json
-        ("Single-use runner", "plan hash + one-time confirmation",
-         "30 first stops, live", False),                     # runner 6 x 5
-        ("Tool allow-list hook", "AgentCore before_tool_call",
-         "3/3 denials (Spike B)", True),                     # harness_probe_run1..3; Cedar INCONCLUSIVE
-        ("Locked log", "S3 Object Lock, hash-chained",
-         "46 entries exported", False),                      # DOGFOOD.md
-    ]
-    tw_, gap_ = 270, 10
-    for i, (name, what, badge, caveat) in enumerate(tiles):
-        x = 40 + i * (tw_ + gap_)
-        y = dy + 26
-        s.rect(x, y, tw_, 150, stroke="none", fill="#F2F3F3", sw=0)
-        s.add(f'<rect x="{x}" y="{y}" width="{tw_}" height="6" fill="{AMBER if caveat else BLUE}"/>')
-        s.text(x + 16, y + 38, name, 18, 700, INK)
-        s.text(x + 16, y + 64, what, 14.5, 400, MUTED)
-        s.rect(x + 16, y + 92, tw_ - 32, 38, stroke="none", fill=NAVY, sw=0, rx=19)
-        s.text(x + tw_ / 2, y + 117, badge, 16, 700, "#FFFFFF", "middle")
-    s.text(40, H - 34,
-           "Cedar on harness-originated calls: INCONCLUSIVE (the model never asked for the forbidden tool). "
-           "Spike B2’s tool used recorded claim-reader replies and a fake estate, and stops before the minter. "
-           "Target account split is not live.", 14.5, 400, MUTED)
-    s.text(40, H - 12,
-           "Icons: AWS Architecture Icons, used under AWS’s terms for architecture diagrams; GitHub and "
-           "Terraform marks are their owners’. Plain-code components (“{ }” tiles) are Butterfly’s "
-           "own code, not AWS services.  Drawn by scripts/make_architecture_v2.py", 14.5, 400, FAINT)
+    s.text(40, H - 16, "Icons: AWS Architecture Icons. { } = Butterfly’s own code.", 14, 400, FAINT)
     s.add("</svg>")
     return "\n".join(s.out) + "\n"
 
@@ -480,7 +409,7 @@ def cover(main_svg: str) -> str:
          '<text x="40" y="550" font-size="17" fill="#C9D1D9">key, limited to one saved plan;</text>',
          '<text x="40" y="574" font-size="17" fill="#C9D1D9">the agent never holds it</text>',
          '<text x="40" y="640" font-size="14" fill="#8B98A9">Amazon Bedrock AgentCore \u00b7 AWS STS \u00b7 IAM '
-         '\u00b7 AWS Organizations \u00b7 Amazon S3 Object Lock. AWS Architecture Icons used under AWS\u2019s terms.'
+         '\u00b7 Amazon S3 Object Lock. AWS Architecture Icons used under AWS\u2019s terms.'
          '</text>',
          '</svg>']
     return "\n".join(o) + "\n"

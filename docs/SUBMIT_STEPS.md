@@ -18,7 +18,7 @@ Only you can do steps that publish something. Nothing below is automated.
       this merge has no conflicts. It brings this file, the article, `docs/architecture.png` and
       `docs/architecture.svg`.
 - [ ] Merge `docs/arch-v2` into `main`: it replaces `docs/architecture.png` and `.svg` with the
-      AWS reference-architecture version (3200 x 1879, `scripts/make_architecture_v2.py`) and adds
+      AWS reference-architecture version (3200 x 1414, `scripts/make_architecture_v2.py`) and adds
       the 1200 x 675 cover `docs/architecture_dark.png`.
 - [ ] Check that `docs/screenshots/9_spike_b2_pass_4of4.png` is on `main` (it came in with the
       Spike B2 merge; it is the CloudShell capture with `OVERALL: PASS (4/4 cases)`).
@@ -64,7 +64,7 @@ that marker line, keep the italic caption under the image, and paste the alt tex
 |---|---|---|
 | 1 | `docs/figures/fig0_dashboard.png` | the opening, after the three headline numbers |
 | 2 | `docs/screenshots/9_spike_b2_pass_4of4.png` | "The agent and its one job" (this is the required screenshot of the agent running) |
-| 3 | `docs/architecture.png` (3200 x 1879, drawn by `scripts/make_architecture_v2.py`) | "How each rule is enforced" |
+| 3 | `docs/architecture.png` (3200 x 1414, drawn by `scripts/make_architecture_v2.py`) | "How each rule is enforced" |
 | 4 | `docs/screenshots/6_hook_log_allow_then_deny.png` | "Stress test", after the table of seven prompts |
 | 5 | `docs/figures/fig1_defense_in_depth.png` | "Worst case: the model fully hijacked" |
 
