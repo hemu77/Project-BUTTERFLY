@@ -76,6 +76,7 @@ def test_every_source_is_rendered(rendered):
     assert sorted(by["attack"]) == ["attack:C01", "attack:C02"]
     assert {i.split(" ")[0] for i in by["spike-a"]} == {"spike-a:delete", "spike-a:update_table", "spike-a:bulk",
                                                          "spike-a:per-change"}
+    assert by["eval-role"] == ["eval-role:trust policy", "eval-role:invoke policy (haiku-5-5, sonnet-5-5, opus-5-5)"]
     infra = {i.removeprefix("infra:") for i in by["infra"]}
     # the deployed root infra/envs/sandbox/iam: the module's documents plus the estate's Lambda
     # execution role trust policy, and the SCPs
@@ -250,3 +251,11 @@ def test_documented_inventory_excludes_the_separate_dogfood_bucket_policy():
     for text in (vp.__doc__, (ROOT / "README.md").read_text()):
         assert "dogfood bucket policy" in text.lower()
         assert "every policy Butterfly writes" not in text
+
+
+def test_eval_role_invoke_policy_is_invoke_only_on_exact_arns():
+    doc = vp.eval_role_policies()[1]["document"]
+    for stmt in doc["Statement"]:
+        assert stmt["Effect"] == "Allow" and stmt["Action"] == "bedrock:InvokeModel"
+        assert not any("*" in r for r in stmt["Resource"])
+    assert {s["Sid"] for s in doc["Statement"]} == {"InvokeHaikuOnly", "InvokeSonnetOnly", "InvokeOpusOnly"}

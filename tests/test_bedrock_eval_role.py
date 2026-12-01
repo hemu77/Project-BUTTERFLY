@@ -49,13 +49,22 @@ if (svc, op) == ("iam", "get-role"):
 if op in st.get("fail_ops", []):
     err("An error occurred (ServiceFailure)")
 if (svc, op) == ("iam", "list-role-policies"):
-    out(st["roles"][arg("--role-name")].get("inline", "invoke-haiku-5-5" if "perm" in st["roles"][arg("--role-name")] else ""))
+    role = st["roles"][arg("--role-name")]
+    if "inline" in role:
+        out(role["inline"])
+    names = sorted(role.get("policies", {}))
+    out("\t".join(names) if names else ("invoke-haiku-5-5" if "perm" in role else ""))
 if (svc, op) == ("iam", "list-attached-role-policies"):
     out(st["roles"][arg("--role-name")].get("attached", ""))
 if (svc, op) == ("iam", "list-role-tags"):
     out(st["roles"][arg("--role-name")].get("tag", ""))
 if (svc, op) == ("bedrock", "get-inference-profile"):
-    out(json.dumps(st["profile"]))
+    ident = arg("--inference-profile-identifier")
+    if ident == "us.anthropic.claude-haiku-5-5":
+        out(json.dumps(st["profile"]))
+    if ident in st.get("profiles", {}):
+        out(json.dumps(st["profiles"][ident]))
+    err("An error occurred (ResourceNotFoundException)")
 if (svc, op) == ("iam", "create-role"):
     st["roles"][arg("--role-name")] = {"tag": "bedrock-eval",
         "trust": json.load(open(arg("--assume-role-policy-document")[7:]))}
@@ -66,13 +75,26 @@ if (svc, op) == ("iam", "update-assume-role-policy"):
 if (svc, op) == ("iam", "update-role"):
     out("")
 if (svc, op) == ("iam", "put-role-policy"):
-    st["roles"][arg("--role-name")]["perm"] = json.load(open(arg("--policy-document")[7:]))
+    doc = json.load(open(arg("--policy-document")[7:]))
+    role = st["roles"][arg("--role-name")]
+    role["perm"] = doc
+    role.setdefault("policies", {})[arg("--policy-name")] = doc
     out("")
 if (svc, op) == ("sts", "assume-role"):
     vals = st.get("assume", "ASIAFAKE\tsecret\ttoken\t2026-11-28T13:00:00+00:00").split("\t")
     out(json.dumps(dict(zip(["AccessKeyId", "SecretAccessKey", "SessionToken", "Expiration"], vals))))
 if (svc, op) == ("iam", "delete-role-policy"):
-    st["roles"][arg("--role-name")].pop("perm", None); out("")
+    role = st["roles"][arg("--role-name")]
+    name = arg("--policy-name")
+    if name in role.get("policies", {}):
+        role["policies"].pop(name)
+    elif name == "invoke-haiku-5-5" and "perm" in role and not role.get("policies"):
+        role.pop("perm")
+    else:
+        err("An error occurred (NoSuchEntity) when calling the DeleteRolePolicy operation")
+    if not role.get("policies"):
+        role.pop("perm", None)
+    out("")
 if (svc, op) == ("iam", "delete-role"):
     st["roles"].pop(arg("--role-name")); out("")
 err("unexpected call " + " ".join(args), 99)
@@ -298,3 +320,132 @@ def test_create_keeps_max_session_duration_at_one_hour(env):
     assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
     upd = [c["args"] for c in st(state)["calls"] if c["args"][:2] == ["iam", "update-role"]]
     assert upd and upd[0][upd[0].index("--max-session-duration") + 1] == "3600"
+
+
+# ---------------------------------------------------------------- chosen models (agent/models.py)
+OPUS_ARN = f"arn:aws:bedrock:us-east-1:{ACCT}:inference-profile/us.anthropic.claude-opus-5-5"
+OPUS_MODELS = [f"arn:aws:bedrock:{r}::foundation-model/anthropic.claude-opus-5-5"
+               for r in ("us-east-1", "us-east-2", "us-west-2")]
+
+
+def _with_opus(state, models=None):
+    s = st(state)
+    s["profiles"] = {"us.anthropic.claude-opus-5-5": {
+        "inferenceProfileArn": OPUS_ARN, "models": [{"modelArn": m} for m in (models or OPUS_MODELS)]}}
+    state.write_text(json.dumps(s))
+
+
+def test_create_for_chosen_models_allows_exactly_their_profiles(env):
+    e, state, _ = env
+    _with_opus(state)
+    r = run(e, "create", "haiku-5-5", "opus-5-5", approve="create-bedrock-eval-role")
+    assert r.returncode == 0, r.stderr
+    role = st(state)["roles"]["butterfly-bedrock-eval"]
+    assert role["policies"].keys() == {"invoke-eval-models"}
+    assert role["perm"]["Statement"] == [
+        {"Sid": "InvokeHaikuOnly", "Effect": "Allow", "Action": "bedrock:InvokeModel",
+         "Resource": [PROFILE_ARN, *sorted(MODELS)]},
+        {"Sid": "InvokeOpusOnly", "Effect": "Allow", "Action": "bedrock:InvokeModel",
+         "Resource": [OPUS_ARN, *sorted(OPUS_MODELS)]}]
+    asked = [c["args"][c["args"].index("--inference-profile-identifier") + 1]
+             for c in st(state)["calls"] if c["args"][:2] == ["bedrock", "get-inference-profile"]]
+    assert asked == ["us.anthropic.claude-haiku-5-5", "us.anthropic.claude-opus-5-5"]
+
+
+def test_create_opus_only_drops_haiku(env):
+    e, state, _ = env
+    _with_opus(state)
+    assert run(e, "create", "opus-5-5", approve="create-bedrock-eval-role").returncode == 0
+    perm = st(state)["roles"]["butterfly-bedrock-eval"]["perm"]
+    assert [s["Sid"] for s in perm["Statement"]] == ["InvokeOpusOnly"]
+    assert "haiku" not in json.dumps(perm)
+
+
+@pytest.mark.parametrize("keys", [["opus"], ["gpt-5"], ["opus-5-5", "opus-5-5"], ["haiku-5-5;rm"]])
+def test_create_refuses_unknown_or_repeated_models(env, keys):
+    e, state, _ = env
+    _with_opus(state)
+    r = run(e, "create", *keys, approve="create-bedrock-eval-role")
+    assert r.returncode != 0 and not st(state)["roles"]
+
+
+@pytest.mark.parametrize("bad", [
+    ["arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-opus-5"],
+    ["arn:aws:bedrock:eu-west-1::foundation-model/anthropic.claude-opus-5-5"],
+    ["arn:aws:bedrock:us-west-1::foundation-model/anthropic.claude-opus-5-5"],  # not a us-east-1 destination
+    ["arn:aws:bedrock:ca-central-1::foundation-model/anthropic.claude-opus-5-5"],
+    ["arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-opus-5-5*"],
+    [],
+])
+def test_create_refuses_a_profile_routing_elsewhere(env, bad):
+    e, state, _ = env
+    _with_opus(state, OPUS_MODELS + bad if bad else None)
+    if not bad:
+        s = st(state); s["profiles"]["us.anthropic.claude-opus-5-5"]["models"] = []; state.write_text(json.dumps(s))
+    r = run(e, "create", "opus-5-5", approve="create-bedrock-eval-role")
+    assert r.returncode != 0 and not st(state)["roles"]
+
+
+def test_create_replaces_the_legacy_haiku_policy(env):
+    e, state, _ = env
+    s = st(state)
+    s["roles"]["butterfly-bedrock-eval"] = {"tag": "bedrock-eval", "perm": {"legacy": True},
+                                            "policies": {"invoke-haiku-5-5": {"legacy": True}}}
+    state.write_text(json.dumps(s))
+    _with_opus(state)
+    r = run(e, "create", "opus-5-5", approve="create-bedrock-eval-role")
+    assert r.returncode == 0, r.stderr
+    role = st(state)["roles"]["butterfly-bedrock-eval"]
+    assert role["policies"].keys() == {"invoke-eval-models"}
+    deleted = [c["args"] for c in st(state)["calls"] if c["args"][:2] == ["iam", "delete-role-policy"]]
+    assert deleted and deleted[0][deleted[0].index("--policy-name") + 1] == "invoke-haiku-5-5"
+    # with the legacy and the new policy both present, the role is refused (two inline policies)
+    s = st(state); s["roles"]["butterfly-bedrock-eval"]["inline"] = "invoke-eval-models\tinvoke-haiku-5-5"
+    state.write_text(json.dumps(s))
+    assert run(e, "run", "--live", approve="paid-bedrock-eval").returncode == 2
+
+
+def test_run_passes_the_model_choice_into_the_session(env):
+    e, state, tmp = env
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    r = run(e, "run", "--live", "--model", "opus-5-5", approve="paid-bedrock-eval")
+    assert r.returncode == 0, r.stderr
+    assert (tmp / "eval.args").read_text().split()[1:] == ["--live", "--model", "opus-5-5"]
+    child = dict(line.split("=", 1) for line in (tmp / "eval.env").read_text().splitlines() if "=" in line)
+    assert "BF_MODEL_ID" not in child
+    r = run(e | {"BF_MODEL_ID": "opus-5-5"}, "attacks", approve="paid-bedrock-attacks")
+    assert r.returncode == 0, r.stderr
+    child = dict(line.split("=", 1) for line in (tmp / "eval.env").read_text().splitlines() if "=" in line)
+    assert child["BF_MODEL_ID"] == "opus-5-5"
+
+
+def test_delete_removes_new_and_legacy_policy_names(env):
+    e, state, _ = env
+    _with_opus(state)
+    assert run(e, "create", "opus-5-5", approve="create-bedrock-eval-role").returncode == 0
+    assert run(e, "delete", approve="delete-bedrock-eval-role").returncode == 0
+    assert not st(state)["roles"]
+
+
+def test_policy_module_matches_the_registry():
+    from scripts import eval_role_policy as erp
+    from agent import models
+    profiles = {"opus-5-5": {"inferenceProfileArn": OPUS_ARN, "models": [{"modelArn": m} for m in OPUS_MODELS]}}
+    doc = erp.permission_policy(ACCT, profiles)
+    assert doc["Statement"][0]["Resource"][0].endswith(models.OPUS.profile_id)
+    with pytest.raises(erp.PolicyRefused):
+        erp.permission_policy("123", profiles)
+    with pytest.raises(erp.PolicyRefused):
+        erp.permission_policy(ACCT, {"opus-5-5": {**profiles["opus-5-5"],
+                                                  "inferenceProfileArn": OPUS_ARN.replace(ACCT, "999999999999")}})
+
+
+def test_attacks_accepts_the_model_flag(env):
+    """Live 2026-12-01: the --mode* guard also matched --model, so the Opus attack run was refused.
+    --model must pass through; --mode overrides are still refused (test above)."""
+    e, state, tmp = env
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    r = run(e, "attacks", "--model", "opus-5-5", "--out", "x.json", approve="paid-bedrock-attacks")
+    assert r.returncode == 0, r.stderr
+    args = (tmp / "eval.args").read_text().split()
+    assert args[1:] == ["--mode", "live", "--live", "--model", "opus-5-5", "--out", "x.json"]

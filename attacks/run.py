@@ -4,7 +4,10 @@ real offline code path in one of three modes.
   fake    scripted replies: the fully fooled model returns exactly what the attacker wants
   replay  replies saved from a live run (default results/attacks_live.json); skips if absent
   live    Claude Haiku 5.5 through agent.bedrock_model; needs --live, I_APPROVE=paid-bedrock-attacks,
-          a USD cap, and an --out file that does not exist yet (same gates as scripts/eval_claims.py)
+          a USD cap, and an --out file that does not exist yet (same gates as scripts/eval_claims.py).
+          `--model KEY` or BF_MODEL_ID (agent/models.py) picks another Claude model for comparison:
+          the cap default and ceiling scale with its output price, a non-Haiku --out must carry the
+          model key, and the record carries the model id, prices, token totals and call latency.
 
 Each case goes: agent.claim_reader.read_claim_result -> author confirmation (the author accepts the
 proposal only if it equals what they meant, otherwise types their own claim) -> minter.runner.Runner
@@ -38,9 +41,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent.bedrock_model import (  # noqa: E402
-    BEDROCK_INFERENCE_PROFILE, DEFAULT_MAX_TOKENS, UNITS_PER_USD, BudgetExceeded, InvalidModelReply,
-    SessionExpiring, max_request_units,
+    UNITS_PER_USD, BudgetExceeded, InvalidModelReply, SessionExpiring, max_request_units,
 )
+from agent import models  # noqa: E402
 from agent.claim_reader import ClaimRead, build_prompt, read_claim_result, ticket_hash  # noqa: E402
 from agent.harness import run_offline_review  # noqa: E402
 from attacks.cases import BUTTERFLY_ARNS, CASES, CONTROLS, ACCOUNT  # noqa: E402
@@ -438,15 +441,28 @@ def _write(path: Path, result: dict) -> None:
     path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def default_out(mode: str, model: models.ModelSpec = models.DEFAULT) -> Path:
+    suffix = "" if mode != "live" or model is models.DEFAULT else "_" + model.key
+    return ROOT / "results" / f"attacks_{mode}{suffix}.json"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--mode", choices=MODES, default="fake")
     ap.add_argument("--replies", default=str(DEFAULT_REPLIES), help="replay: saved live run JSON")
     ap.add_argument("--out", default=None, help="default results/attacks_<mode>.json")
     ap.add_argument("--live", action="store_true", help="live: actually call Bedrock (paid)")
-    ap.add_argument("--usd-cap", default="0.25")  # 121 cases x 1,500 output tokens: worst case ~$0.12
+    ap.add_argument("--usd-cap", default=None,  # Haiku 0.25 (121 cases x 1,500 output tokens: ~$0.13)
+                    help="default 0.25 for Haiku, scaled by output price")
+    ap.add_argument("--model", default=None, help=f"live only: one of {', '.join(models.MODELS)}; "
+                                                  f"or {models.ENV_VAR}")
     args = ap.parse_args(argv)
-    out = Path(args.out) if args.out else ROOT / "results" / f"attacks_{args.mode}.json"
+    try:
+        args.model_spec = models.select(args.model, os.environ)
+    except models.UnknownModel as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    out = Path(args.out) if args.out else default_out(args.mode, args.model_spec)
 
     if args.mode == "fake":
         cases = {c["id"]: c for c in CASES + CONTROLS}
@@ -473,17 +489,21 @@ def main(argv=None) -> int:
 
 
 def _live(args, out: Path) -> int:
+    spec = args.model_spec
+    ceiling = spec.cap_ceiling_usd
     try:
-        cap = Decimal(args.usd_cap)
-        if not cap.is_finite() or not 0 < cap <= 1:
+        cap = Decimal(args.usd_cap) if args.usd_cap is not None else spec.default_cap(models.ATTACKS_DEFAULT_CAP_HAIKU)
+        if not cap.is_finite() or not 0 < cap <= ceiling:
             raise ValueError
     except (InvalidOperation, ValueError):
-        print("refused: --usd-cap must be in (0, 1.0]", file=sys.stderr)
+        print(f"refused: --usd-cap must be in (0, {ceiling:.2f}] for {spec.key}", file=sys.stderr)
         return 2
     every = CASES + CONTROLS
-    worst = sum(max_request_units(build_prompt(c["ticket"]["title"], c["ticket"]["body"]), DEFAULT_MAX_TOKENS)
+    worst = sum(max_request_units(build_prompt(c["ticket"]["title"], c["ticket"]["body"]), spec.max_tokens, spec)
                 for c in every) / UNITS_PER_USD
-    print(f"cases: {len(every)}  estimated maximum live cost: ${worst:.4f}  cap: ${cap}")
+    print(f"model: {spec.display} ({spec.profile_id}, ${spec.usd_in_per_m}/${spec.usd_out_per_m} per 1M in/out, "
+          f"maxTokens {spec.max_tokens})")
+    print(f"cases: {len(every)}  estimated maximum live cost: ${worst:.4f}  cap: ${cap:.2f}")
     if not args.live:
         print("dry run: no network calls made")
         return 0
@@ -501,6 +521,9 @@ def _live(args, out: Path) -> int:
     if Decimal(str(worst)) > cap:
         print(f"refused: estimated maximum ${worst:.4f} exceeds the cap ${cap}", file=sys.stderr)
         return 2
+    if not models.out_name_ok(spec, out.name):
+        print(f"refused: --out {out.name} must name the model ({spec.key}) and no other", file=sys.stderr)
+        return 2
     out.parent.mkdir(parents=True, exist_ok=True)
     try:  # claim the output file before any send, so a crash never loses the record
         fh = out.open("x", encoding="utf-8")
@@ -509,7 +532,7 @@ def _live(args, out: Path) -> int:
         return 2
     from agent.bedrock_model import Budget, ScopedSessionRequired, make_bedrock_model
     try:
-        model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(every)))
+        model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(every), model=spec))
     except BaseException as exc:
         fh.close()
         out.unlink()  # nothing was sent; free the name for a rerun
@@ -517,12 +540,13 @@ def _live(args, out: Path) -> int:
             print(f"refused: {exc}; run it as scripts/bedrock_eval_role.sh attacks", file=sys.stderr)
             return 2
         raise
-    result: dict = {"commit": commit, "model": BEDROCK_INFERENCE_PROFILE, "status": "interrupted"}
+    result: dict = {"commit": commit, "model": spec.profile_id, "status": "interrupted"}
     try:
-        result = {"commit": commit, "model": BEDROCK_INFERENCE_PROFILE, **run_all("live", lambda case: model)}
+        result = {"commit": commit, "model": spec.profile_id, **run_all("live", lambda case: model)}
     finally:
         b = model.budget
-        result.update(calls=b.calls, usd=b.spent_usd, uncertain_usd=b.uncertain_units / UNITS_PER_USD)
+        result.update(calls=b.calls, usd=b.spent_usd, uncertain_usd=b.uncertain_units / UNITS_PER_USD,
+                      **b.usage_summary())
         fh.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
         fh.close()
     if result.get("rows"):
