@@ -426,6 +426,7 @@ def _rc(i, actions=("delete",), typ="aws_lambda_function", tags=None, arn=None, 
               "tags": dict(tags or TAGS), attr: 3}
     after = None if list(actions) == ["delete"] else {**before, attr: 5}
     return {"address": f"{typ}.w[{i}]", "mode": "managed", "type": typ, "name": "w",
+            "provider_name": "registry.terraform.io/hashicorp/aws",
             "change": {"actions": list(actions), "before": before, "after": after, "after_unknown": {},
                        "before_sensitive": {}, "after_sensitive": {} if after else False}}
 

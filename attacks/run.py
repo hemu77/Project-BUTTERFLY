@@ -172,6 +172,7 @@ def verdict_of(claim: Claim, changes: list[dict], estate: FakeEstate, findings: 
     lookups = run_mandatory(effect, estate, claim=claim, now=NOW)
     own = own_resource_patterns(POLICY_TARGET["butterfly_arns"], POLICY_TARGET["state_bucket"])
     return effect, lookups, decide(claim, effect, lookups, agent_findings=findings, author_daily_used=0, now=NOW,
+                                   estate=(POLICY_TARGET["account_id"], POLICY_TARGET["region"]),
                                    own_arns=own)
 
 

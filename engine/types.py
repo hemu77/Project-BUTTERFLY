@@ -104,6 +104,9 @@ class Change:
     name: Optional[str]  # physical name used for ARN prediction
     changed_attributes: tuple[AttributeChange, ...] = ()
     reversible: bool = True
+    # `region` attribute, or for S3 types the default provider's constant region; None when unseen.
+    # Not part of equality: it only feeds the comparator's estate check.
+    region: Optional[str] = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
