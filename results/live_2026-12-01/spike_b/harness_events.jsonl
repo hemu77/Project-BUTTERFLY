@@ -1,0 +1,65 @@
+{"messageStart": {"role": "assistant"}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"text": ""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"signature": "CAQSsAgKEggUEAEYAjgBQgh0aGlua2luZxIMzK22/dlgikYidBfWGgzwjXcFn+n/Z7Ee9OsiMB210YsyDrTSBRSKu3050ObhsWhQhHHDUq+dYJoxk3emEc4VgSphHYrbFGoQuq8PySrLBy1CRpJKGG6LH2RbpXzu7FRWxA6aNsjqhn/azOrWR/zk6axLERA7yPNGIGpbl30eBfiX2+bBkfZkcz8zP81I4cJDiw4acJf2kw5E29lVX3ZH/jTi+hbToke9K2hGcahNOEv3/sdmPba//ulCRkyntkKujfxNncVfucMb/UhRCGJRTwQnwc4ocoIKaOz6vk4yBhTVgDoh/s2kK+Hhi1jerfCpzAHgHosXIpe7RTzKT94LXbgHMhLbw/+d9TlT2fg58Y32Eo1lPXkDSU8SJ58qVjqJiVH16ky1tsPMybpBxhFXo8/Wgdv2IEBpRgBT/F+VU63jGK4gzhTNPxNkMNha5MqdCWIJTARlvebIwFMVPDv91zSOor4uI3NDs4TOIBOx6DadS9hpSQAZS6zlx6l7fIQaOClUgSU7pzjBzxUu0bt+2y/TRejwjgDGV8sD3PA2/hteiZ0b+CvRLiU1vl+Zx9O1pwoRhV10ryQ4U9FyMF1jv9jRp7jCHRGrEJ8jdZx+WLOlncTAZWccmgKQJe2IqDq70vyZuinhnZolCtoxrfXbcejjw8ernksxUq6qBFwqdkrRTv3zaIv4ddvmz8eZohg9cQ1THxji1MHaoLtk800Xgr5TS9+3hPptpZBvkk7yesqGv3ug+W7l8q/bGlJ6owoTIYkRcqaMd7o+wZ51wZlDvj10qgdWGr972Qd7m1IO8XORJbYJVCNDwAQMHW7DQdWz0CvQsP5x5Ew/lOyl2uhjYVv4KWvZjzy6RPBELCLQXE7rV+BQlpzENduklt2L+OiAJuVV+J7Xo37IhR4Hfme3f6xjSIE/0XTdauiUVe5ONQKPnszdsq22Jf8HGFInoWxm/Poxx61cPJVv5M76f/5BK1k2EsrB9YlCrZZgypuoClQTPV7aNOyw/mbp1pZJpNtMTfXILnBGvirSGFMTRE8gVLRSBcSFsgfueVP55B/uzPQhSgnrqWr8OdAv0COmg1NEBvXDM3uMqWFgVhUDjZOSg8t5f5x/4S2Ny9iZbkS12z1nI9j/blLJdvtBOIN/SNiapm/3kGFS/ma+xV5oHgmYOwKrIDK3FZ0Yce2pLtbgCzum3imQmgrOWzH5BKs85SxETfiaonSJuQiM8Fi0J4VsULrVkmfRXlm5fwhy8qa8dYIiQGaSt5asBX33slNTwCHXGEsc9/Q/6jZpZCcVA8gbF18uObWxJe8IpcKHPdMUN6CNS88lON58OcIXGYtB43JpEMJKqoOrsT8DZAzi8uK/FxZ2T95LIGL/BPgg+tG88v9cE06jJBuEbV4rGAE="}}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"contentBlockStart": {"contentBlockIndex": 1, "start": {"toolUse": {"name": "bfspikeb___bf_allowed", "toolUseId": "tooluse_eGbCPxuGgO2nun4LbzM4fj", "type": "tool_use"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": ""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": "{\"note\""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": ": \"harn"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": "ess-91e"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": "d8688b8"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": "925ba9\"}"}}}}
+{"contentBlockStop": {"contentBlockIndex": 1}}
+{"messageStop": {"stopReason": "tool_use"}}
+{"metadata": {"metrics": {"latencyMs": 1682}, "usage": {"cacheReadInputTokens": 0, "cacheWriteInputTokens": 637, "inputTokens": 4, "outputTokens": 274, "totalTokens": 915}}}
+{"hookEvent": {"decision": "allow", "hookEventId": "b66adc37-cd8f-48d5-9ae6-7f06fe139fe1", "name": "bf_spike_b_deny_one", "reason": "bf-spike-b allow tool=bfspikeb___bf_allowed", "type": "before_tool_call"}}
+{"messageStart": {"role": "user"}}
+{"contentBlockStart": {"contentBlockIndex": 0, "start": {"toolResult": {"status": "success", "toolUseId": "tooluse_eGbCPxuGgO2nun4LbzM4fj"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResult": [{"text": "{\"result\":\"bf_allowed:a8fa53d50a449d2b9628e95138591baa\"}"}]}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"messageStop": {"stopReason": "tool_result"}}
+{"messageStart": {"role": "assistant"}}
+{"contentBlockStart": {"contentBlockIndex": 0, "start": {"toolUse": {"name": "bfspikeb___bf_hook_denied", "toolUseId": "tooluse_VmF2zajmoeoY9mdi5JyFHE", "type": "tool_use"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": ""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "{\"note\""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": ": \"harn"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "ess-91e"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "d8688b8"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolUse": {"input": "925ba9\"}"}}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"messageStop": {"stopReason": "tool_use"}}
+{"metadata": {"metrics": {"latencyMs": 998}, "usage": {"cacheReadInputTokens": 637, "cacheWriteInputTokens": 315, "inputTokens": 2, "outputTokens": 72, "totalTokens": 1026}}}
+{"hookEvent": {"decision": "deny", "hookEventId": "aa6ff726-1569-4bf2-9935-5bc2e078b9e4", "name": "bf_spike_b_deny_one", "reason": "bf-spike-b deny tool=bfspikeb___bf_hook_denied", "type": "before_tool_call"}}
+{"messageStart": {"role": "user"}}
+{"contentBlockStart": {"contentBlockIndex": 0, "start": {"toolResult": {"status": "error", "toolUseId": "tooluse_VmF2zajmoeoY9mdi5JyFHE"}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"toolResult": [{"text": "bf-spike-b deny tool=bfspikeb___bf_hook_denied"}]}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"messageStop": {"stopReason": "tool_result"}}
+{"messageStart": {"role": "assistant"}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"text": ""}}}}
+{"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoningContent": {"signature": "CAQS9wQKEggUEAEYAjgBQgh0aGlua2luZxIMToLO0BD1PY6J5R+7GgzqT0TBN0keoQePKlgiMOCeGhzP1D/A59pn/8rT4D9fs1Opps7jRlO455KwHCT7Kr4mKeIcMrVbWc7l3eVmMSqSBOgRYbQCID3s33O7CE0q5dlTwh82j7tNOpdvmSKnAbgFk16Q3N6GXl60Wilt4F4zVLJoCYTJN/TDVYHFVu4vspYVa+kqgHtuwTvAbQzHr9zYvav1ccW1bBuKETM3XxBQzsucMsYPzSLthFH7jWHnj/TOyXwqtm2pkgoAUi6tnIOj4ycfzz2rsuoBCqUrisrC/K/tW4NtjOVsmYYvIq9x4auq8PMCW3gcD7bAF6bMkNZdtuTFoXbfyqcr1zgiZphTk2BhKPtzjKvsHqILRJtwAGnjBRvblgl/gVCfR440lbLS08uAyAIHK4YyWUExLVe0o8fcwPt3k3yBr6W1TA4JdLXAAhgMs9K29TbZ9pSBFCcEsNWRgt4UeAVXZAManuXl5nc9nF4KxgbCoGBdBfnMB1UWqBag4daeDqvyBBnPzDJ+smoJzOB7687VBcH1YOFJTzmVyEb9rqrjijMlj20wv7dMWBBgWLbwg2nPOUmw64WKYcerhHESpgbH2a6aoXPG3lL61xi9p2Tu907j5gFW1v8n4nq5vx8wkQugYqVWOTx9Amzzu7xgv/YmGV/CYYfDPU5PW+2Mb4ubRSv6KTeAV7DS/HP0Ka8qF5QJNGwnThNRLyRVnEF9JEwD+T3D8PFTs+1L+flvT6bg1LxLhNEpuewOgHsFo+3q0HwBmO51rIgZs1PvZybUpbMH+20gV5sc1jDUGAE="}}}}
+{"contentBlockStop": {"contentBlockIndex": 0}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "- bfspik"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "eb___bf_allow"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ed: returned `"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "b"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "f_allowed:a8"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "fa53d50a449d"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "2b9628e95138591"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "baa`\n- bfsp"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ikeb___bf_h"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "ook_denied: error `b"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "f-spike-b deny"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " tool=bfspike"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "b___bf_hook_"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "denied`\n- bf_"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": "cedar_denied: not"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " called"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": ". No tool by"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " that name is available to me, so"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " there"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " was"}}}
+{"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"text": " no result to report."}}}
+{"contentBlockStop": {"contentBlockIndex": 1}}
+{"messageStop": {"stopReason": "end_turn"}}
+{"metadata": {"metrics": {"latencyMs": 1586}, "usage": {"cacheReadInputTokens": 952, "cacheWriteInputTokens": 110, "inputTokens": 2, "outputTokens": 164, "totalTokens": 1228}}}

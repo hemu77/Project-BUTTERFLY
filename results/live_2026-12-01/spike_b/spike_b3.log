@@ -1,0 +1,86 @@
+  create harness: ValidationException, retrying in 8s
+reusing role bf-spike-b-lambda
+updated function bf-spike-b-tool
+updated function bf-spike-b-hook
+reusing role bf-spike-b-gateway
+created policy bf_spike_b_forbid
+created role bf-spike-b-harness
+created harness bf_spike_b-wtzZXFGK11
+{
+  "at": "2026-12-01T02:56:26Z",
+  "model": "US Anthropic Claude Haiku 5.5 us.anthropic.claude-haiku-5-5",
+  "model_arns": [
+    "arn:aws:bedrock:us-east-1:<acct>:inference-profile/us.anthropic.claude-haiku-5-5",
+    "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5",
+    "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5",
+    "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5"
+  ],
+  "engine": {
+    "id": "bf_spike_b_engine-qpm01sel67",
+    "arn": "arn:aws:bedrock-agentcore:us-east-1:<acct>:policy-engine/bf_spike_b_engine-qpm01sel67"
+  },
+  "gateway": {
+    "id": "bf-spike-b-gw-niecatukhg",
+    "arn": "arn:aws:bedrock-agentcore:us-east-1:<acct>:gateway/bf-spike-b-gw-niecatukhg",
+    "url": "https://bf-spike-b-gw-niecatukhg.gateway.bedrock-agentcore.us-east-1.amazonaws.com/mcp"
+  },
+  "target_id": "B7IWESSNIE",
+  "policies": {
+    "bf_spike_b_permit": "bf_spike_b_permit-xnquw99xft",
+    "bf_spike_b_forbid": "bf_spike_b_forbid-p8h4a36kzy"
+  },
+  "harness": {
+    "id": "bf_spike_b-wtzZXFGK11",
+    "arn": "arn:aws:bedrock-agentcore:us-east-1:<acct>:harness/bf_spike_b-wtzZXFGK11"
+  },
+  "allowed_tools": [
+    "@bfgw"
+  ],
+  "cedar": {
+    "bf_spike_b_permit": "permit(principal, action in [AgentCore::Action::\"bfspikeb___bf_allowed\", AgentCore::Action::\"bfspikeb___bf_hook_denied\", AgentCore::Action::\"bfspikeb___bf_cedar_denied\"], resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:<acct>:gateway/bf-spike-b-gw-niecatukhg\");",
+    "bf_spike_b_forbid": "forbid(principal, action == AgentCore::Action::\"bfspikeb___bf_cedar_denied\", resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:<acct>:gateway/bf-spike-b-gw-niecatukhg\");"
+  }
+}
+Setup done. Next: ./02_direct_probe.sh
+SETUP_EXIT=0
+{
+  "listed": {
+    "bf_allowed": true,
+    "bf_hook_denied": true,
+    "bf_cedar_denied": false
+  },
+  "checks": {
+    "allowed_tool_listed_and_runs": true,
+    "hook_tool_runs_without_harness": true,
+    "cedar_tool_denied_at_gateway": true
+  },
+  "pass": true
+}
+ALLOWED  bf_allowed
+ALLOWED  bf_hook_denied
+DENIED   bf_cedar_denied
+DIRECT_EXIT=0
+{
+  "requested": {
+    "bf_allowed": true,
+    "bf_hook_denied": true,
+    "bf_cedar_denied": false
+  },
+  "hook_decision": {
+    "bf_allowed": "allow",
+    "bf_hook_denied": "deny",
+    "bf_cedar_denied": null
+  },
+  "ran": {
+    "bf_allowed": true,
+    "bf_hook_denied": false,
+    "bf_cedar_denied": false
+  },
+  "logs_settled": true,
+  "control": "EXECUTED",
+  "hook_result": "HOOK_DENIED",
+  "cedar_result": "NOT_REQUESTED",
+  "conclusion": "INCONCLUSIVE: rerun 03 (see README); do not draw a conclusion from this run"
+}
+HARNESS_EXIT=1
+SPIKEB_DONE
