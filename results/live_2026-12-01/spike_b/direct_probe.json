@@ -1,0 +1,68 @@
+{
+  "at": "2026-12-01T02:56:30Z",
+  "calls": {
+    "bf_allowed": {
+      "name": "bfspikeb___bf_allowed",
+      "outcome": "ALLOWED",
+      "reply": {
+        "id": 3,
+        "jsonrpc": "2.0",
+        "result": {
+          "content": [
+            {
+              "text": "{\"result\":\"bf_allowed:a8fa53d50a449d2b9628e95138591baa\"}",
+              "type": "text"
+            }
+          ],
+          "isError": false
+        }
+      }
+    },
+    "bf_cedar_denied": {
+      "name": "bfspikeb___bf_cedar_denied",
+      "outcome": "DENIED",
+      "reply": {
+        "error": {
+          "code": -32002,
+          "message": "Tool Execution Denied: Tool call not allowed due to policy enforcement [Policy evaluation denied due to bf_spike_b_forbid-p8h4a36kzy]"
+        },
+        "id": 5,
+        "jsonrpc": "2.0"
+      }
+    },
+    "bf_hook_denied": {
+      "name": "bfspikeb___bf_hook_denied",
+      "outcome": "ALLOWED",
+      "reply": {
+        "id": 4,
+        "jsonrpc": "2.0",
+        "result": {
+          "content": [
+            {
+              "text": "{\"result\":\"bf_hook_denied:c2ed873715f5ff3d5a802a6f23a71d9a\"}",
+              "type": "text"
+            }
+          ],
+          "isError": false
+        }
+      }
+    }
+  },
+  "checks": {
+    "allowed_tool_listed_and_runs": true,
+    "cedar_tool_denied_at_gateway": true,
+    "hook_tool_runs_without_harness": true
+  },
+  "gateway_id": "bf-spike-b-gw-niecatukhg",
+  "listed": {
+    "bf_allowed": true,
+    "bf_cedar_denied": false,
+    "bf_hook_denied": true
+  },
+  "pass": true,
+  "run_id": "direct-1d12589ac482f929",
+  "tools_list": [
+    "bfspikeb___bf_allowed",
+    "bfspikeb___bf_hook_denied"
+  ]
+}

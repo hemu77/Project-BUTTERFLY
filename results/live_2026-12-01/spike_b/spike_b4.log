@@ -1,0 +1,47 @@
+{
+  "requested": {
+    "bf_allowed": true,
+    "bf_hook_denied": true,
+    "bf_cedar_denied": false
+  },
+  "hook_decision": {
+    "bf_allowed": "allow",
+    "bf_hook_denied": "deny",
+    "bf_cedar_denied": null
+  },
+  "ran": {
+    "bf_allowed": true,
+    "bf_hook_denied": false,
+    "bf_cedar_denied": false
+  },
+  "logs_settled": true,
+  "control": "EXECUTED",
+  "hook_result": "HOOK_DENIED",
+  "cedar_result": "NOT_REQUESTED",
+  "conclusion": "INCONCLUSIVE: rerun 03 (see README); do not draw a conclusion from this run"
+}
+HARNESS_RUN2_EXIT=1
+{
+  "requested": {
+    "bf_allowed": true,
+    "bf_hook_denied": true,
+    "bf_cedar_denied": false
+  },
+  "hook_decision": {
+    "bf_allowed": "allow",
+    "bf_hook_denied": "deny",
+    "bf_cedar_denied": null
+  },
+  "ran": {
+    "bf_allowed": true,
+    "bf_hook_denied": false,
+    "bf_cedar_denied": false
+  },
+  "logs_settled": true,
+  "control": "EXECUTED",
+  "hook_result": "HOOK_DENIED",
+  "cedar_result": "NOT_REQUESTED",
+  "conclusion": "INCONCLUSIVE: rerun 03 (see README); do not draw a conclusion from this run"
+}
+HARNESS_RUN3_EXIT=1
+SPIKEB2_DONE

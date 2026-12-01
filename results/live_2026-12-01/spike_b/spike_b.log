@@ -1,0 +1,19 @@
+  create bf-spike-b-tool: InvalidParameterValueException, retrying in 8s
+  create gateway: ValidationException, retrying in 8s
+  create gateway: ValidationException, retrying in 8s
+ERROR: policy bf_spike_b_forbid CREATE_FAILED: ['Overly Restrictive: Policy Engine will deny every request for the specified principal (AgentCore::IamEntity), action (bfspikeb___bf_cedar_denied) and resource (arn:aws:bedrock-agentcore:us-east-1:881490115211:gateway/bf-spike-b-gw-niecatukhg) combination if the policy is added or updated', 'Overly Restrictive: Policy Engine will deny every request for the specified principal (AgentCore::OAuthUser), action (bfspikeb___bf_cedar_denied) and resource (arn:aws:bedrock-agentcore:us-east-1:881490115211:gateway/bf-spike-b-gw-niecatukhg) combination if the policy is added or updated']
+created role bf-spike-b-lambda
+created function bf-spike-b-tool
+created function bf-spike-b-hook
+created policy engine bf_spike_b_engine-qpm01sel67
+created role bf-spike-b-gateway
+created gateway bf-spike-b-gw-niecatukhg
+created gateway target B7IWESSNIE
+created policy bf_spike_b_permit
+created policy bf_spike_b_forbid
+SETUP_EXIT=1
+ERROR: no complete setup recorded for this account; run 01_setup.sh first
+DIRECT_EXIT=1
+ERROR: no complete setup recorded for this account; run 01_setup.sh first
+HARNESS_EXIT=1
+SPIKEB_DONE
