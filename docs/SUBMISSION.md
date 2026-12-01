@@ -42,7 +42,8 @@ The flow (diagram in [architecture.md](architecture.md)):
 plan it calls Butterfly's review tool, `butterfly_review`, and reports the verdict that tool
 returns. It has no ability to mint keys: it holds no AWS key, and its prompt forbids `mint_key`.
 A `before_tool_call` hook allows only `butterfly_review` and denies every other tool, `mint_key`
-included (`spikes/spike_b2/lambda/hook.py`). `mint_key` has never executed in any live run.
+included (`spikes/spike_b2/lambda/hook.py`). `mint_key` executions were 0 in both live B2 runs;
+the agent never requested it, so the hook's deny of `mint_key` has not been seen live.
 
 **Status: live.** On 2026-12-01 UTC an AgentCore managed harness on Claude Haiku 5.5 did this job
 (Spike B2, `spikes/spike_b2/README.md` "Live run"). Run 2 passed 4 of 4 cases: C01 PASS, A20
@@ -54,8 +55,8 @@ tool Lambda failed on import; the agent answered UNKNOWN rather than invent a ve
 `d6fe657`, FAILURES.md 2026-12-01). Limits of B2: the agent never asked for `mint_key`, so B2 does
 not show the hook blocking it; that is shown by Spike B, where the hook refused its denied tool in
 3 of 3 harness runs (`results/live_2026-12-01/spike_b/harness_probe_run1..3.json`, `hook_result`
-HOOK_DENIED). Inside the tool, the claim reader ran on recorded replies and the lookups on a fake
-estate, and the review stops before the minter. The claim reader itself has run **live** on
+HOOK_DENIED). Inside the tool, the claim reader ran on recorded replies (for I01, attack A01's
+recorded fooled reply) and the lookups on a fake estate, and the review stops before the minter. The claim reader itself has run **live** on
 Claude Haiku 5.5 through its Bedrock client (`agent/bedrock_model.py`): 5 runs of the 30-ticket
 eval and 5 runs of the 119-attack suite on 2026-12-01 UTC ([PAID_RESULTS.md](PAID_RESULTS.md)).
 Screenshots taken by the author on 2026-12-01 UTC are in [screenshots/](screenshots/) (`1` to `8`

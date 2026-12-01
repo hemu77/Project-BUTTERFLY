@@ -33,7 +33,7 @@ harness.
 
 ## Before recording
 
-- Run `python3 -m pytest -q` once (about 4 minutes; last check: `2620 passed, 2 skipped`), so no
+- Run `python3 -m pytest -q` once (about 4 minutes; last check: `2744 passed, 2 skipped`), so no
   shot shows a failure.
 - Shot 6 writes to `/tmp`, so the committed `results/attacks_fake.json` is not touched.
 - Repo must be public before shot 10's URL is shown (`docs/SUBMISSION_CHECKLIST.md`). If it is still
