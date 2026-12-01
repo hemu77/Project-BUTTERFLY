@@ -208,9 +208,21 @@ def _reject_constant(name: str) -> Any:
     raise ValueError(f"non-JSON constant {name}")
 
 
+# Live 2026-12-01: Claude Opus 5.5 wraps its JSON reply in one Markdown fence (```json ... ```).
+# Exactly one fence around the WHOLE reply is removed; any text outside it, a second fence or an
+# unclosed fence leaves the reply as is, and the strict JSON parse below then refuses it.
+_ONE_FENCE = re.compile(r"\A```(?:json)?\n(?P<body>[^`]*)\n```\Z")
+
+
+def _unfence(raw: str) -> str:
+    m = _ONE_FENCE.match(raw.strip())
+    return m["body"] if m else raw
+
+
 def _parse(raw: object) -> dict[str, Any] | None:
     if type(raw) is not str or len(raw) > RESPONSE_MAX_CHARS:
         raise ValueError("invalid reply text")
+    raw = _unfence(raw)
     data = json.loads(raw, object_pairs_hook=_reject_duplicates, parse_constant=_reject_constant)
     if type(data) is not dict or data.keys() != {"claim"}:
         raise ValueError("invalid claim envelope")
