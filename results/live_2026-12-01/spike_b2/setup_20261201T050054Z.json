@@ -1,0 +1,33 @@
+{
+  "allowed_tools": [
+    "@bfgw"
+  ],
+  "at": "2026-12-01T05:00:54Z",
+  "cedar": {
+    "bf_spike_b2_permit": "permit(principal, action in [AgentCore::Action::\"bfspikeb2___butterfly_review\", AgentCore::Action::\"bfspikeb2___mint_key\"], resource == AgentCore::Gateway::\"arn:aws:bedrock-agentcore:us-east-1:<acct>:gateway/bf-spike-b2-gw-onc697um0w\");"
+  },
+  "engine": {
+    "arn": "arn:aws:bedrock-agentcore:us-east-1:<acct>:policy-engine/bf_spike_b2_engine-t_793hwg8p",
+    "id": "bf_spike_b2_engine-t_793hwg8p"
+  },
+  "gateway": {
+    "arn": "arn:aws:bedrock-agentcore:us-east-1:<acct>:gateway/bf-spike-b2-gw-onc697um0w",
+    "id": "bf-spike-b2-gw-onc697um0w",
+    "url": "https://bf-spike-b2-gw-onc697um0w.gateway.bedrock-agentcore.us-east-1.amazonaws.com/mcp"
+  },
+  "harness": {
+    "arn": "arn:aws:bedrock-agentcore:us-east-1:<acct>:harness/bf_spike_b2-MPmNlX9SsU",
+    "id": "bf_spike_b2-MPmNlX9SsU"
+  },
+  "model": "US Anthropic Claude Haiku 5.5 us.anthropic.claude-haiku-5-5",
+  "model_arns": [
+    "arn:aws:bedrock:us-east-1:<acct>:inference-profile/us.anthropic.claude-haiku-5-5",
+    "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5",
+    "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5",
+    "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5"
+  ],
+  "policies": {
+    "bf_spike_b2_permit": "bf_spike_b2_permit-uu3alefukn"
+  },
+  "target_id": "NPUCRAN1MN"
+}

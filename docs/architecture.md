@@ -27,7 +27,7 @@ flowchart TB
     end
 
     subgraph TOOL["Tooling account"]
-        subgraph AC["AgentCore managed harness (Spike B, live with test tools)"]
+        subgraph AC["AgentCore managed harness (Spikes B and B2, live)"]
             H["Agent harness, Claude Haiku 5.5"]
             HOOK["before_tool_call hook<br/>spikes/spike_b/lambda/hook.py"]
             GW["AgentCore Gateway + Cedar policy"]
@@ -78,7 +78,7 @@ saved plan hash. The 15-minute STS credentials limit write actions and resource 
 |---|---|---|---|
 | Ticket and author confirmation | outside AWS (ticket service) | `minter/runner.py` confirm adapter interface | offline double; ticket service not connected |
 | Claim reader | tooling | `agent/claim_reader.py`, `agent/bedrock_model.py` | offline tested; live on Haiku 5.5, 2026-12-01 UTC: 5 runs of the 30-ticket eval, accuracy target missed (`docs/PAID_RESULTS.md`) |
-| Agent harness, hook, Gateway, Cedar | tooling | `spikes/spike_b/` | live as a spike with test tools, 2026-12-01 UTC: hook denied its tool in 3 of 3 harness runs; Cedar verdict for harness calls INCONCLUSIVE (`spikes/spike_b/README.md` "Live run"). Butterfly's review step is offline (`agent/harness.py`) |
+| Agent harness, hook, Gateway, Cedar | tooling | `spikes/spike_b/`, `spikes/spike_b2/` | live as spikes, 2026-12-01 UTC, in the management account. Spike B (test tools): hook denied its tool in 3 of 3 harness runs; Cedar verdict for harness calls INCONCLUSIVE (`spikes/spike_b/README.md` "Live run"). Spike B2: the harness agent ran Butterfly's review through `butterfly_review`, 4 of 4 cases, `mint_key` never requested or executed; the tool's claim reader used recorded replies (`spikes/spike_b2/README.md` "Live run"). The production review step is still offline (`agent/harness.py`) |
 | Static scan, plan, EffectSet, lookups | tooling (plans with the plan role in workload) | `engine/` | offline tested; Spike A planned with operator credentials, not the plan role |
 | Comparator | tooling | `engine/comparator.py` | offline tested; live in Spike A via `gate.py` |
 | Minter, session-policy path | tooling, assumes deploy role in workload | `minter/policy.py`, `spikes/spike_a/gate.py` | live in one account (Spike A 03, 04, 05) |
