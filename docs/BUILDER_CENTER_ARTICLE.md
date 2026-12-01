@@ -44,11 +44,11 @@ line under it.
 
 | # | File | Where in the body | Branch it comes from |
 |---|---|---|---|
-| 1 | `docs/figures/fig0_dashboard.png` (2400 x 1350) | after the three headline numbers | `docs/figures` |
-| 2 | `docs/screenshots/9_spike_b2_pass_4of4.png` (B2 CloudShell summary: the agent running) | "The agent and its one job" | `docs/article` |
+| 1 | `docs/figures/fig0_dashboard.png` (2400 x 1350) | after the three headline numbers | `main` |
+| 2 | `docs/screenshots/9_spike_b2_pass_4of4.png` (B2 CloudShell summary: the agent running) | "The agent and its one job" | `main` |
 | 3 | `docs/architecture.png` (3000 x 1688, from `docs/architecture.svg`, `scripts/make_architecture.py`) | "How each rule is enforced" | `docs/article` |
 | 4 | `docs/screenshots/6_hook_log_allow_then_deny.png` | "Stress test" | `main` |
-| 5 | `docs/figures/fig1_defense_in_depth.png` (2400 x 1320) | "Worst case: the model fully hijacked" | `docs/figures` |
+| 5 | `docs/figures/fig1_defense_in_depth.png` (2400 x 1320) | "Worst case: the model fully hijacked" | `main` |
 
 Spare, not in the body: `docs/screenshots/8_cloudshell_results_3of3_keys0.png` and
 `docs/figures/fig2_zero_keys_595_runs.png`. Never use `5_policy_allowed5_denied1.png` or
@@ -247,7 +247,7 @@ A gate is only as good as the key it gives out, so I tested the keys on AWS itse
 4. **Paid live runs** on Haiku 5.5, behind a cost cap and an approval variable: **$0.155** of
    model spend for 5 ticket runs and 5 attack runs.
 5. **Every break written down** in `FAILURES.md` (over 100 rows). The offline suite has
-   **2,753 tests**.
+   **2,755 tests**.
 
 AI coding agents wrote much of the code under `AGENTS.md`, with a second AI reviewer before each
 merge. I ran every real-AWS step myself in CloudShell.
