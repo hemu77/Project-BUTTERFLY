@@ -372,6 +372,8 @@ def test_create_refuses_unknown_or_repeated_models(env, keys):
 @pytest.mark.parametrize("bad", [
     ["arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-opus-5"],
     ["arn:aws:bedrock:eu-west-1::foundation-model/anthropic.claude-opus-5-5"],
+    ["arn:aws:bedrock:us-west-1::foundation-model/anthropic.claude-opus-5-5"],  # not a us-east-1 destination
+    ["arn:aws:bedrock:ca-central-1::foundation-model/anthropic.claude-opus-5-5"],
     ["arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-opus-5-5*"],
     [],
 ])
