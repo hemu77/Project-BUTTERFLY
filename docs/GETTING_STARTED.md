@@ -56,8 +56,8 @@ TF_PLUGIN_CACHE_DIR=/tmp/tfcache python3 -m pytest -q
 ```
 
 `TF_PLUGIN_CACHE_DIR` is optional. It lets the Terraform tests share one copy of the AWS provider.
-The suite ends with a line like `2755 passed, 2 skipped in 693.31s (0:11:33)` (2026-12-01, this
-branch). The 2 skips are the two empty "known
+The suite ends with a line like `2825 passed, 2 skipped in 240.73s (0:04:00)` (2026-12-01, with
+the CLI and example tests). The 2 skips are the two empty "known
 holes" lists in the attack tests: no attack is known to mint a key, so there is nothing to run
 there. Tests that need Terraform, `jq` or a cached AWS provider skip when those are missing.
 
@@ -213,7 +213,9 @@ Run it again with `fix.plan.json` in place of `plan.json` and you get:
 The other two replays print `REFUSE ['SIG-WRONGTARGET']` and `REFUSE ['SIG-ENV', 'SIG-SHAREDFATE']`,
 and both fixes PASS.
 
-For a ready-made check command on your own plan and ticket, see examples/README.md.
+For a ready-made check command on your own plan and ticket, see
+[examples/README.md](../examples/README.md): `python3 -m butterfly check` runs the same engine on
+your ticket, plan and estate files.
 
 ### The fields
 
