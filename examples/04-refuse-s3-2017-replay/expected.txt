@@ -1,0 +1,6 @@
+# Ticket asks to remove 2 billing workers; the plan removes 8 across three groups (S3 2017 miniature).
+# source: replays/s3-2017-capacity-removal
+outcome: REFUSE
+signatures: SIG-FLOOR, SIG-OVERSELECT
+rules: R3, R4
+credential_path: none

@@ -1,0 +1,4 @@
+{
+  "title": "Remove 2 billing workers",
+  "body": "Remove 2 Lambda functions from group billing in prod. The billing process is running slower than expected and the pool is larger than it needs to be."
+}
