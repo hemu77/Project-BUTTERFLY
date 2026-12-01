@@ -13,6 +13,12 @@ It wires minter.runner.Runner to live AWS for one saved plan:
             the same key), or --probe SCRIPT (spike only) to test what the same key is denied.
             A probe is not handed the snapshot; the key still permits in-plan actions, so probe scripts must not mutate.
 
+  aa check  before any authorization (so before any key): IAM Access Analyzer CheckNoNewAccess against
+            a ceiling from the claim and plan, and CheckAccessNotGranted for IAM, the state bucket,
+            Butterfly's own resources and the minter principal, and broad data reads
+            (minter.formal_check). On by default; --no-aa-check turns it off with a warning and
+            the record says aa_check=off. Results go to the record as aa_checks. 5 paid calls per
+            passing mint ($0.0020 each, https://aws.amazon.com/iam/access-analyzer/pricing/).
   dogfood   --dogfood: every authorize outcome appends one entry to the locked log, and every
             apply under a key one more (APPLIED or APPLY-FAILED)
             (minter.ledger.DogfoodLog over S3ObjectLockStore, bucket
@@ -27,11 +33,12 @@ Exit 7: the dogfood log write failed. Before a PASS: no authorization, no key. A
         the change happened but is not counted as applied (no APPLIED entry).
 Exit 8: --expect-refusal and the verdict was PASS: nothing applied, no key minted (the unused
         authorization expires); the PASS entry stays in the log.
+Exit 10: the IAM Access Analyzer formal check did not PASS (FAIL, error, throttling): no key.
 Exit 3: any other runner refusal, including adapter errors (never counted as an expected refusal).
 Usage (from lib.sh `gate`):
   gate.py --label L --claim CLAIM.json --saved-plan P.tfplan --tf-dir TF --state-dir S
           --record OUT.json (--dogfood | --no-dogfood)
-          [--probe SCRIPT | --expect-refusal | --before-apply SCRIPT]
+          [--probe SCRIPT | --expect-refusal | --before-apply SCRIPT] [--no-aa-check]
 """
 from __future__ import annotations
 
@@ -53,6 +60,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 import boto3  # noqa: E402
+from botocore.config import Config  # noqa: E402
 
 from engine.comparator import decide  # noqa: E402
 from engine.lookups import Boto3Estate, run_mandatory  # noqa: E402
@@ -60,10 +68,11 @@ from engine.pipeline import effect_from_plan  # noqa: E402
 from engine.signatures import butterfly_arn_patterns, dogfood_bucket_name, own_resource_patterns  # noqa: E402
 from engine.types import Action, Claim, CredentialPath  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
+from minter.formal_check import AA_CHECK_DEFAULT_ON, FormalChecker  # noqa: E402
 from minter.policy import change_role_trust_policy  # noqa: E402
 from minter.ledger import APPLY_OUTCOMES, DogfoodLog, S3ObjectLockStore  # noqa: E402
 from minter.runner import (  # noqa: E402
-    DOGFOOD_WRITE_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow,
+    DOGFOOD_WRITE_FAILED, FORMAL_CHECK_FAILED, AuthorizationStore, ConfirmedClaim, RunRefused, Runner, TerraformShow,
 )
 
 REGION = "us-east-1"
@@ -185,9 +194,31 @@ def _assume_when_propagated(sts, arn: str, session_name: str, facts: dict, *, t0
     raise RunRefused("per-change role never became assumable")
 
 
+EXIT_FORMAL_CHECK = 10
+
+
+def _formal_checker(enabled: bool, client_factory, target: dict, principal: str) -> FormalChecker | None:
+    """The Access Analyzer check for the live mint path; None only when the operator turned it off."""
+    if not enabled:
+        return None
+    return FormalChecker.from_target(client_factory(), target, extra_protected_arns=(principal,))
+
+
+def _aa_client():
+    # botocore's standard retries (3 attempts) are the only retries; a final throttle refuses.
+    return boto3.client("accessanalyzer", region_name=REGION,
+                        config=Config(retries={"mode": "standard", "max_attempts": 3}))
+
+
+def _aa_check_enabled(a: argparse.Namespace) -> bool:
+    return AA_CHECK_DEFAULT_ON and not a.no_aa_check
+
+
 def _refusal_code(e: RunRefused, *, expect_needs_two: bool = False) -> int:
     if str(e) == DOGFOOD_WRITE_FAILED:
         return 7
+    if str(e) == FORMAL_CHECK_FAILED:
+        return EXIT_FORMAL_CHECK
     if str(e).startswith("saved plan verdict is "):
         if expect_needs_two and str(e) != "saved plan verdict is NEEDS-TWO":
             return 9
@@ -238,7 +269,7 @@ def _dogfood_facts(facts: dict, entry: dict | None, enabled: bool) -> None:
                      dogfood_entry_hash=entry["entry_hash"])
 
 
-def main() -> int:
+def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser()
     for name in ("--label", "--claim", "--saved-plan", "--tf-dir", "--state-dir", "--record"):
         p.add_argument(name, required=True)
@@ -253,6 +284,13 @@ def main() -> int:
     log_choice.add_argument("--dogfood", action="store_true",
                             help="append every authorize outcome to the locked dogfood log")
     log_choice.add_argument("--no-dogfood", action="store_true", help="Spike A pre-dogfood steps only")
+    p.add_argument("--no-aa-check", action="store_true",
+                   help="skip the IAM Access Analyzer formal check (on by default; prints a warning)")
+    return p
+
+
+def main() -> int:
+    p = _parser()
     a = p.parse_args()
     if a.expect_needs_two:
         a.expect_refusal = True
@@ -264,6 +302,11 @@ def main() -> int:
         p.error("--probe tests a key and is not a change; it cannot be logged as one (set DOGFOOD=off)")
     if a.no_dogfood:
         print(f"WARNING: --no-dogfood: gate run {a.label} is NOT written to the locked dogfood log",
+              file=sys.stderr)
+
+    aa_on = _aa_check_enabled(a)
+    if not aa_on:
+        print(f"WARNING: --no-aa-check: gate run {a.label} skips the IAM Access Analyzer formal check",
               file=sys.stderr)
 
     state = Path(a.state_dir).resolve()
@@ -305,7 +348,8 @@ def main() -> int:
     bucket = f"bf-spike-a-{account}"
     target = dict(account_id=account, region=REGION, state_bucket=bucket, state_key="spike-a/no-remote-state",
                   butterfly_arns=butterfly_arn_patterns(account, REGION))
-    facts: dict = {"label": a.label, "plan_hash": plan_hash, "ticket_hash": claim.ticket_hash}
+    facts: dict = {"label": a.label, "plan_hash": plan_hash, "ticket_hash": claim.ticket_hash,
+                   "aa_check": "on" if aa_on else "off"}
     dogfood = _dogfood_log(boto3.client("s3", region_name=REGION), account) if a.dogfood else None
 
     @contextmanager
@@ -354,12 +398,15 @@ def main() -> int:
                     provider_schema=schema, policy_target=target,
                     author_daily_used=lambda _author: 0,  # spike: one operator, no ledger yet
                     findings=lambda _plan, _ticket: (),  # spike: no agent yet (WP6)
+                    formal_check=_formal_checker(aa_on, _aa_client, target, principal),
                     dogfood=dogfood, apply_succeeded=lambda rc: rc == 0)
     try:
         try:
             nonce = runner.authorize(plan, plan_hash, confirmation.confirmation_id)
         finally:
             _dogfood_facts(facts, runner.last_dogfood_entry, a.dogfood)
+            if runner.last_aa_checks is not None:
+                facts["aa_checks"] = runner.last_aa_checks
         if a.expect_refusal:  # never reaches issue(): no key exists for this plan
             _record(out, **facts, status="unexpected_pass_not_applied", exit=8)
             print(f"UNEXPECTED PASS {a.label}: expected a refusal; not applied, no key minted", file=sys.stderr)
