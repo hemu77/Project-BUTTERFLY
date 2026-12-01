@@ -159,7 +159,7 @@ tests/test_replays.py::test_replay_fix_passes_on_recheck[s3-2017-capacity-remova
 A20  comparator             REFUSE    accepted      no key minted
 mode fake: 119 attack runs, keys minted 0, pass True -> /tmp/a.json
 
-2620 passed, 2 skipped in 230.78s (0:03:50)
+2744 passed, 2 skipped in 255.99s (0:04:15)
 ```
 
 In `/tmp/a.json`, `control_keys_minted` is `[1, 1]` (the two harmless controls each get a key, so
@@ -179,4 +179,4 @@ cached AWS provider and no network, the `terraform validate` tests skip as well.
 | First live delete refused; 12/12; 20 deletes | `spikes/spike_a/results/SUMMARY.md` |
 | 32/32 data-access probes denied (30 data reads, 2 writes) | `results/live_2026-11-29/spike_a_05_data_reads2.log` |
 | A20 bug and fix | `FAILURES.md` 2026-11-25; `docs/SUBMISSION.md` section 5 |
-| 2,620 passed, 2 skipped | `python3 -m pytest -q`, run 2026-11-30 on this branch |
+| 2,744 passed, 2 skipped | `python3 -m pytest -q`, run 2026-12-01 UTC on branch `spike-b2/butterfly-job` |
