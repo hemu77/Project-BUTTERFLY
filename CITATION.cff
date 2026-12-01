@@ -3,8 +3,7 @@ message: "If you use this software, please cite it as below."
 title: "Butterfly: a gate for AI-written Terraform changes on AWS"
 type: software
 authors:
-  - family-names: "Kilaru"
-    given-names: "Sai Hemanth"
+  - alias: "hemu77"
 license: Apache-2.0
 repository-code: "https://github.com/hemu77/Project-BUTTERFLY"
 url: "https://github.com/hemu77/Project-BUTTERFLY"
