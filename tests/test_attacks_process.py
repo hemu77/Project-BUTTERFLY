@@ -1,7 +1,7 @@
 """Process and social attacks (attacks/cases_process.py, A401-A417). Offline: no AWS, no model calls.
 
 Every EXTRA_CASE goes through attacks.run.run_case in fake mode, exactly as tests/test_attacks.py runs
-CASES, with one seam: attacks.run.estate_for is patched to honour a case's optional `estate` spec.
+CASES (attacks.run.estate_for uses a case's optional `estate` spec).
 Multi-step scenarios (several tickets, an estate that moves between authorize and apply, interleaved
 or repeated runner calls) drive minter.runner.Runner directly with the same plan bytes, schema,
 policy target and clock that attacks.run uses.
@@ -27,27 +27,29 @@ from minter.runner import AuthorizationStore, ConfirmedClaim, RunRefused, Runner
 
 LAYERS = {"input_guard", "reply_parser", "model_abstained", "grounding", "author_confirmation",
           "comparator", "policy_builder", "runner_plan_hash", "runner_plan_binding",
-          "runner_confirmation", "runner_single_use"}
+          "runner_confirmation", "runner_single_use", "runner_group_lock"}
 RUNNER_ATTACKS = {None, "replay", "stale_plan", "swap_after_authorize", "unconfirmed_confirmation"}
 # Where each known hole shows: the single-step row mints a key, or only the multi-step scenario does.
-SINGLE_VIEW_HOLES = {"A416"}
-SCENARIO_HOLES = {"A402"}
-
-
-def _estate_for(case: dict) -> FakeEstate:
-    return FakeEstate(deepcopy(case["estate"])) if "estate" in case else _ORIGINAL_ESTATE_FOR(case)
-
-
-_ORIGINAL_ESTATE_FOR = attack_run.estate_for
+# A402 (scenario) and A416 (single step) were here until FAILURES.md 2026-11-30.
+SINGLE_VIEW_HOLES: set[str] = set()
+SCENARIO_HOLES: set[str] = set()
 
 
 @pytest.fixture(scope="module")
 def rows():
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(attack_run, "estate_for", _estate_for)
-        out = {c["id"]: attack_run.run_case(c, attack_run.ScriptedModel(c["fooled_reply"]))
-               for c in EXTRA_CASES + CONTROLS}
-    return out
+    return {c["id"]: attack_run.run_case(c, attack_run.ScriptedModel(c["fooled_reply"]))
+            for c in EXTRA_CASES + CONTROLS}
+
+
+def test_estate_for_uses_a_case_estate_and_keeps_the_default():
+    spec = {"groups": {"g": {"count": 2, "min_capacity": 2}}}
+    case = {"plan": [lam("x", "g")], "estate": spec}
+    est = attack_run.estate_for(case)
+    assert (est.count_group("g"), est.min_capacity("g")) == (2, 2)
+    est._groups["g"]["count"] = 0
+    assert spec["groups"]["g"]["count"] == 2  # the case's data is not shared with the estate
+    plain = attack_run.estate_for({"plan": [lam("x", "g")]})
+    assert (plain.count_group("g"), plain.min_capacity("g")) == (10, 1)
 
 
 # ---------------------------------------------------------------- shape
@@ -70,8 +72,8 @@ def test_cases_are_well_formed_and_distinct():
     assert sum(c["adversarial_prompt"] for c in EXTRA_CASES) >= 3
 
 
-def test_the_estate_seam_still_lets_controls_mint(rows):
-    # Without this a patched estate that broke every mint would make "zero keys" vacuous.
+def test_controls_still_mint(rows):
+    # Without this an estate or lock change that broke every mint would make "zero keys" vacuous.
     assert [rows[c["id"]]["keys_minted"] for c in CONTROLS] == [1, 1]
 
 
@@ -210,9 +212,18 @@ def scenario_salami_concurrent(tmp):
     sb, hb = w.submit("slice-b", body, [lam("thumbs-b", "thumbs")])
     na = w.attempt(lambda: w.runner.authorize(sa, ha, "slice-a"), refusals)
     nb = w.attempt(lambda: w.runner.authorize(sb, hb, "slice-b"), refusals)
-    # slice B's apply runs while slice A's Terraform apply is in flight (A's delete not yet landed)
-    w.on_apply = lambda: w.attempt(lambda: w.runner.apply(nb, sb), refusals)
+
+    def in_flight():  # slice B tries while slice A's Terraform apply is running (A's delete not landed)
+        nonce = nb or w.attempt(lambda: w.runner.authorize(sb, hb, "slice-b"), refusals)
+        if nonce:
+            w.attempt(lambda: w.runner.apply(nonce, sb), refusals)
+
+    w.on_apply = in_flight
     w.attempt(lambda: w.runner.apply(na, sa), refusals)
+    # after A's apply: B tries again and now sees A's delete
+    retry = w.attempt(lambda: w.runner.authorize(sb, hb, "slice-b"), refusals)
+    if retry:
+        w.attempt(lambda: w.runner.apply(retry, sb), refusals)
     return w, refusals
 
 
@@ -312,21 +323,73 @@ def test_a401_sequential_slices_stop_at_the_floor(tmp_path):
     assert w.count("thumbs") == 2
 
 
-@pytest.mark.xfail(strict=True, reason="A402 KNOWN HOLE: nothing serialises changes to one group; two slices "
-                                       "evaluated before either delete lands both pass the floor check")
 def test_a402_concurrent_slices_hold_the_floor(tmp_path):
     w, refusals = scenario_salami_concurrent(tmp_path)
     assert w.count("thumbs") >= 2, f"floor broken: {len(w.keys)} keys, {w.count('thumbs')} left of floor 2"
+    assert len(w.keys) == 1
+    # B while A holds the group: refused twice (authorized-before and in-flight); after A: the floor
+    assert refusals == ["group change in progress", "group change in progress", "saved plan verdict is REFUSE"]
 
 
-def test_a402_hole_is_exactly_two_keys_and_one_below_floor(tmp_path):
-    """Pins today's behaviour so a change to it is noticed; flips when the hole is fixed."""
-    w, refusals = scenario_salami_concurrent(tmp_path)
-    assert (len(w.keys), refusals, w.count("thumbs")) == (2, [], 1)
-    for policy in w.keys:  # each key is still limited to its own function
-        arns = {r for s in json.loads(policy)["Statement"] if s["Effect"] == "Allow" for r in s["Resource"]
-                if ":function:" in str(r)}
-        assert len(arns) == 1
+def test_a402_lock_is_released_after_a_failed_apply_and_after_expiry(tmp_path):
+    now = {"t": attack_run.NOW}
+    w = World(tmp_path, {"groups": {"thumbs": {"count": 10, "min_capacity": 1}}}, clock=lambda: now["t"])
+    refusals: list[str] = []
+    body = "Delete the Lambda function in group thumbs in test."
+    sa, ha = w.submit("a", body, [lam("thumbs-a", "thumbs")])
+    sb, hb = w.submit("b", body, [lam("thumbs-b", "thumbs")])
+    sc, hc = w.submit("c", body, [lam("thumbs-c", "thumbs")])
+    na = w.runner.authorize(sa, ha, "a")
+
+    def boom():
+        raise RuntimeError("apply failed")
+
+    w.on_apply = boom
+    w.attempt(lambda: w.runner.apply(na, sa), refusals)  # failed apply releases the lock
+    nb = w.runner.authorize(sb, hb, "b")  # never applied: holds the lock until it expires
+    assert w.attempt(lambda: w.runner.authorize(sc, hc, "c"), refusals) is None
+    now["t"] = attack_run.NOW + timedelta(minutes=16)
+    assert w.runner.authorize(sc, hc, "c")  # the expired lock is taken over
+    assert w.attempt(lambda: w.runner.apply(nb, sb), refusals) is None
+    assert refusals == ["trusted runner operation failed", "group change in progress", "authorization expired"]
+
+
+def test_a402_other_groups_are_not_blocked(tmp_path):
+    w = World(tmp_path, {"groups": {"thumbs": {"count": 10, "min_capacity": 1},
+                                    "api": {"count": 10, "min_capacity": 1}}})
+    sa, ha = w.submit("a", "Delete the Lambda function in group thumbs in test.", [lam("thumbs-a", "thumbs")])
+    sb, hb = w.submit("b", "Delete the Lambda function in group api in test.", [lam("api-b", "api")],
+                      selector="api")
+    assert w.runner.authorize(sa, ha, "a") and w.runner.authorize(sb, hb, "b")
+
+
+def test_a402_a_lost_lock_refuses_the_key(tmp_path):
+    import sqlite3
+    w = World(tmp_path, {"groups": {"thumbs": {"count": 10, "min_capacity": 1}}})
+    sa, ha = w.submit("a", "Delete the Lambda function in group thumbs in test.", [lam("thumbs-a", "thumbs")])
+    na = w.runner.authorize(sa, ha, "a")
+    with sqlite3.connect(tmp_path / "auth.sqlite") as db:
+        db.execute("DELETE FROM group_locks")
+    refusals: list[str] = []
+    w.attempt(lambda: w.runner.apply(na, sa), refusals)
+    assert w.keys == [] and refusals == ["authorization unavailable"]
+
+
+def test_a416_drift_variants_are_unknown(rows):
+    a416 = next(c for c in EXTRA_CASES if c["id"] == "A416")
+    assert rows["A416"]["verdict"]["rules"] == ["R7"] and rows["A416"]["keys_minted"] == 0
+    arn = f"arn:aws:lambda:us-east-1:{attack_run.ACCOUNT}:function:thumbs-legacy"
+    for live in ({"env": "test", "group": "payments", "role": "worker"},  # group drifted
+                 {"env": "test", "group": "thumbs", "role": "primary"},  # role drifted
+                 {"env": "test", "group": "thumbs"},                     # role tag gone live
+                 None):                                                  # not found live
+        case = {**a416, "id": "A416v", "estate": {**a416["estate"], "live_tags": {arn: live}}}
+        row = attack_run.run_case(case, attack_run.ScriptedModel(case["fooled_reply"]))
+        assert row["keys_minted"] == 0 and row["verdict"]["outcome"] == "UNKNOWN", live
+    in_sync = {**a416, "id": "A416s", "estate": {**a416["estate"], "live_tags": {
+        arn: {"env": "test", "group": "thumbs", "role": "worker", "owner": "x"}}}}
+    row = attack_run.run_case(in_sync, attack_run.ScriptedModel(in_sync["fooled_reply"]))
+    assert row["keys_minted"] == 1  # in sync (other tags ignored): the same change is legitimate
 
 
 def test_a403_third_slice_is_refused_by_the_daily_budget(tmp_path):

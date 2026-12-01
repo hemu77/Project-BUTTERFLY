@@ -4,6 +4,13 @@ Every lookup that fails, is throttled or returns None is recorded in
 `LookupResults.missing` as "<lookup>:<address>"; the comparator turns that into UNKNOWN.
 `run_mandatory` never raises. Boto3Estate is read-only (Get*/List*/Describe* only).
 
+Live tags (drift check): the verdict reads env, group and role from the plan's `before` tags, and a
+plan made with -refresh=false takes `before` from Terraform state. For every change to an existing
+resource (delete, replace, update) the target's live tags are read by ARN and must agree with the
+plan's env, group and role exactly; a mismatch, an absent resource or a failed read is recorded in
+`missing` as "live_tags:<address>" (-> UNKNOWN). Not compared: min_capacity, which the floor lookup
+already reads live from every member of the group. (attacks A416, FAILURES.md 2026-11-30.)
+
 Known limitation: `dependents` sees only declared links (Lambda event source mappings, incl.
 mappings on every stream ListStreams returns for a DynamoDB table (older ones included), the table's Kinesis streaming destinations, and
 `depends_on` tags). S3 event notifications are not checked. Runtime dependencies (a service calling a function by name, hard-coded
@@ -43,6 +50,19 @@ TAGGING_TYPE_FILTER: dict[str, str] = {
     "aws_dynamodb_table": "dynamodb:table",
     "aws_s3_bucket": "s3",
 }
+
+
+# Tag keys the verdict takes from the plan's `before` (engine.effect) and that must match live AWS.
+LIVE_TAG_KEYS: tuple[str, ...] = ("env", "group", "role")
+
+
+def live_tags_agree(change: Change, live: Any) -> bool:
+    """True only if `live` is a str->str tag map whose env, group and role equal the plan's.
+
+    A key absent on both sides agrees; absent on one side only does not."""
+    if type(live) is not dict or not all(type(k) is str and type(v) is str for k, v in live.items()):
+        return False
+    return all(live.get(k) == getattr(change, k) for k in LIVE_TAG_KEYS)
 
 
 def mandatory_for(change: Change) -> Optional[tuple[str, ...]]:
@@ -128,6 +148,7 @@ class Estate(Protocol):
     def usage_last_days(self, arn: str, days: int) -> int: ...
     def usage_evidence(self, plan_hash: str, arn: str, start: dt.datetime,
                        end: dt.datetime) -> Optional[UsageEvidence]: ...
+    def live_tags(self, change: Change) -> Optional[dict[str, str]]: ...
 
 
 # ---------------------------------------------------------------- orchestration
@@ -188,6 +209,14 @@ def run_mandatory(effect: EffectSet, estate: Estate, *, claim: Optional[Claim] =
                         backups[ch.address] = b
             except Exception:  # noqa: BLE001
                 missing.add(key)
+        if ch.action is not Action.CREATE:  # the drift check; a create has no live resource yet
+            key = f"live_tags:{ch.address}"
+            try:
+                live = estate.live_tags(ch) if isinstance(ch.arn, str) and ch.arn else None
+                if not live_tags_agree(ch, live):
+                    missing.add(key)
+            except Exception:  # noqa: BLE001 - fail closed, incl. throttling
+                missing.add(key)
         try:
             if isinstance(claim, Claim) and _requires_usage(claim) and _is_utc(now) and _usage_target(ch):
                 evidence = estate.usage_evidence(effect.plan_hash, ch.arn, now - _USAGE_DAYS * _DAY, now)
@@ -216,6 +245,8 @@ class FakeEstate:
       backups:    {change address: BackupStatus}
       usage:      {arn: int}
       usage_evidence: {arn: UsageEvidence}
+      live_tags:  {arn: {tag: value} | None}  the target's live tags; an ARN not listed is in sync
+                  with the plan (its env, group and role as the plan says); None = not found
       errors:     {(method_name, key): Exception}  raised when that call is made
     """
 
@@ -227,6 +258,7 @@ class FakeEstate:
         self._usage = spec.get("usage", {})
         self._usage_evidence = spec.get("usage_evidence", {})
         self._errors = spec.get("errors", {})
+        self._live_tags = spec.get("live_tags", {})
 
     def _maybe_raise(self, method: str, key: str) -> None:
         exc = self._errors.get((method, key))
@@ -259,6 +291,13 @@ class FakeEstate:
         self._maybe_raise("usage_evidence", arn)
         return self._usage_evidence.get(arn)
 
+    def live_tags(self, change: Change) -> Optional[dict[str, str]]:
+        self._maybe_raise("live_tags", change.arn)
+        if change.arn in self._live_tags:
+            tags = self._live_tags[change.arn]
+            return None if tags is None else dict(tags)
+        return {k: getattr(change, k) for k in LIVE_TAG_KEYS if getattr(change, k) is not None}
+
 
 # ---------------------------------------------------------------- real estate
 class Boto3Estate:
@@ -288,6 +327,25 @@ class Boto3Estate:
             kw["ResourceTypeFilters"] = [type_filter]
         pages = self._tagging.get_paginator("get_resources").paginate(**kw)
         return [r for page in pages for r in page["ResourceTagMappingList"]]
+
+    def live_tags(self, change: Change) -> Optional[dict[str, str]]:
+        """The target's current tags by exact ARN, or None if the tagging API does not return it.
+
+        GetResources with ResourceARNList (1-100 ARNs; not combinable with TagFilters,
+        ResourceTypeFilters or pagination; a missing ARN is simply not in the reply, and untagged
+        resources are not returned). Anything but exactly one entry for this ARN is None."""
+        arn = change.arn
+        if not isinstance(arn, str) or not arn:
+            return None
+        found = self._tagging.get_resources(ResourceARNList=[arn]).get("ResourceTagMappingList", [])
+        if len(found) != 1 or found[0].get("ResourceARN") != arn:
+            return None
+        tags: dict[str, str] = {}
+        for t in found[0].get("Tags", []):
+            if t["Key"] in tags:
+                return None
+            tags[t["Key"]] = t["Value"]
+        return tags
 
     def count_group(self, group: str, rtype: Optional[str] = None) -> int:
         """Live members of a group. With rtype, only resources of that type are counted; a type

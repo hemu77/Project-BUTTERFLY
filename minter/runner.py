@@ -89,8 +89,23 @@ class _Authorization:
     expires_at: float
 
 
+GROUP_BUSY = "group change in progress"
+
+
 class AuthorizationStore:
-    """Single-host, durable store on a private local filesystem."""
+    """Single-host, durable store on a private local filesystem.
+
+    Group locks (attacks A402, FAILURES.md 2026-11-30): the floor check counts live group members,
+    so two changes to one group evaluated before either lands would both count the same capacity.
+    An authorization therefore takes one lock row per group its plan touches, in the same
+    transaction as the authorization row, and holds it until its apply has finished (success or
+    failure) or the authorization expires; a second authorization for any of those groups is
+    refused (GROUP_BUSY) meanwhile. Consume re-checks that this authorization still holds all of
+    its locks. Live mapping for a DynamoDB-backed store: one TransactWriteItems with a Put of the
+    authorization (attribute_not_exists) and, per group, a Put of the lock item conditioned on
+    attribute_not_exists(pk) OR expires_at <= :now; consume adds a ConditionCheck per lock item
+    (nonce = :nonce); release is a DeleteItem conditioned on nonce = :nonce.
+    """
 
     def __init__(self, path: Path):
         self._path = path.resolve()
@@ -103,17 +118,36 @@ class AuthorizationStore:
                 expires_at REAL NOT NULL,
                 used INTEGER NOT NULL DEFAULT 0
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS group_locks (
+                grp TEXT PRIMARY KEY,
+                nonce TEXT NOT NULL,
+                expires_at REAL NOT NULL
+            )""")
 
-    def _create(self, record: _Authorization) -> None:
-        try:
-            with closing(sqlite3.connect(self._path)) as db, db:
+    def _create(self, record: _Authorization, groups: tuple[str, ...], now: datetime) -> None:
+        """Insert the authorization and lock every group, all or nothing."""
+        if not groups or any(not isinstance(g, str) or not g for g in groups):
+            raise RunRefused("authorization needs the plan's groups")
+        with closing(sqlite3.connect(self._path)) as db, db:
+            try:
                 db.execute(
                     """INSERT INTO authorizations (nonce, confirmation_id, plan_hash, binding, expires_at)
                        VALUES (:nonce, :confirmation_id, :plan_hash, :binding, :expires_at)""",
                     asdict(record),
                 )
-        except sqlite3.IntegrityError:
-            raise RunRefused("confirmation already authorized") from None
+            except sqlite3.IntegrityError:
+                raise RunRefused("confirmation already authorized") from None
+            for group in sorted(set(groups)):
+                db.execute("DELETE FROM group_locks WHERE grp = ? AND expires_at <= ?", (group, now.timestamp()))
+                try:
+                    db.execute("INSERT INTO group_locks (grp, nonce, expires_at) VALUES (?, ?, ?)",
+                               (group, record.nonce, record.expires_at))
+                except sqlite3.IntegrityError:
+                    raise RunRefused(GROUP_BUSY) from None
+
+    def _release(self, nonce: str) -> None:
+        with closing(sqlite3.connect(self._path)) as db, db:
+            db.execute("DELETE FROM group_locks WHERE nonce = ?", (nonce,))
 
     def _load(self, nonce: str) -> _Authorization:
         with closing(sqlite3.connect(self._path)) as db:
@@ -126,8 +160,12 @@ class AuthorizationStore:
             raise RunRefused("authorization unavailable")
         return _Authorization(*row)
 
-    def _consume(self, record: _Authorization, now: datetime) -> None:
+    def _consume(self, record: _Authorization, groups: tuple[str, ...], now: datetime) -> None:
         with closing(sqlite3.connect(self._path)) as db, db:
+            held = {row[0] for row in db.execute(
+                "SELECT grp FROM group_locks WHERE nonce = ? AND expires_at > ?", (record.nonce, now.timestamp()))}
+            if not groups or held != set(groups):
+                raise RunRefused("authorization unavailable")
             update = db.execute(
                 """UPDATE authorizations SET used = 1
                    WHERE nonce = :nonce AND confirmation_id = :confirmation_id
@@ -236,7 +274,7 @@ class Runner(Generic[_Credential, _Result]):
         return confirmed
 
     def _evaluate(self, expected: ConfirmedClaim, data: bytes, plan_json: Any,
-                  seen: dict | None = None) -> tuple[str, CredentialPath, str]:
+                  seen: dict | None = None) -> tuple[str, CredentialPath, str, tuple[str, ...]]:
         plan_hash = _digest(data)
         confirmed = self._confirmed(expected.confirmation_id, plan_hash)
         if _json_digest(asdict(confirmed)) != _json_digest(asdict(expected)):
@@ -260,7 +298,10 @@ class Runner(Generic[_Credential, _Result]):
             raise RunRefused("saved plan verdict binding mismatch")
         policy = serialize(build_policy(effect, **self._policy_target), verdict.credential_path)
         binding = _json_digest((asdict(confirmed), verdict.credential_path, _digest(policy.encode())))
-        return policy, verdict.credential_path, binding
+        groups = tuple(sorted({c.group for c in effect.changes}))
+        if not groups or any(not isinstance(g, str) or not g for g in groups):
+            raise RunRefused("saved plan groups unavailable")
+        return policy, verdict.credential_path, binding, groups
 
     def _log(self, ticket_hash: str, plan_hash: str, outcome: Outcome | str) -> None:
         if self._dogfood is None:
@@ -309,14 +350,14 @@ class Runner(Generic[_Credential, _Result]):
             logged = False
             try:
                 with self._snapshot(source, expected_plan_hash) as (snapshot, data, plan_json):
-                    _, _, binding = self._evaluate(confirmed, data, plan_json, seen)
+                    _, _, binding, groups = self._evaluate(confirmed, data, plan_json, seen)
                     _check_snapshot(snapshot, expected_plan_hash)
                     expires_at = self._now() + timedelta(seconds=KEY_TTL_SECONDS)
                     record = _Authorization(str(uuid4()), confirmation_id, expected_plan_hash, binding,
                                             expires_at.timestamp())
                     logged = True
                     self._log(ticket_hash, expected_plan_hash, Outcome.PASS)
-                    self._store._create(record)
+                    self._store._create(record, groups, self._now())
                     return record.nonce
             except BaseException:
                 if not logged:
@@ -354,22 +395,25 @@ class Runner(Generic[_Credential, _Result]):
             confirmed = self._confirmed(record.confirmation_id, record.plan_hash)
             ticket_hash = confirmed.claim.ticket_hash
             with self._snapshot(source, record.plan_hash) as (snapshot, data, plan_json):
-                policy, path, binding = self._evaluate(confirmed, data, plan_json)
+                policy, path, binding, groups = self._evaluate(confirmed, data, plan_json)
                 self._check(record, binding, snapshot)
-                self._store._consume(record, self._now())
-                self._check(record, binding, snapshot)
-                self._check_logged_pass(ticket_hash, record.plan_hash)
-                expires_at = datetime.fromtimestamp(record.expires_at, UTC)
-                with self._issue(policy, path, expires_at) as credential:
-                    _, _, binding = self._evaluate(confirmed, data, plan_json)
+                self._store._consume(record, groups, self._now())
+                try:  # consumed: the group locks go when this apply is over, whatever its result
                     self._check(record, binding, snapshot)
-                    try:
-                        result = self._apply(snapshot, credential)
-                    except BaseException:
-                        self._log(ticket_hash, record.plan_hash, "APPLY-FAILED")
-                        raise
-                    if self._dogfood is not None:
-                        ok = self._succeeded(result)
-                        self._log(ticket_hash, record.plan_hash, "APPLIED" if ok else "APPLY-FAILED")
-                    return result
-                raise RunRefused("credential adapter suppressed a failure")
+                    self._check_logged_pass(ticket_hash, record.plan_hash)
+                    expires_at = datetime.fromtimestamp(record.expires_at, UTC)
+                    with self._issue(policy, path, expires_at) as credential:
+                        _, _, binding, _ = self._evaluate(confirmed, data, plan_json)
+                        self._check(record, binding, snapshot)
+                        try:
+                            result = self._apply(snapshot, credential)
+                        except BaseException:
+                            self._log(ticket_hash, record.plan_hash, "APPLY-FAILED")
+                            raise
+                        if self._dogfood is not None:
+                            ok = self._succeeded(result)
+                            self._log(ticket_hash, record.plan_hash, "APPLIED" if ok else "APPLY-FAILED")
+                        return result
+                    raise RunRefused("credential adapter suppressed a failure")
+                finally:
+                    self._store._release(record.nonce)
