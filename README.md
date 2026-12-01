@@ -2,7 +2,7 @@
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
-![Offline tests: 2,825 passing](https://img.shields.io/badge/offline%20tests-2%2C825%20passing-brightgreen.svg)
+![Offline tests: 2,980 passing](https://img.shields.io/badge/offline%20tests-2%2C980%20passing-brightgreen.svg)
 
 **The agent writes the change; the human's ticket decides the key.**
 
@@ -11,6 +11,15 @@ holds a key. Plain code checks the saved plan against the human's ticket, and on
 15-minute AWS key limited to that plan's write actions and resource ARNs, used by a trusted runner.
 
 **The rule:** a plan that does more than the ticket asked gets no key.
+
+## Watch the launch video (2:18)
+
+[![Butterfly launch video: the agent writes the change, the human's ticket decides the key](docs/video/butterfly_launch_poster.png)](docs/video/butterfly_launch.mp4)
+
+The walkthrough: the cause, ticket to claim to plan to key, a key sized to the task, the IAM Access
+Analyzer check, a prompt-injection attack refused, the AgentCore agent, what AWS provides and the
+link Butterfly adds, and the live evidence on two Claude models.
+[Video file](docs/video/butterfly_launch.mp4) · [captions](docs/video/butterfly_launch.srt)
 
 ![Butterfly architecture: ticket, claim reader on Amazon Bedrock, plain-code comparator, minter, AWS STS, trusted runner](docs/architecture.png)
 

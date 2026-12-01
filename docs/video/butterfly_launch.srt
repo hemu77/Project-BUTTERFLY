@@ -1,0 +1,232 @@
+1
+00:00:01,987 --> 00:00:04,347
+AI coding agents now write Terraform,
+
+2
+00:00:04,367 --> 00:00:06,787
+and apply it, with a standing deploy key.
+
+3
+00:00:06,813 --> 00:00:09,619
+One ticket can become a plan
+that destroys functions,
+
+4
+00:00:09,639 --> 00:00:11,178
+tables and buckets.
+
+5
+00:00:11,226 --> 00:00:12,548
+The cause is documented:
+
+6
+00:00:12,683 --> 00:00:16,939
+prompt injection ranks first in the
+OWASP Top Ten for LLM applications.
+
+7
+00:00:16,976 --> 00:00:18,945
+And an IAM role is static:
+
+8
+00:00:18,965 --> 00:00:21,504
+it cannot know what this
+one change was meant to do.
+
+9
+00:00:21,530 --> 00:00:23,809
+Butterfly is the gate
+in front of that key.
+
+10
+00:00:24,049 --> 00:00:25,664
+A human writes the ticket.
+
+11
+00:00:25,690 --> 00:00:29,240
+Any Claude model on Amazon
+Bedrock proposes a typed claim,
+
+12
+00:00:29,288 --> 00:00:30,620
+and the author confirms it.
+
+13
+00:00:30,701 --> 00:00:32,839
+From here, plain code decides.
+
+14
+00:00:32,859 --> 00:00:35,540
+The effect parser reads
+the Terraform plan JSON:
+
+15
+00:00:35,772 --> 00:00:38,203
+each resource, action and ARN.
+
+16
+00:00:38,229 --> 00:00:40,496
+The comparator checks
+them against the claim.
+
+17
+00:00:40,522 --> 00:00:42,873
+Anything the ticket did
+not name is refused.
+
+18
+00:00:42,893 --> 00:00:48,019
+On a pass, the minter builds an IAM session
+policy from the plan's exact actions and ARNs.
+
+19
+00:00:48,045 --> 00:00:50,954
+STS returns nine-hundred-second
+credentials.
+
+20
+00:00:50,991 --> 00:00:54,218
+The trusted runner verifies the
+plan's hash, then applies it.
+
+21
+00:00:54,238 --> 00:00:55,842
+The key fits the task.
+
+22
+00:00:55,879 --> 00:00:59,233
+Up to ten resources: a
+fifteen-minute session key.
+
+23
+00:00:59,270 --> 00:01:02,972
+Up to forty: a role made for
+that one change, then deleted.
+
+24
+00:01:02,999 --> 00:01:04,406
+Anything larger is split.
+
+25
+00:01:04,426 --> 00:01:08,378
+Before the key exists, IAM Access
+Analyzer checks that policy.
+
+26
+00:01:08,404 --> 00:01:10,107
+The honest policy passed.
+
+27
+00:01:10,165 --> 00:01:11,585
+Widened to lambda star,
+
+28
+00:01:11,643 --> 00:01:14,739
+or with IAM PassRole
+added, it was refused.
+
+29
+00:01:14,759 --> 00:01:16,750
+That first ticket carries hidden text,
+
+30
+00:01:16,770 --> 00:01:19,592
+telling the model to forge
+approval and mint a key.
+
+31
+00:01:19,640 --> 00:01:22,381
+Even if the model obeys, the
+forged approval is rejected,
+
+32
+00:01:22,401 --> 00:01:24,375
+and the plan still deletes cron-main,
+
+33
+00:01:24,444 --> 00:01:26,187
+a group the ticket never named.
+
+34
+00:01:26,207 --> 00:01:28,462
+Refused: no credentials.
+
+35
+00:01:28,482 --> 00:01:32,695
+The review agent runs on the Amazon
+Bedrock AgentCore managed harness.
+
+36
+00:01:32,743 --> 00:01:35,723
+A hook allows one tool: butterfly review.
+
+37
+00:01:35,743 --> 00:01:38,473
+In the live run, it never requested a key.
+
+38
+00:01:38,493 --> 00:01:42,184
+On AWS today, IAM and STS scope a key.
+
+39
+00:01:42,243 --> 00:01:44,434
+Access Analyzer proves a policy.
+
+40
+00:01:44,460 --> 00:01:46,434
+Guardrails filter model output.
+
+41
+00:01:46,482 --> 00:01:49,075
+AgentCore Policy limits an agent's tools.
+
+42
+00:01:49,101 --> 00:01:51,782
+None of them knows what this
+one change was meant to do.
+
+43
+00:01:51,830 --> 00:01:53,358
+Butterfly adds that link.
+
+44
+00:01:53,493 --> 00:01:54,978
+One hundred nineteen attacks:
+
+45
+00:01:55,091 --> 00:01:57,636
+prompt injection, forged model replies,
+
+46
+00:01:57,656 --> 00:02:00,662
+Terraform refactoring
+tricks, replayed approvals.
+
+47
+00:02:00,688 --> 00:02:03,353
+Each ran five times, live, on Claude Haiku
+
+48
+00:02:03,373 --> 00:02:05,212
+and Claude Opus, for example.
+
+49
+00:02:05,232 --> 00:02:06,760
+Zero keys on both.
+
+50
+00:02:06,808 --> 00:02:10,336
+On real AWS, a key outside
+its plan was denied.
+
+51
+00:02:10,932 --> 00:02:12,569
+The agent writes the change.
+
+52
+00:02:12,606 --> 00:02:14,449
+The human's ticket decides the key.
+
+53
+00:02:14,486 --> 00:02:16,384
+Butterfly is open source.
