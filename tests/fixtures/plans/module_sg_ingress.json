@@ -17,6 +17,7 @@
         ],
         "before": {
           "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-0abc",
+          "id": "sg-0abc",
           "name": "bf-web",
           "tags": {
             "env": "sandbox",
@@ -46,6 +47,7 @@
         },
         "after": {
           "arn": "arn:aws:ec2:us-east-1:123456789012:security-group/sg-0abc",
+          "id": "sg-0abc",
           "name": "bf-web",
           "tags": {
             "env": "sandbox",

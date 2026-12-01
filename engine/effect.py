@@ -47,6 +47,7 @@ import json
 from typing import Any, Callable, Optional
 
 from engine.attributes import IDENT, is_out_of_scope
+from engine.identity import problem as identity_problem
 from engine.scan import ALLOWED_DATA_TYPES, ALLOWED_PROVIDERS, REGISTRY_HOST
 from engine.types import Action, AttributeChange, Change, EffectSet
 
@@ -256,6 +257,8 @@ def _parse_one(rc: dict, ignore_fn: Optional[IgnoreFn], default_region: Optional
 
     src, src_mask = (after, as_) if action is Action.CREATE else (before, bs)
     tags = _check_tags(src, src_mask)
+    if action is not Action.CREATE and (code := identity_problem(typ, before, bs)):  # A307, A312
+        raise _Malformed(code)
 
     raw: list[Raw] = []
     if action is Action.CREATE:
