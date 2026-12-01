@@ -1,22 +1,22 @@
 == role 16:32:36
 InvokeHaikuOnly:
-  arn:aws:bedrock:us-east-1:881490115211:inference-profile/us.anthropic.claude-haiku-5-5
+  arn:aws:bedrock:us-east-1:999988887777:inference-profile/us.anthropic.claude-haiku-5-5
   arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5
   arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-5-5
   arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-5-5
 InvokeOpusOnly:
-  arn:aws:bedrock:us-east-1:881490115211:inference-profile/us.anthropic.claude-opus-5-5
+  arn:aws:bedrock:us-east-1:999988887777:inference-profile/us.anthropic.claude-opus-5-5
   arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-opus-5-5
   arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-opus-5-5
   arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-opus-5-5
-created butterfly-bedrock-eval for haiku-5-5 opus-5-5 (trust: arn:aws:iam::881490115211:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_76a5d01b920da477)
+created butterfly-bedrock-eval for haiku-5-5 opus-5-5 (trust: arn:aws:iam::999988887777:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_0123456789abcdef)
 == smoke 16:32:58
-running as arn:aws:sts::881490115211:assumed-role/butterfly-bedrock-eval/bf-eval until 2026-12-01T17:33:02+00:00
+running as arn:aws:sts::999988887777:assumed-role/butterfly-bedrock-eval/bf-eval until 2026-12-01T17:33:02+00:00
 model: Claude Opus 5.5 (us.anthropic.claude-opus-5-5, $4.40/$22.00 per 1M in/out, maxTokens 3000)
 tickets: 1  estimated maximum live cost: $0.0747  cap: $4.00
 correct 0/1  calls 1  accounted $0.0053460  -> /home/cloudshell-user/bf-runs/opus-5-5/claims_smoke_opus-5-5.json
 == claims r1 16:33:07
-running as arn:aws:sts::881490115211:assumed-role/butterfly-bedrock-eval/bf-eval until 2026-12-01T17:33:11+00:00
+running as arn:aws:sts::999988887777:assumed-role/butterfly-bedrock-eval/bf-eval until 2026-12-01T17:33:11+00:00
 stopped at 01_delete_lambdas.json: AccessDeniedException: An error occurred (AccessDeniedException) when calling the Converse operation (reached max retries: 0): Model access is denied due to IAM user or service role is not authorized to perform the required AWS Marketplace actions (aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe) to enable access to this model. Refer to the Amazon Bedrock documentation for further details. Your AWS Marketplace subscription for this model cannot be completed at this time. If you recently fixed this issue, try again after 5 minutes.
 model: Claude Opus 5.5 (us.anthropic.claude-opus-5-5, $4.40/$22.00 per 1M in/out, maxTokens 3000)
 tickets: 30  estimated maximum live cost: $2.2810  cap: $4.00

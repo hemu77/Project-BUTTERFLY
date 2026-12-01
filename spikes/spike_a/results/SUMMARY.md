@@ -1,6 +1,6 @@
 # Spike A live results (AWS CloudShell, us-east-1, 2026-11-22/23)
 
-Run as the IAM Identity Center user `skilaru` (AdministratorAccess), never root. Every
+Run as the IAM Identity Center user `operator` (AdministratorAccess), never root. Every
 plan-derived key came from the trusted runner (`gate.py` -> `minter.runner.Runner`).
 Raw JSON records stay in CloudShell under `~/bf/spikes/spike_a/results/`.
 

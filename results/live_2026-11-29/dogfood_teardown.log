@@ -1,4 +1,4 @@
-log bucket ok: butterfly-dogfood-881490115211 (Object Lock GOVERNANCE 35 days, versioning Enabled)
+log bucket ok: butterfly-dogfood-999988887777 (Object Lock GOVERNANCE 35 days, versioning Enabled)
 == teardown/00-delete-fn-10 (expect apply)
 [0m[1maws_lambda_function.fn["11"]: Refreshing state... [id=bf-dogfood-fn-11][0m
 [0m[1maws_security_group.sg["0"]: Refreshing state... [id=sg-0467017963ac0e339][0m
@@ -18,22 +18,22 @@ Terraform will perform the following actions:
       [31m-[0m[0m architectures                  = [
           [31m-[0m[0m "x86_64",
         ] [90m-> null[0m[0m
-      [31m-[0m[0m arn                            = "arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10" [90m-> null[0m[0m
+      [31m-[0m[0m arn                            = "arn:aws:lambda:us-east-1:999988887777:function:bf-dogfood-fn-10" [90m-> null[0m[0m
       [31m-[0m[0m code_sha256                    = "oGH/HlNyq+s6AjqEPNOLxwRUrSB7tLgW5vSYVNqq7Ew=" [90m-> null[0m[0m
       [31m-[0m[0m filename                       = "../../spike_a/build/fn.zip" [90m-> null[0m[0m
       [31m-[0m[0m function_name                  = "bf-dogfood-fn-10" [90m-> null[0m[0m
       [31m-[0m[0m handler                        = "lambda_function.handler" [90m-> null[0m[0m
       [31m-[0m[0m id                             = "bf-dogfood-fn-10" [90m-> null[0m[0m
-      [31m-[0m[0m invoke_arn                     = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10/invocations" [90m-> null[0m[0m
+      [31m-[0m[0m invoke_arn                     = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:999988887777:function:bf-dogfood-fn-10/invocations" [90m-> null[0m[0m
       [31m-[0m[0m last_modified                  = "2026-11-28T23:54:31.671+0000" [90m-> null[0m[0m
       [31m-[0m[0m layers                         = [] [90m-> null[0m[0m
       [31m-[0m[0m memory_size                    = 128 [90m-> null[0m[0m
       [31m-[0m[0m package_type                   = "Zip" [90m-> null[0m[0m
       [31m-[0m[0m publish                        = false [90m-> null[0m[0m
-      [31m-[0m[0m qualified_arn                  = "arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10:$LATEST" [90m-> null[0m[0m
-      [31m-[0m[0m qualified_invoke_arn           = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:881490115211:function:bf-dogfood-fn-10:$LATEST/invocations" [90m-> null[0m[0m
+      [31m-[0m[0m qualified_arn                  = "arn:aws:lambda:us-east-1:999988887777:function:bf-dogfood-fn-10:$LATEST" [90m-> null[0m[0m
+      [31m-[0m[0m qualified_invoke_arn           = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/arn:aws:lambda:us-east-1:999988887777:function:bf-dogfood-fn-10:$LATEST/invocations" [90m-> null[0m[0m
       [31m-[0m[0m reserved_concurrent_executions = -1 [90m-> null[0m[0m
-      [31m-[0m[0m role                           = "arn:aws:iam::881490115211:role/bf-spike-a-exec" [90m-> null[0m[0m
+      [31m-[0m[0m role                           = "arn:aws:iam::999988887777:role/bf-spike-a-exec" [90m-> null[0m[0m
       [31m-[0m[0m runtime                        = "python3.12" [90m-> null[0m[0m
       [31m-[0m[0m skip_destroy                   = false [90m-> null[0m[0m
       [31m-[0m[0m source_code_size               = 187 [90m-> null[0m[0m
