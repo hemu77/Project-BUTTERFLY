@@ -6,7 +6,7 @@
   },
   "resource_changes": [
     {
-      "address": "data.aws_caller_identity.me",
+      "address": "data.aws_caller_identity.me", "provider_name": "registry.terraform.io/hashicorp/aws",
       "mode": "data",
       "type": "aws_caller_identity",
       "name": "me",
