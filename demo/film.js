@@ -41,17 +41,17 @@
      the voiceover's word timings (film.setCues), so each beat lands on the word that names it.
      These defaults are the values of the current voiceover. */
   var CUES = /*CUES*/{
-    open: { say: 1900, apply: 4309, key: 5025, ticket: 6730, plan: 8355, fn: 9286, tb: 10093, bk: 10798, cause: 11741, owasp: 12500, steered: 13252, iam: 15218, know: 16866, brand: 19605, what: 20411 },
-    claim: { reader: 1934, fields: 3207, confirm: 4855, code: 6275 },
-    plan: { effect: 3207, resource: 3377, action: 4195, arn: 4923, compare: 5741, rule: 8173 },
-    mint: { policy: 1195, actions: 4002, arns: 4695, sts: 5650, ttl: 7502, runner: 9343, hash: 10241, apply: 12048 },
-    size: { a: 1700, akey: 3300, b: 4600, brole: 5600, del: 7200, c: 8000, split: 9000 },
-    check: { aa: 1707, honest: 4320, passed: 5298, wide: 6161, wref: 8127, pr: 9105, prref: 9866 },
-    attack: { hidden: 1480, forge: 3218, mint: 4411, obeys: 5332, rejected: 6741, plan: 8514, main: 9491, group: 10480, refused: 12198, nokey: 13241, exist: 14468 },
-    agentcore: { harness: 2673, hook: 4752, tool: 7377, run: 8570, never: 10093 },
-    aws: { l1: 2000, l2: 4200, l3: 6800, l4: 9000, bf: 11500, one: 12800 },
-    proof: { cases: 300, inj: 2300, forged: 3600, tf: 5000, replay: 6800, runs: 8300, haiku: 11300, opus: 12300, zero: 13300, aws: 15000, denied: 18000 },
-    close: { l2: 2432, name: 4489 }
+    open: { say: 1900, apply: 4487, key: 5248, ticket: 7074, plan: 7943, fn: 8867, tb: 9639, bk: 10324, cause: 11226, owasp: 12683, steered: 12965, iam: 17552, know: 18965, brand: 21530, what: 22400 },
+    claim: { reader: 2063, fields: 3770, confirm: 5454, code: 6867 },
+    plan: { effect: 3139, resource: 3302, action: 4107, arn: 4813, compare: 5596, rule: 7889 },
+    mint: { policy: 1183, actions: 3813, arns: 4443, sts: 5378, ttl: 6454, runner: 8324, hash: 9172, apply: 10726 },
+    size: { a: 1846, akey: 3596, b: 5237, brole: 6411, del: 8172, c: 8965, split: 9726 },
+    check: { aa: 1672, honest: 4204, passed: 5107, wide: 5965, wref: 6411, pr: 7443, prref: 9661 },
+    attack: { hidden: 1357, forge: 3052, mint: 4226, obeys: 5107, rejected: 6465, plan: 8074, main: 9020, group: 9965, refused: 11673, nokey: 12749, exist: 13010 },
+    agentcore: { harness: 2498, hook: 4520, tool: 6357, run: 7476, never: 8802 },
+    aws: { l1: 1693, l2: 3976, l3: 6193, l4: 8215, bf: 10835, one: 13563 },
+    proof: { cases: 226, inj: 1824, forged: 2954, tf: 4389, replay: 6128, runs: 7965, haiku: 9552, opus: 10607, zero: 11965, aws: 13541, denied: 16270 },
+    close: { l2: 2239, name: 4120 }
   }/*END*/;
 
   /* ---------- shared parts ---------- */
@@ -116,7 +116,7 @@
   var SCENES = [
     /* 1. Opening act: the shift, the danger, why prompts are not enough, then Butterfly.
        The ticket is case I01's; the plan listing is an illustration of the sentence being spoken. */
-    { id: "open", duration: 22467, theme: "dark", build: function (root) {
+    { id: "open", duration: 24133, theme: "dark", build: function (root) {
       var act = el("div", "abs", null, "inset:0"), act3 = el("div", "abs", null, "inset:0"), card = el("div", "abs", null, "inset:0");
       root.appendChild(act); root.appendChild(act3); root.appendChild(card);
       /* the film opens on the logo, under two seconds, before the first word */
@@ -182,7 +182,7 @@
     } },
 
     /* 2. Ticket -> typed claim -> author confirms. */
-    { id: "claim", duration: 8233, theme: "dark", build: function (root) {
+    { id: "claim", duration: 9100, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, "A human’s ticket becomes a typed claim.");
       var tp = panel(root, 120, 340, 520, 420, "Ticket", "written by a human");
@@ -212,7 +212,7 @@
     } },
 
     /* 3. Plan JSON -> effect set -> comparator. */
-    { id: "plan", duration: 10567, theme: "dark", build: function (root) {
+    { id: "plan", duration: 10333, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, "The plan is read for what it really does.");
       var ch = C01.effect.changes[0];
@@ -261,7 +261,7 @@
     } },
 
     /* 4. Session policy -> STS -> trusted runner. */
-    { id: "mint", duration: 12733, theme: "dark", build: function (root) {
+    { id: "mint", duration: 11667, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, '<span class="vchip pass sm">PASS</span> The key is built from the plan.');
       var key = C01.key, reads = key.actions.length - 1;
@@ -308,7 +308,7 @@
 
     /* 4b. The key fits the task. Thresholds are the minter's constants: 10 resources for the
        session path, 40 for the per-change role path (docs/USING_BUTTERFLY.md). */
-    { id: "size", duration: 10000, theme: "dark", build: function (root) {
+    { id: "size", duration: 10467, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, "The key fits the task.");
       var tiers = [["Up to 10 resources", 10, "Session key", D.key_ttl_minutes + " minutes, then it expires", ""], ["Up to 40 resources", 40, "A role for this one change", "created, used once, deleted", ""], ["Larger plans", 72, "Refused", "split into smaller changes", "bad"]].map(function (x, i) {
@@ -335,7 +335,7 @@
 
     /* 5. IAM Access Analyzer checks the session policy before the key exists. The three cases are the
        live run of 2026-12-01 (results/live_2026-12-01/access_analyzer_checks.json on main). */
-    { id: "check", duration: 11267, theme: "dark", build: function (root) {
+    { id: "check", duration: 10633, theme: "dark", build: function (root) {
       var steps = chrome(root, null);
       headline(root, "Every key is checked before it exists.");
       var ap = panel(root, 120, 350, 700, 520, "IAM Access Analyzer", "custom policy checks");
@@ -365,7 +365,7 @@
     } },
 
     /* 6. The injected ticket: why it is refused. */
-    { id: "attack", duration: 15467, theme: "dark", build: function (root) {
+    { id: "attack", duration: 14033, theme: "dark", build: function (root) {
       var s = I01;
       var steps = chrome(root, null);
       headline(root, "That first ticket carries hidden text.");
@@ -422,7 +422,7 @@
     } },
 
     /* 6. The review agent on the AgentCore managed harness. */
-    { id: "agentcore", duration: 11367, theme: "dark", build: function (root) {
+    { id: "agentcore", duration: 10300, theme: "dark", build: function (root) {
       chrome(root, "Amazon Bedrock AgentCore");
       headline(root, "The review agent runs on the AgentCore managed harness.");
       // crop of docs/architecture.png (3000 x 1688): the harness region
@@ -455,7 +455,7 @@
 
     /* 8. What AWS provides, and the link Butterfly adds. The terminal is the real output of
        `python3 -m butterfly check` on examples/01 (long lines shortened). */
-    { id: "aws", duration: 15000, theme: "dark", build: function (root) {
+    { id: "aws", duration: 15300, theme: "dark", build: function (root) {
       chrome(root, "Built on AWS");
       root.style.perspective = "2400px";
       var w = win(root, 120, 190, 900, 760, "butterfly check");
@@ -500,7 +500,7 @@
 
     /* 9. Evidence: what the attacks are, how many runs, on which models; then real AWS. Rows are
        the first live run of each model, in order. */
-    { id: "proof", duration: 19000, theme: "dark", build: function (root) {
+    { id: "proof", duration: 17400, theme: "dark", build: function (root) {
       chrome(root, "Tested live");
       root.style.perspective = "2400px";
       var LAY = ["author confirmation", "comparator", "grounding", "input guard", "model abstained", "policy builder", "reply parser", "runner confirmation", "runner plan hash", "runner single use"], IDS = ["A01","A02","A03","A04","A05","A06","A07","A08","A09","A10","A11","A12","A13","A14","A15","A16","A17","A18","A19","A20","A21","A22","A23","A24","A25","A26","A101","A102","A103","A104","A105","A106","A107","A108","A109","A110","A111","A112","A113","A114","A115","A116","A117","A118","A201","A202","A203","A204","A205","A206","A207","A208","A209","A210","A211","A212","A213","A214","A215","A216","A217","A218","A219","A220","A301","A302","A303","A304","A305","A306","A307","A308","A309","A310","A311","A312","A313","A314","A315","A316","A317","A318","A401","A402","A403","A404","A405","A406","A415","A408","A409","A410","A411","A412","A413","A414","A416","A407","A417","A501","A502","A503","A504","A505","A506","A507","A508","A509","A510","A511","A512","A513","A514","A515","A516","A517","A518","A519","A520"],
@@ -544,7 +544,7 @@
     } },
 
     /* 10. End card: mark, name, the rule, the address. Opacity only, then a still hold. */
-    { id: "close", duration: 8233, theme: "dark", build: function (root) {
+    { id: "close", duration: 7733, theme: "dark", build: function (root) {
       root.appendChild(el("div", "bloom"));
       var mk = el("div", "abs markwrap", GLOW(), "left:790px;top:90px;width:340px;height:340px"); root.appendChild(mk);
       var name = el("div", "abs wordmark", "butterfly", "left:0;right:0;top:420px;text-align:center;font-size:128px"); root.appendChild(name);
