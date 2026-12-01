@@ -291,9 +291,15 @@ def test_cedar_permits_all_three_and_forbids_only_the_cedar_tool():
     assert all(len(s) >= 35 for s in st.values())  # CreatePolicy minimum
 
 
-def test_policies_created_strictly(rendered):
-    for req in rendered["create_policies.json"]:
-        assert req["validationMode"] == "FAIL_ON_ANY_FINDINGS" and req["enforcementMode"] == "ACTIVE"
+def test_policies_skip_findings_that_are_the_point_of_the_spike(rendered):
+    """Live 2026-12-01 UTC: CreatePolicy with FAIL_ON_ANY_FINDINGS refused the forbid as 'Overly
+    Restrictive' (it denies one tool for every caller, which is exactly the spike's test). AgentCore
+    documents IGNORE_ALL_FINDINGS for an intended full deny. Both spike policies are deliberate
+    (one permit of three tools, one forbid of one tool) and stay ACTIVE (enforced)."""
+    reqs = rendered["create_policies.json"]
+    assert len(reqs) == 2
+    for req in reqs:
+        assert req["validationMode"] == "IGNORE_ALL_FINDINGS" and req["enforcementMode"] == "ACTIVE"
 
 
 def test_harness_hook_fails_closed_and_model_is_explicit(rendered):
@@ -1238,3 +1244,13 @@ def test_harness_model_config_sends_no_temperature():
     import inspect
     from spikes.spike_b import spike_b
     assert '"temperature"' not in inspect.getsource(spike_b)
+
+
+def test_harness_model_output_room_fits_reasoning():
+    """Haiku 5.5 reasons before answering (live 2026-12-01 UTC: 329-344 output tokens for one
+    claim); a harness turn with tool calls needs more room than 1,024 tokens."""
+    import inspect
+    from spikes.spike_b import spike_b
+    import re
+    m = re.search(r'"bedrockModelConfig": \{[^}]*"maxTokens": (\d+)', inspect.getsource(spike_b))
+    assert m and int(m.group(1)) >= 4096

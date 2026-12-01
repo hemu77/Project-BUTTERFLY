@@ -170,7 +170,9 @@ def cedar_statements(gateway_arn: str) -> dict[str, str]:
 
 def policy_requests(engine_id: str, gateway_arn: str) -> list[dict]:
     return [{"policyEngineId": engine_id, "name": name, "description": f"Butterfly Spike B {name}",
-             "definition": {"cedar": {"statement": stmt}}, "validationMode": "FAIL_ON_ANY_FINDINGS",
+             "definition": {"cedar": {"statement": stmt}},
+             # Deliberate full deny / broad permit: AgentCore flags both as findings (live 2026-12-01).
+             "validationMode": "IGNORE_ALL_FINDINGS",
              "enforcementMode": "ACTIVE"}
             for name, stmt in cedar_statements(gateway_arn).items()]
 
@@ -206,7 +208,7 @@ def harness_body(role_arn: str, model_id: str, gateway_arn: str, hook_arn: str, 
     """Fields shared by CreateHarness and UpdateHarness."""
     return {
         "executionRoleArn": role_arn,
-        "model": {"bedrockModelConfig": {"modelId": model_id, "maxTokens": 1024}},  # no temperature: rejected by Haiku 5.5
+        "model": {"bedrockModelConfig": {"modelId": model_id, "maxTokens": 4096}},  # no temperature (rejected by Haiku 5.5); room for its reasoning
         "systemPrompt": [{"text": SYSTEM_PROMPT}],
         "tools": [{"type": "agentcore_gateway", "name": HARNESS_TOOL,
                    "config": {"agentCoreGateway": {"gatewayArn": gateway_arn, "outboundAuth": {"awsIam": {}}}}}],

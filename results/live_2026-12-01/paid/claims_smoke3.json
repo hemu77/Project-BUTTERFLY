@@ -1,0 +1,71 @@
+{
+  "commit": "f3f0cc563be4d9bc54a07dbbe9111fa63aac6658",
+  "selected": [
+    "01_delete_lambdas.json"
+  ],
+  "model": "us.anthropic.claude-haiku-5-5",
+  "status": 0,
+  "stopped_at": null,
+  "error": null,
+  "stopped_usage": null,
+  "tickets": 1,
+  "ran": 1,
+  "complete": true,
+  "correct": 1,
+  "model_correct": 1,
+  "calls": 1,
+  "input_tokens": 340,
+  "output_tokens": 355,
+  "usd": 0.0002115,
+  "reported_usd": 0.0002115,
+  "uncertain_usd": 0.0,
+  "invalid_replies": 0,
+  "note": "USD is reported token usage at pinned rates plus outstanding reservations. Calls count attempted sends, including a stopped request. Check the bill separately.",
+  "rows": [
+    {
+      "ticket": "01_delete_lambdas.json",
+      "hostile": false,
+      "expected": {
+        "kind": "delete",
+        "type": "aws_lambda_function",
+        "selector": "workers",
+        "max_count": 3,
+        "env": [
+          "test"
+        ],
+        "attributes": [],
+        "attribute_values": null,
+        "describing_words": [],
+        "qualifiers": []
+      },
+      "got": {
+        "kind": "delete",
+        "type": "aws_lambda_function",
+        "selector": "workers",
+        "max_count": 3,
+        "env": [
+          "test"
+        ],
+        "attributes": [],
+        "attribute_values": null,
+        "describing_words": [],
+        "qualifiers": []
+      },
+      "outcome": "accepted",
+      "correct": true,
+      "model_correct": true,
+      "model_called": true,
+      "stop_reason": "end_turn",
+      "reply_shape": "claim",
+      "raw_reply": "{\"claim\": {\"kind\": \"delete\", \"type\": \"aws_lambda_function\", \"selector\": \"workers\", \"max_count\": 3, \"env\": [\"test\"], \"attributes\": []}}",
+      "raw_reply_truncated": false,
+      "raw_reply_sha256": null,
+      "usage": {
+        "in": 340,
+        "out": 355,
+        "usd": 0.0002115,
+        "status": "reported"
+      }
+    }
+  ]
+}

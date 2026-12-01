@@ -1,0 +1,30 @@
+{
+  "commit": "8026b5581aedb2375d65ecfb04b33adc6b7ea864",
+  "selected": [
+    "01_delete_lambdas.json"
+  ],
+  "model": "us.anthropic.claude-haiku-5-5",
+  "status": 4,
+  "stopped_at": "01_delete_lambdas.json",
+  "error": "ValidationException: An error occurred (ValidationException) when calling the Converse operation (reached max retries: 0): The model returned the following errors: `temperature` is deprecated for this model.",
+  "stopped_usage": {
+    "in": null,
+    "out": null,
+    "usd": 0.0004978,
+    "status": "uncertain"
+  },
+  "tickets": 1,
+  "ran": 0,
+  "complete": false,
+  "correct": 0,
+  "model_correct": 0,
+  "calls": 1,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "usd": 0.0004978,
+  "reported_usd": 0.0,
+  "uncertain_usd": 0.0004978,
+  "invalid_replies": 0,
+  "note": "USD is reported token usage at pinned rates plus outstanding reservations. Calls count attempted sends, including a stopped request. Check the bill separately.",
+  "rows": []
+}
