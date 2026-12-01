@@ -170,7 +170,9 @@ def cedar_statements(gateway_arn: str) -> dict[str, str]:
 
 def policy_requests(engine_id: str, gateway_arn: str) -> list[dict]:
     return [{"policyEngineId": engine_id, "name": name, "description": f"Butterfly Spike B {name}",
-             "definition": {"cedar": {"statement": stmt}}, "validationMode": "FAIL_ON_ANY_FINDINGS",
+             "definition": {"cedar": {"statement": stmt}},
+             # Deliberate full deny / broad permit: AgentCore flags both as findings (live 2026-12-01).
+             "validationMode": "IGNORE_ALL_FINDINGS",
              "enforcementMode": "ACTIVE"}
             for name, stmt in cedar_statements(gateway_arn).items()]
 
