@@ -14,7 +14,7 @@ Pipeline (deterministic: same inputs give the same frames):
    the exact frame and Playwright screenshots it. A scene's content fades out just before the
    0.3 s crossfade to the next scene, which ffmpeg adds.
 3. Sound: clips placed at their scene offsets, two-pass loudnorm to -16 LUFS, -1.5 dBTP. No music.
-4. Outputs: butterfly_launch_v4.mp4 (H.264 High, yuv420p, AAC 192k), butterfly_launch_v4.srt
+4. Outputs: butterfly_launch_v5.mp4 (H.264 High, yuv420p, AAC 192k), butterfly_launch_v5.srt
    (cues split at clause boundaries), thumbnail.png (the end card), timeline.json.
 """
 import argparse, asyncio, functools, http.server, json, os, re, socketserver, subprocess, sys, threading
@@ -26,40 +26,42 @@ FFMPEG = os.environ.get("FFMPEG", "/usr/local/bin/ffmpeg" if Path("/usr/local/bi
 FPS, W, H = 30, 1920, 1080
 XF = 0.3            # crossfade between scenes, seconds
 PUSH = 0.0          # no camera push: the frames are diagrams and code, they stay still
-VOICE, RATE = "en-US-AvaMultilingualNeural", "+10%"
+VOICE, RATE = "en-US-AvaMultilingualNeural", "+15%"
 
 # Narration: one line per scene. Sources for every statement are in demo/video/script.md.
 LINES = {
-    "open": "AI agents now write Terraform, and apply it, with a standing deploy key. A ticket for one change can become a plan that destroys functions, tables and buckets. The cause: the agent can be steered by text it reads, and an IAM role is static. It cannot know what this one change was meant to do. Butterfly is the gate in front of that key.",
-    "claim": "A human writes the ticket. Claude on Amazon Bedrock proposes a typed claim, and the author confirms it. From here, plain code decides.",
+    "open": "AI coding agents now write Terraform, and apply it, with a standing deploy key. One ticket can become a plan that destroys functions, tables and buckets. The cause is documented: prompt injection ranks first in the OWASP Top Ten for LLM applications. And an IAM role is static: it cannot know what this one change was meant to do. Butterfly is the gate in front of that key.",
+    "claim": "A human writes the ticket. Any Claude model on Amazon Bedrock proposes a typed claim, and the author confirms it. From here, plain code decides.",
     "plan": "The effect parser reads the Terraform plan JSON: each resource, action and ARN. The comparator checks them against the claim. Anything the ticket did not name is refused.",
-    "mint": "On a pass, the minter builds an IAM session policy from the plan's exact actions and ARNs. STS AssumeRole returns nine-hundred-second credentials. The trusted runner verifies the plan's hash, then applies it.",
-    "check": "Before the key exists, IAM Access Analyzer checks that policy. The honest policy passed. One widened to lambda star was refused. So was one adding IAM PassRole.",
-    "attack": "That first ticket carries hidden text, telling the model to forge approval and mint a key. Even if the model obeys, the forged approval is rejected, and the plan still deletes cron-main, a group the ticket never named. Refused. No session policy, no credentials.",
-    "agentcore": "The review agent runs on the Amazon Bedrock AgentCore managed harness. A before-tool-call hook allows one tool: butterfly review. In the live run, it never requested a key.",
-    "aws": "Butterfly builds on AWS. IAM roles, session policies and SCPs limit an identity. Access Analyzer proves what a policy grants. Guardrails filter what a model says. AgentCore Policy controls which tools an agent calls. Butterfly ties them to one human-approved change.",
-    "proof": "Live proof: one hundred nineteen attacks, five runs each, on Claude Haiku and Claude Opus. Zero keys on both. Bring your own Claude model. On real AWS, a key used outside its plan was denied.",
+    "mint": "On a pass, the minter builds an IAM session policy from the plan's exact actions and ARNs. STS returns nine-hundred-second credentials. The trusted runner verifies the plan's hash, then applies it.",
+    "size": "The key fits the task. Up to ten resources: a fifteen-minute session key. Up to forty: a role made for that one change, then deleted. Anything larger is split.",
+    "check": "Before the key exists, IAM Access Analyzer checks that policy. The honest policy passed. Widened to lambda star, or with IAM PassRole added, it was refused.",
+    "attack": "That first ticket carries hidden text, telling the model to forge approval and mint a key. Even if the model obeys, the forged approval is rejected, and the plan still deletes cron-main, a group the ticket never named. Refused: no credentials.",
+    "agentcore": "The review agent runs on the Amazon Bedrock AgentCore managed harness. A hook allows one tool: butterfly review. In the live run, it never requested a key.",
+    "aws": "On AWS today, IAM and STS scope a key. Access Analyzer proves a policy. Guardrails filter model output. AgentCore Policy limits an agent's tools. None of them knows what this one change was meant to do. Butterfly adds that link.",
+    "proof": "One hundred nineteen attacks: prompt injection, forged model replies, Terraform refactoring tricks, replayed approvals. Each ran five times, live, on Claude Haiku and Claude Opus, for example. Zero keys on both. On real AWS, a key outside its plan was denied.",
     "close": "The agent writes the change. The human's ticket decides the key. Butterfly is open source.",
 }
 ORDER = list(LINES)
 # seconds of picture before the line starts, and after its last word (the end card holds)
 LEAD = {"open": 1.9, "close": 0.5}   # the film opens on the logo, then the line starts
-TAIL = {"open": 1.0, "aws": 0.7, "proof": 0.5, "close": 1.9}
+TAIL = {"open": 0.5, "aws": 0.4, "proof": 0.5, "close": 1.9}
 # Cues: (word, occurrence, offset ms). Each visual beat of a scene starts when that word of the
 # scene's narration starts; film.js reads the times through film.setCues. "@lead" is the moment the
 # line starts.
 CUES = {
     "open": {"say": ("@lead", 1, 0), "apply": ("apply", 1, 0), "key": ("with", 1, 0), "ticket": ("ticket", 1, 0), "plan": ("plan", 1, 0), "fn": ("functions", 1, 0), "tb": ("tables", 1, 0), "bk": ("buckets", 1, 0),
-             "cause": ("The", 1, 0), "steered": ("steered", 1, 0), "iam": ("IAM", 1, 0), "know": ("It", 1, 0), "brand": ("Butterfly", 1, 0), "what": ("gate", 1, 0)},
+             "cause": ("The", 1, 0), "owasp": ("prompt", 1, 0), "steered": ("injection", 1, 0), "iam": ("IAM", 1, 0), "know": ("it", 2, 0), "brand": ("Butterfly", 1, 0), "what": ("gate", 1, 0)},
     "claim": {"reader": ("Claude", 1, 0), "fields": ("proposes", 1, 0), "confirm": ("and", 1, 0), "code": ("From", 1, 0)},
     "plan": {"effect": ("each", 1, 0), "resource": ("resource", 1, 0), "action": ("action", 1, 0), "arn": ("ARN", 1, 0), "compare": ("The", 2, 0), "rule": ("Anything", 1, 0)},
     "mint": {"policy": ("minter", 1, 0), "actions": ("actions", 1, 0), "arns": ("ARNs", 1, 0), "sts": ("STS", 1, 0), "ttl": ("nine-hundred-second", 1, 0), "runner": ("The", 1, 0), "hash": ("verifies", 1, 0), "apply": ("applies", 1, 0)},
-    "check": {"aa": ("IAM", 1, 0), "honest": ("The", 1, 0), "passed": ("passed", 1, 0), "wide": ("One", 1, 0), "wref": ("refused", 1, 0), "pr": ("So", 1, 0), "prref": ("adding", 1, 0)},
+    "size": {"a": ("Up", 1, 0), "akey": ("fifteen-minute", 1, 0), "b": ("Up", 2, 0), "brole": ("role", 1, 0), "del": ("deleted", 1, 0), "c": ("Anything", 1, 0), "split": ("split", 1, 0)},
+    "check": {"aa": ("IAM", 1, 0), "honest": ("The", 1, 0), "passed": ("passed", 1, 0), "wide": ("Widened", 1, 0), "wref": ("lambda", 1, 0), "pr": ("or", 1, 0), "prref": ("refused", 1, 0)},
     "attack": {"hidden": ("hidden", 1, 0), "forge": ("forge", 1, 0), "mint": ("mint", 1, 0), "obeys": ("Even", 1, 0), "rejected": ("forged", 1, 0), "plan": ("plan", 1, 0), "main": ("cron-main", 1, 0),
-               "group": ("group", 1, 0), "refused": ("Refused", 1, 0), "nokey": ("No", 1, 0), "exist": ("no", 1, 0)},
-    "agentcore": {"harness": ("AgentCore", 1, 0), "hook": ("before-tool-call", 1, 0), "tool": ("butterfly", 1, 0), "run": ("In", 1, 0), "never": ("never", 1, 0)},
-    "aws": {"l1": ("IAM", 1, 0), "l2": ("Access", 1, 0), "l3": ("Guardrails", 1, 0), "l4": ("AgentCore", 1, 0), "bf": ("Butterfly", 2, 0), "one": ("one", 1, 0)},
-    "proof": {"cases": ("one", 1, 0), "runs": ("five", 1, 0), "haiku": ("Haiku", 1, 0), "opus": ("Opus", 1, 0), "zero": ("Zero", 1, 0), "byo": ("Bring", 1, 0), "aws": ("On", 1, 0), "denied": ("denied", 1, 0)},
+               "group": ("group", 1, 0), "refused": ("Refused", 1, 0), "nokey": ("no", 1, 0), "exist": ("credentials", 1, 0)},
+    "agentcore": {"harness": ("AgentCore", 1, 0), "hook": ("hook", 1, 0), "tool": ("butterfly", 1, 0), "run": ("In", 1, 0), "never": ("never", 1, 0)},
+    "aws": {"l1": ("IAM", 1, 0), "l2": ("Access", 1, 0), "l3": ("Guardrails", 1, 0), "l4": ("AgentCore", 1, 0), "bf": ("None", 1, 0), "one": ("Butterfly", 1, 0)},
+    "proof": {"cases": ("One", 1, 0), "inj": ("prompt", 1, 0), "forged": ("forged", 1, 0), "tf": ("Terraform", 1, 0), "replay": ("replayed", 1, 0), "runs": ("five", 1, 0), "haiku": ("Haiku", 1, 0), "opus": ("Opus", 1, 0), "zero": ("Zero", 1, 0), "aws": ("On", 1, 0), "denied": ("denied", 1, 0)},
     "close": {"l2": ("The", 2, 0), "name": ("Butterfly", 1, 0)},
 }
 
@@ -258,7 +260,7 @@ def main():
     ap.add_argument("--cues", action="store_true", help="print the cue times and scene lengths, then stop")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--port", type=int, default=8771)
-    ap.add_argument("--name", default="butterfly_launch_v4", help="base name of the mp4 and srt")
+    ap.add_argument("--name", default="butterfly_launch_v5", help="base name of the mp4 and srt")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     if not a.skip_tts:
@@ -268,7 +270,7 @@ def main():
         print(json.dumps({s["id"]: s["cues"] for s in scenes}), json.dumps({s["id"]: round(s["dur"] * 1000) for s in scenes}), total)
         return
     scenes, total = timeline(out)
-    assert total <= 135.0, total
+    assert total <= 140.0, total
     (out / "timeline.json").write_text(json.dumps([{k: v for k, v in s.items() if k != "words"} for s in scenes] + [{"total": total}], indent=1))
     print(f"total {total:.2f}s")
     for s in scenes:

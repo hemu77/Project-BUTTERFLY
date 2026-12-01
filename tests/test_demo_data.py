@@ -155,7 +155,7 @@ def test_film_mode_is_offline_and_fits_ninety_seconds():
     for ref in re.findall(r'"(assets/[^"]+)"', js):
         assert (DEMO / ref).exists(), ref
     scenes = re.findall(r'\{ id: "([a-z]+)", duration: (\d+),', js)
-    assert [s for s, _ in scenes] == ["open", "claim", "plan", "mint", "check", "attack", "agentcore", "aws", "proof", "close"]
-    assert sum(int(d) for _, d in scenes) <= 135000
+    assert [s for s, _ in scenes] == ["open", "claim", "plan", "mint", "size", "check", "attack", "agentcore", "aws", "proof", "close"]
+    assert sum(int(d) for _, d in scenes) <= 140000
     assert "Math.random" not in js and "Date.now" not in js and "new Date" not in js  # deterministic frames
 
