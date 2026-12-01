@@ -1,0 +1,44 @@
+%% Text version of the article diagram. The canonical image is docs/architecture.svg (and .png),
+%% written by scripts/make_architecture.py; keep the two in step. Preview this file with:
+%% npx -y @mermaid-js/mermaid-cli -i docs/architecture.mmd -o /tmp/architecture_mmd.png -w 1800 -s 2 -b white  (add -p with {"args":["--no-sandbox"]} when run as root)
+flowchart TB
+    subgraph PEOPLE["People"]
+        T["Human ticket<br/>(requesters group)"]
+        CONF["Author confirms<br/>the typed claim"]
+    end
+    CA["Coding agent<br/>writes Terraform<br/>(hostile input, no key)"]
+
+    subgraph AC["Amazon Bedrock AgentCore managed harness"]
+        H["Review agent<br/>Claude Haiku 5.5"]
+        HOOK["before_tool_call hook<br/>allows only butterfly_review"]
+        GW["AgentCore Gateway<br/>Cedar policy engine, ENFORCE"]
+        MK["mint_key trap<br/>(no minting code; ran 0 times)"]
+    end
+
+    subgraph GATE["Butterfly gate (plain Python)"]
+        CR["Claim reader<br/>Haiku 5.5 on Bedrock<br/>title + body only, proposes"]
+        ENG["Scan + plan + EffectSet<br/>+ live lookups"]
+        CMP["Comparator<br/>PASS / REFUSE /<br/>NEEDS-TWO / UNKNOWN"]
+    end
+
+    subgraph KEY["Key path (PASS only)"]
+        MINT["Minter<br/>policy from the plan's<br/>actions + ARNs"]
+        RUN["Trusted runner<br/>plan hash, single use,<br/>15-minute key"]
+        LOG[("Locked log<br/>S3 Object Lock")]
+    end
+
+    subgraph AWS["AWS account"]
+        IAM["Deploy role / per-change role<br/>+ permissions boundary<br/>+ SCPs"]
+        EST["Sandbox estate<br/>Lambda, DynamoDB, S3"]
+    end
+
+    T --> CR -->|"proposed claim"| CONF -->|"confirmed claim"| CMP
+    CA -->|"saved plan"| ENG --> CMP
+    H -->|"every tool call"| HOOK -->|"allowed"| GW -->|"butterfly_review"| CMP
+    HOOK -.->|"any other tool: deny"| MK
+    CMP -->|"verdict"| H
+    CMP -->|"PASS"| MINT --> RUN
+    MINT --> LOG
+    MINT -->|"AssumeRole + session policy"| IAM
+    RUN -->|"terraform apply<br/>of the saved plan"| EST
+    IAM -.->|"limits"| EST
