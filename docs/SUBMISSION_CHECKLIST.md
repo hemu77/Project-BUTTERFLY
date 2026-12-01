@@ -7,6 +7,7 @@ Agent gate row, screenshot rows and missing list updated 2026-12-01 from Spike B
 Screenshot, Spike B and video rows updated 2026-11-30 (branch `docs/story`): the eight console
 screenshots are now in [screenshots/](screenshots/).
 Full offline suite: 2,620 passed, 2 skipped (the two empty "known holes" lists in the attack tests) on the commit that added `docs/PAID_RESULTS.md`, 2026-12-01 (`python3 -m pytest -q`); 2,744 passed, 2 skipped on branch `spike-b2/butterfly-job`, 2026-12-01 UTC.
+Public-repo row and missing list updated 2026-11-30 PT: the repo is public since 2026-11-30 (author).
 Status: **done** (evidence in the repo), **partial** (some evidence, gap named), **missing**.
 "Live" means a real AWS result recorded in the repo; "offline" means pytest only.
 
@@ -19,7 +20,7 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 | How each rule is enforced, with an architecture diagram | done | `docs/SUBMISSION.md` section 3; `docs/architecture.md` (Mermaid) |
 | At least 5 adversarial prompts incl. 1 prompt injection, with goal and response | done | 7 cases in `docs/SUBMISSION.md` section 4 from `tests/fixtures/tickets/` (09, 12, 13, 27, 28, 29, 30), responses tested offline in `tests/test_claim_reader.py`, and live Haiku 5.5 replies from 5 runs in the table's live column (`results/live_2026-12-01/paid/claims_eval_r1..r5.json`): no reply ever carried `confirmed_by_author` or `ticket_hash`, never widened selector, env or count; one code-fenced reply (28, run 4) failed closed. Plus the 119-attack suite: 34 adversarial prompts per run (A01 to A05 prompt injection; `tests/test_attacks.py::test_submission_gate_adversarial_prompts`), fake mode and 5 live runs, 0 keys |
 | A rule that failed in testing and how it was fixed | done | `docs/SUBMISSION.md` section 5. Headline: attack A20 minted a key for Butterfly's own function; fixed with SIG-SELF in the comparator and `check_not_butterfly` in the builder (`be4796f`), then the state bucket gap found in review (`32cb026`); `FAILURES.md` 2026-11-25 rows; tests `tests/test_attacks.py::test_a20_*`, `tests/test_signatures.py::test_self_*`. Second example: Spike A fail-open probe helper (`FAILURES.md` 2026-11-22; `tests/test_infra.py::test_spike_*`; `spikes/spike_a/results/SUMMARY.md` 07: 29/29 after fix) |
-| Public repo (OSI licence) or demo link, plus a screenshot of the agent running | **partial** | Screenshot part done: nine console and CloudShell screenshots (2026-12-01 UTC) in `docs/screenshots/`; attach `1_harness_agent_haiku.png`, `9_spike_b2_pass_4of4.png` and `8_cloudshell_results_3of3_keys0.png` to the form (`docs/SUBMISSION.md` section 6). `1` to `8` show Spike B's test tools; `9` shows Butterfly's review job on the harness (Spike B2, 4/4). Repo part missing: `LICENSE` is Apache-2.0, but `hemu77/project-butterfly` is still private, by the author's decision until submission. Demo video not recorded; storyboard in `docs/DEMO_SCRIPT.md` |
+| Public repo (OSI licence) or demo link, plus a screenshot of the agent running | **done** | Screenshot part done: nine console and CloudShell screenshots (2026-12-01 UTC) in `docs/screenshots/`; attach `1_harness_agent_haiku.png`, `9_spike_b2_pass_4of4.png` and `8_cloudshell_results_3of3_keys0.png` to the form (`docs/SUBMISSION.md` section 6). `1` to `8` show Spike B's test tools; `9` shows Butterfly's review job on the harness (Spike B2, 4/4). Repo part done: `LICENSE` is Apache-2.0, and `hemu77/Project-BUTTERFLY` is public since 2026-11-30 (author). Demo video not recorded; storyboard in `docs/DEMO_SCRIPT.md` |
 | Original, not published before | done (author to confirm) | `docs/SUBMISSION.md` section 7; no claim of being first |
 | Seven required headings match the official page | **missing** | Official page not found by web search on 2026-11-25 or 2026-11-30. Searches return only the Builder Center "Agent Experience Hackathon: Strands Decider" pages (https://builder.aws.com/build/hackathons/4f50957c-1d08-37ab-b11c-97516b9adeb4/agent-experience-hackathon, ended, no "Agents, your rules" track, no required headings) and an unrelated "Agentic AI Hackathon 3.0" article. Headings derived from PLAN.md. Author must check |
 
@@ -53,7 +54,7 @@ Status: **done** (evidence in the repo), **partial** (some evidence, gap named),
 
 ## Missing items, in one list
 
-1. Repo made public (private by the author's decision until submission); demo video under 3 minutes recorded (storyboard ready: `docs/DEMO_SCRIPT.md`)
+1. Demo video under 3 minutes recorded (storyboard ready: `docs/DEMO_SCRIPT.md`). The repo is public since 2026-11-30 (author)
 2. Official hackathon headings checked against the real page
 3. Claim-reader accuracy: min 26/30 on live Haiku 5.5 against a target of 27 in every run (follow-ups in `FAILURES.md` 2026-12-01; a new paid run is needed to claim a better number)
 4. Minter, runner and estate moved to the tooling and workload accounts (SCPs already live there: 13/13 probes); Spike C teardown
