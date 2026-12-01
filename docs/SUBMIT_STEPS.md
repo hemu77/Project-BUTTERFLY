@@ -13,16 +13,15 @@ Only you can do steps that publish something. Nothing below is automated.
 
 ## 1. Before you open the editor (Dec 1 to Dec 2 morning)
 
-- [ ] Merge three branches into `main` and push. A trial merge of all three had no conflicts.
-  - `spike-b2/butterfly-job`: `results/live_2026-12-01/spike_b2/`, `spikes/spike_b2/`, the B2 row in
-    `FAILURES.md`.
-  - `docs/figures`: `docs/figures/fig0..fig8`, `docs/FIGURES.md`, `scripts/make_figures.py`.
-  - `docs/article`: this file, the article, `docs/architecture.png`, the B2 screenshot.
-- [ ] Check that `docs/screenshots/9_spike_b2_pass_4of4.png` is on `main` after the merge (it is
-      committed on `docs/article`; it is the CloudShell capture with `OVERALL: PASS (4/4 cases)`).
-- [ ] After the merge, run `python3 -m pytest -q` once (about 5 minutes). The trial merge gave
-      `2753 passed, 2 skipped`, and the article says 2,753 ("How I built it", step 5). If you see
-      another number, change the article to it.
+- [ ] Merge `docs/article` into `main` and push. The other two branches (`spike-b2/butterfly-job`
+      and `docs/figures`) are already on `main`, and `docs/article` already contains `main`, so
+      this merge has no conflicts. It brings this file, the article, `docs/architecture.png` and
+      `docs/architecture.svg`.
+- [ ] Check that `docs/screenshots/9_spike_b2_pass_4of4.png` is on `main` (it came in with the
+      Spike B2 merge; it is the CloudShell capture with `OVERALL: PASS (4/4 cases)`).
+- [ ] After the merge, run `python3 -m pytest -q` once (about 5 minutes). `docs/article` with
+      `main` merged in gave `2755 passed, 2 skipped`, and the article says 2,755 ("How I built
+      it", step 5). If you see another number, change the article to it.
 - [ ] Old branches on GitHub: three remote branches still hold an old commit that names an AWS
       support case: `codex/offline-review-869ff4a`, `fix/ddb-dependents-live`,
       `spike-a/trusted-runner`. `main` does not contain it. Delete those three on GitHub if you do
