@@ -72,6 +72,7 @@ _RUNNER_LAYER = {
     "trusted author confirmation unavailable": "runner_confirmation",
     "authorization unavailable": "runner_single_use",
     "confirmation already authorized": "runner_single_use",
+    "group change in progress": "runner_group_lock",
 }
 
 
@@ -137,6 +138,9 @@ def plan_bytes(changes: list[dict]) -> bytes:
 
 
 def estate_for(case: dict) -> FakeEstate:
+    """The case's own `estate` spec when it has one, else every group in the plans: 10 live, floor 1."""
+    if "estate" in case:
+        return FakeEstate(json.loads(json.dumps(case["estate"])))
     groups = {}
     for rc in case["plan"] + case.get("approved_plan", []):
         before = (rc["change"].get("before") or {})
