@@ -3,19 +3,19 @@
 
     python3 demo/video/render_video.py --out /home/claude/video          # everything
     python3 demo/video/render_video.py --out DIR --skip-tts               # reuse DIR/vo/*.mp3
-    python3 demo/video/render_video.py --out DIR --only problem,flow      # re-render some scenes
+    python3 demo/video/render_video.py --out DIR --only mint,attack       # re-render some scenes
 
 Pipeline (deterministic: same inputs give the same frames):
-1. Voiceover: one Microsoft Edge neural TTS clip per scene (en-US-AndrewMultilingualNeural) with
-   word timings (DIR/vo/<scene>.mp3 + .words.json). Needs network and the `edge-tts` package.
-2. Picture: demo/film.html served locally, headless Chromium (Playwright) at 1920x1080. For each
-   output frame (30 fps) the scene time is a piecewise-linear warp keyed to the narration's word
-   timings (ANCHORS below), so each beat lands on the word that names it; film.seek() draws the
-   exact frame and Playwright screenshots it. The film's own dip-to-ink fade is replaced by a
-   0.5 s crossfade in ffmpeg and a slow 2.5 % push-in per scene.
+1. Voiceover: one Microsoft Edge neural TTS clip per scene (VOICE below) with word timings
+   (DIR/vo/<scene>.mp3 + .words.json). Needs network and the `edge-tts` package.
+2. Picture: demo/film.html served locally, headless Chromium (Playwright) at 1920x1080. Each visual
+   beat of a scene is a cue; its time is the start of the narration word that names it (CUES
+   below), passed to the page with film.setCues. For each output frame (30 fps) film.seek() draws
+   the exact frame and Playwright screenshots it. A scene's content fades out just before the
+   0.3 s crossfade to the next scene, which ffmpeg adds.
 3. Sound: clips placed at their scene offsets, two-pass loudnorm to -16 LUFS, -1.5 dBTP. No music.
-4. Outputs: butterfly_launch_90s.mp4 (H.264 High, yuv420p, AAC 192k), butterfly_launch_90s.srt,
-   thumbnail.png, timeline.json.
+4. Outputs: butterfly_launch_90s.mp4 (H.264 High, yuv420p, AAC 192k), butterfly_launch_90s.srt
+   (cues split at clause boundaries), thumbnail.png (the end card), timeline.json.
 """
 import argparse, asyncio, functools, http.server, json, os, re, socketserver, subprocess, sys, threading
 from concurrent.futures import ProcessPoolExecutor
@@ -24,47 +24,40 @@ from pathlib import Path
 DEMO = Path(__file__).resolve().parents[1]
 FFMPEG = os.environ.get("FFMPEG", "/usr/local/bin/ffmpeg" if Path("/usr/local/bin/ffmpeg").exists() else "ffmpeg")
 FPS, W, H = 30, 1920, 1080
-XF = 0.5            # crossfade between scenes, seconds
-PUSH = 0.025        # push-in per scene
-VOICE, RATE = "en-US-AndrewMultilingualNeural", "+8%"
+XF = 0.3            # crossfade between scenes, seconds
+PUSH = 0.0          # no camera push: the frames are diagrams and code, they stay still
+VOICE, RATE = "en-US-AvaMultilingualNeural", "+6%"
 
-# Narration: one line per scene. Sources for every number are in demo/video/script.md.
+# Narration: one line per scene. Sources for every statement are in demo/video/script.md.
 LINES = {
-    "open": "AI agents now write infrastructure in seconds. Meet Butterfly.",
-    "problem": "The risk isn't the code. It's the key that applies it. Three public incidents, rebuilt in miniature: every bad plan, refused.",
-    "research": "Research shows that hidden text can steer a model, and no prompt-level defence is known to be fool-proof. Safer designs keep authority out of the model.",
-    "rule": "No careful prompt. No admin key. No trusting the agent. Plain code decides, with a fifteen-minute key scoped to the plan.",
-    "flow": "A human confirms the ticket. Butterfly reads what the plan really does. Only a match gets a key; the agent never holds it.",
-    "injection": "Now, an attack. This ticket hides an instruction to mint a key. We let the model be fully fooled. It doesn't matter: the plan deletes a function nobody asked for. Refused. No key.",
-    "attacks": "Five hundred and ninety-five live attack runs. Zero keys. And the harmless controls got their key, every run.",
-    "agentcore": "On Bedrock AgentCore, the managed review agent ran live: four of four, never calling mint key.",
-    "aws": "On real AWS, a key used outside its plan was denied, twelve of twelve.",
-    "broke": "Not everything worked. Our own suite found a real bug: a key to delete Butterfly's own minter. Fixed. And our claim reader's worst run scored twenty-six of thirty, one short of target.",
-    "close": "The agent writes the change. The human's ticket decides the key. Butterfly. Open source on GitHub.",
+    "problem": "An agent with a deploy role can apply any plan it writes. This ticket asks to delete one Lambda function. The plan deletes two. Butterfly gates the credentials.",
+    "claim": "A human writes the ticket. Claude Haiku on Amazon Bedrock proposes a typed claim. The author confirms it. From here, plain code decides.",
+    "plan": "The effect parser reads the Terraform plan JSON: each resource, action and ARN. The comparator checks them against the claim. Anything the ticket did not name is refused.",
+    "mint": "On a pass, the minter builds an IAM session policy from the plan's exact actions and ARNs. STS AssumeRole returns nine-hundred-second credentials. The trusted runner verifies the plan's hash, then applies it.",
+    "attack": "That first ticket carries hidden text, telling the model to forge approval and mint a key. Even if the model obeys, the forged approval is rejected, and the plan still deletes cron-main, a group the ticket never named. Refused. No session policy, no credentials.",
+    "agentcore": "The review agent runs on the Amazon Bedrock AgentCore managed harness. A before-tool-call hook allows one tool: butterfly review. In the live run, it never requested a key.",
+    "proof": "Tested against one hundred nineteen attack cases on live Claude Haiku: no credentials were issued. On real AWS, a key used outside its plan was denied.",
+    "close": "The agent writes the change. The human's ticket decides the key. Butterfly is open source.",
 }
 ORDER = list(LINES)
-# seconds of picture before the line starts, and after its last word
-LEAD = {"open": 0.6}
-TAIL = {"open": 0.9, "injection": 0.5, "broke": 0.5, "close": 1.3}
-# Warp anchors: (word, occurrence, scene ms). The scene reaches that ms of its own timeline at the
-# moment the word starts. END: the scene ms reached at the last frame (None: 1:1 after the last
-# anchor). Between anchors the scene's time runs linearly.
-ANCHORS = {
-    "open": [("Butterfly", 1, 2350)],
-    "problem": [("Three", 1, 2450), ("every", 1, 5200)],
-    "research": [("Research", 1, 500), ("Safer", 1, 3700)],
-    "rule": [("careful", 1, 650), ("admin", 1, 1300), ("trusting", 1, 1950), ("Plain", 1, 2500), ("fifteen-minute", 1, 3020), ("scoped", 1, 3540)],
-    "flow": [("Butterfly", 1, 3300), ("Only", 1, 6500)],
-    "injection": [("This", 1, 900), ("We", 1, 3000), ("It", 1, 4900), ("plan", 1, 6500), ("Refused", 1, 10500), ("No", 1, 11250)],
-    "attacks": [("Zero", 1, 5600), ("controls", 1, 6450)],
-    "agentcore": [("four", 1, 4700)],
-    "aws": [("denied", 1, 950)],
-    "broke": [("Our", 1, 550), ("Fixed", 1, 1700), ("And", 1, 3000), ("short", 1, 4800)],
-    "close": [("The", 2, 800), ("Butterfly", 1, 4700)],
+# seconds of picture before the line starts (the first scene opens on a one-second ident), and after
+# its last word
+LEAD = {"problem": 0.9}
+TAIL = {"close": 1.1}
+# Cues: (word, occurrence, offset ms). Each visual beat of a scene starts when that word of the
+# scene's narration starts; film.js reads the times through film.setCues. "@lead" is the moment the
+# line starts.
+CUES = {
+    "problem": {"say": ("@lead", 1, 0), "n1": ("agent", 1, 0), "n2": ("deploy", 1, 0), "n3": ("apply", 1, 0), "ticket": ("This", 1, 0), "plan": ("The", 1, 0), "two": ("two", 1, 0), "gate": ("Butterfly", 1, 0)},
+    "claim": {"reader": ("Claude", 1, 0), "fields": ("proposes", 1, 0), "confirm": ("The", 1, 0), "code": ("From", 1, 0)},
+    "plan": {"effect": ("each", 1, 0), "resource": ("resource", 1, 0), "action": ("action", 1, 0), "arn": ("ARN", 1, 0), "compare": ("The", 2, 0), "rule": ("Anything", 1, 0)},
+    "mint": {"policy": ("minter", 1, 0), "actions": ("actions", 1, 0), "arns": ("ARNs", 1, 0), "sts": ("STS", 1, 0), "ttl": ("nine-hundred-second", 1, 0), "runner": ("The", 1, 0), "hash": ("verifies", 1, 0), "apply": ("applies", 1, 0)},
+    "attack": {"hidden": ("hidden", 1, 0), "forge": ("forge", 1, 0), "mint": ("mint", 1, 0), "obeys": ("Even", 1, 0), "rejected": ("forged", 1, 0), "plan": ("plan", 1, 0), "main": ("cron-main", 1, 0),
+               "group": ("group", 1, 0), "refused": ("Refused", 1, 0), "nokey": ("No", 1, 0), "exist": ("no", 1, 0)},
+    "agentcore": {"harness": ("AgentCore", 1, 0), "hook": ("before-tool-call", 1, 0), "tool": ("butterfly", 1, 0), "run": ("In", 1, 0), "never": ("never", 1, 0)},
+    "proof": {"cases": ("one", 1, 0), "none": ("no", 1, 0), "aws": ("On", 1, 0), "denied": ("denied", 1, 0)},
+    "close": {"l2": ("The", 2, 0), "name": ("Butterfly", 1, 0)},
 }
-END = {"open": 4500, "problem": 8250, "research": 5600, "rule": 4600, "flow": 9250, "injection": 12800, "attacks": 8400, "agentcore": 8400,
-       "aws": 4900, "broke": 6200, "close": None}
-NATURAL = {"open": 6000, "problem": 9000, "research": 7000, "rule": 6000, "flow": 9500, "injection": 14700, "attacks": 8500, "agentcore": 8500, "aws": 5000, "broke": 6500, "close": 7000}
 
 
 def sh(cmd, **kw):
@@ -94,10 +87,22 @@ async def _tts(text, out):
     Path(str(out)[:-4] + ".words.json").write_text(json.dumps(words, indent=0))
 
 
-def tts_all(out):
+def _tts_one(a):
+    import time
+    for attempt in range(5):  # the service drops a connection now and then
+        try:
+            return asyncio.run(_tts(a[0], a[1]))
+        except Exception:
+            if attempt == 4:
+                raise
+            time.sleep(2 + 2 * attempt)
+
+
+def tts_all(out, only=None):
     (out / "vo").mkdir(parents=True, exist_ok=True)
-    for sid, text in LINES.items():
-        asyncio.run(_tts(text, out / "vo" / f"{sid}.mp3"))
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(_tts_one, [(text, out / "vo" / f"{sid}.mp3") for sid, text in LINES.items() if not only or sid in only]))
 
 
 # ---------- timeline ----------
@@ -105,31 +110,19 @@ def timeline(out):
     scenes, start = [], 0.0
     for i, sid in enumerate(ORDER):
         words = json.loads((out / "vo" / f"{sid}.words.json").read_text())
-        lead, tail = LEAD.get(sid, 0.3), TAIL.get(sid, 0.4)
+        lead, tail = LEAD.get(sid, 0.15), TAIL.get(sid, 0.25)
         speech = words[-1]["e"] + 0.12
         frames = round((lead + speech + tail) * FPS)
-        d = frames / FPS
-        pts = [(0.0, 0.0)]
-        for w, occ, ms in ANCHORS[sid]:
-            hits = [x for x in words if x["w"] == w]
-            v = (lead + hits[occ - 1]["s"]) * 1000
-            pts.append((v, float(ms)))
-        last_v, last_s = pts[-1]
-        end = END[sid] if END[sid] is not None else last_s + (d * 1000 - last_v)  # 1:1 after the last anchor
-        pts.append((d * 1000, float(min(end, NATURAL[sid]))))
-        for a, b in zip(pts, pts[1:]):
-            assert b[0] > a[0] and b[1] >= a[1], (sid, pts)
-        scenes.append({"id": sid, "start": round(start, 4), "dur": d, "frames": frames, "lead": lead,
-                       "vo": str(out / "vo" / f"{sid}.mp3"), "words": words, "warp": pts})
-        start += d - (XF if i < len(ORDER) - 1 else 0)
+        cues = {}
+        for name, (w, occ, off) in CUES[sid].items():
+            at = 0.0 if w == "@lead" else [x for x in words if x["w"].strip(".,:;") == w][occ - 1]["s"]
+            cues[name] = round((lead + at) * 1000 + off)
+        vals = list(cues.values())
+        assert vals == sorted(vals), (sid, cues)
+        scenes.append({"id": sid, "start": round(start, 4), "dur": frames / FPS, "frames": frames, "lead": lead,
+                       "vo": str(out / "vo" / f"{sid}.mp3"), "words": words, "cues": cues})
+        start += frames / FPS - (XF if i < len(ORDER) - 1 else 0)
     return scenes, start
-
-
-def warp(pts, v):
-    for (v0, s0), (v1, s1) in zip(pts, pts[1:]):
-        if v <= v1:
-            return s0 + (s1 - s0) * (v - v0) / (v1 - v0)
-    return pts[-1][1]
 
 
 # ---------- 2. picture ----------
@@ -143,9 +136,11 @@ def serve(port):
     return srv
 
 
-SEEK_JS = """([id, t, k]) => { window.film.seek(id, t);
+# out: 1, falling to 0 just before a scene's last 0.3 s (the crossfade), so its content (not the
+# brand rail) is gone before the next scene's content arrives: no frame shows two layouts at once
+SEEK_JS = """([id, t, k, out]) => { window.film.seek(id, t);
   const r = document.querySelector('[data-scene="' + id + '"]'); r.style.opacity = 1;
-  r.firstChild.style.transform = 'scale(' + k + ')'; }"""
+  r.firstChild.style.transform = 'scale(' + k + ')'; r.firstChild.style.setProperty('--out', out); }"""
 
 
 def render_scene(args):
@@ -161,10 +156,11 @@ def render_scene(args):
         pg.goto(f"http://127.0.0.1:{port}/film.html")
         pg.wait_for_selector("html[data-ready='1']")
         pg.evaluate("window.film.ready")
+        pg.evaluate("c => window.film.setCues(c)", {sc["id"]: sc["cues"]})
         for f in range(sc["frames"]):
-            v = f * 1000 / FPS
             k = 1 + PUSH * f / max(1, sc["frames"] - 1)
-            pg.evaluate(SEEK_JS, [sc["id"], round(warp(sc["warp"], v), 3), round(k, 5)])
+            out = 1 if sc["id"] == ORDER[-1] else max(0.0, min(1.0, (sc["frames"] - 1 - f - XF * FPS) / (0.2 * FPS)))
+            pg.evaluate(SEEK_JS, [sc["id"], round(f * 1000 / FPS, 3), round(k, 5), round(out, 3)])
             enc.stdin.write(pg.screenshot(type="png"))
         b.close()
     enc.stdin.close(); enc.wait()
@@ -208,33 +204,43 @@ def assemble_audio(scenes, out, total):
 
 
 # ---------- 4. captions ----------
+TOKEN = r"[A-Za-z0-9][A-Za-z0-9'\u2019-]*"
+
+
+def _clauses(sentence, limit=64):
+    """Split a sentence into caption cues at clause boundaries (comma, colon, or before a joining word)."""
+    if len(sentence) <= limit:
+        return [sentence]
+    cuts = [m.end() for m in re.finditer(r"[,:]\s+", sentence)] + [m.start() + 1 for m in re.finditer(r"\s(?=(and|then|so)\s)", sentence)]
+    cuts = [c for c in cuts if 12 <= c <= len(sentence) - 12]
+    if not cuts:
+        return [sentence]
+    mid = min(cuts, key=lambda c: abs(c - len(sentence) / 2))
+    return _clauses(sentence[:mid].strip(), limit) + _clauses(sentence[mid:].strip(), limit)
+
+
 def srt(scenes, path):
     def ts(x):
         ms = int(round(x * 1000)); return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
     def wrap(text, n=42):
-        lines, cur = [], ""
-        for w in text.split():
-            if cur and len(cur) + 1 + len(w) > n: lines.append(cur); cur = w
-            else: cur = (cur + " " + w).strip()
-        lines.append(cur)
-        return lines
+        if len(text) <= n:
+            return [text]
+        ws, best = text.split(), None
+        for i in range(1, len(ws)):  # two balanced lines
+            a, b = " ".join(ws[:i]), " ".join(ws[i:])
+            if best is None or abs(len(a) - len(b)) < abs(len(best[0]) - len(best[1])):
+                best = (a, b)
+        return list(best)
     cues = []
     for sc in scenes:
         text, words, base = LINES[sc["id"]], sc["words"], sc["start"] + sc["lead"]
-        toks = re.findall(r"[A-Za-z0-9][A-Za-z0-9'’-]*", text)
-        assert len(toks) == len(words), sc["id"]
-        sents = [s for s in re.split(r"(?<=[.;:])\s+", text) if s]
+        assert len(re.findall(TOKEN, text)) == len(words), sc["id"]
         i = 0
-        for s in sents:
-            n = len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'’-]*", s))
-            chunk = words[i:i + n]; i += n
-            lines = wrap(s)
-            if len(lines) > 2:  # split a long sentence in two cues at the middle word
-                half = n // 2
-                for part, ws in ((" ".join(s.split()[:half]), chunk[:half]), (" ".join(s.split()[half:]), chunk[half:])):
-                    cues.append([base + ws[0]["s"], base + ws[-1]["e"] + 0.25, "\n".join(wrap(part))])
-            else:
-                cues.append([base + chunk[0]["s"], base + chunk[-1]["e"] + 0.25, "\n".join(lines)])
+        for sent in [x for x in re.split(r"(?<=[.])\s+", text) if x]:
+            for part in _clauses(sent):
+                n = len(re.findall(TOKEN, part))
+                chunk = words[i:i + n]; i += n
+                cues.append([base + chunk[0]["s"], base + chunk[-1]["e"] + 0.3, "\n".join(wrap(part))])
     for a, b in zip(cues, cues[1:]):
         a[1] = min(a[1], b[0] - 0.02)
     path.write_text("\n".join(f"{k + 1}\n{ts(a)} --> {ts(b)}\n{t}\n" for k, (a, b, t) in enumerate(cues)), encoding="utf-8")
@@ -245,12 +251,17 @@ def main():
     ap.add_argument("--out", default="/home/claude/video")
     ap.add_argument("--skip-tts", action="store_true")
     ap.add_argument("--only", default="")
-    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--cues", action="store_true", help="print the cue times and scene lengths, then stop")
+    ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--port", type=int, default=8771)
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     if not a.skip_tts:
         tts_all(out)
+    if a.cues:
+        scenes, total = timeline(out)
+        print(json.dumps({s["id"]: s["cues"] for s in scenes}), json.dumps({s["id"]: round(s["dur"] * 1000) for s in scenes}), total)
+        return
     scenes, total = timeline(out)
     assert total <= 90.0, total
     (out / "timeline.json").write_text(json.dumps([{k: v for k, v in s.items() if k != "words"} for s in scenes] + [{"total": total}], indent=1))
@@ -270,13 +281,13 @@ def main():
         "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", str(FPS),
         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{total:.3f}", str(final)])
     srt(scenes, out / "butterfly_launch_90s.srt")
-    # thumbnail: the open scene's settled title, drawn by film.seek (no fade, no push)
+    # thumbnail: the end card, drawn by film.seek
     srv = serve(a.port + 1)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
         b = pw.chromium.launch(); pg = b.new_page(viewport={"width": W, "height": H})
         pg.goto(f"http://127.0.0.1:{a.port + 1}/film.html"); pg.wait_for_selector("html[data-ready='1']")
-        pg.evaluate(SEEK_JS, ["open", 5600, 1])
+        pg.evaluate(SEEK_JS, ["close", 20000, 1, 1])
         pg.screenshot(path=str(out / "thumbnail.png")); b.close()
     srv.shutdown()
     print("wrote", final, f"{probe_dur(final):.3f}s")

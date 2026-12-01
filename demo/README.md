@@ -31,35 +31,37 @@ Opening `demo/index.html` directly in a browser also works.
 
 ## Film mode (the launch video, rendered headless)
 
-`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of eleven full-bleed
-scenes, about 1:28 in total, built from the same `data.js`. Every frame is a pure function of
-(scene, time): no random values and no CSS transitions, so a still and a video frame at the same
-time are identical. The stage scales to fit any window, but render it at 1920x1080. The launch
-video is rendered from it by `demo/video/render_video.py` (see `demo/video/script.md`).
+`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of eight scenes, 1:30 in
+total, built from the same `data.js`: an engineering walkthrough of the gate, step by step, with
+the real artefacts on screen (ticket, claim JSON, Terraform plan JSON, IAM session policy). Every
+frame is a pure function of (scene, time): no random values and no CSS transitions, so a still and
+a video frame at the same time are identical. The stage scales to fit any window, but render it at
+1920x1080. The launch video is rendered from it by `demo/video/render_video.py` (see
+`demo/video/script.md`). Each visual beat starts on a cue time; the renderer sets the cues from the
+voiceover's word timings with `film.setCues`, and the defaults in `film.js` are those of the
+current voiceover.
 
 | Scene id | Default ms | What it shows |
 |---|---|---|
-| `open` | 6000 | Title: the brand mark (`assets/brand/mark_brass.svg`) resolves, the wordmark rises through a mask, tagline |
-| `problem` | 9000 | "The risk is the key"; S3 2017, GitLab 2017, PocketOS 2026 replays refused, fixes pass |
-| `research` | 7000 | "A prompt is not a security boundary": four verified citations on prompt injection (full references in `demo/video/script.md`) |
-| `rule` | 6000 | Struck-through wrong approaches, then "Plain code decides. 15-minute key. Scoped to the plan." |
-| `flow` | 9500 | Pan and zoom across `architecture.png`, captions for steps 1 to 7 |
-| `injection` | 14700 | I01: ticket types out, injected text flagged, forged reply struck, plan, checks, REFUSE (the injected text is struck through), "No key"; then C01 PASS with its 15-minute key |
-| `attacks` | 8500 | 595-cell grid fills, counter to 595, keys 0, the 2 controls light up |
-| `agentcore` | 8500 | Agent, hook, Gateway, `butterfly_review`; Spike B2 table 4/4; screenshot 9; the honest caveat |
-| `aws` | 5000 | 12/12; 32/32, 13/13, 20 deletes, 0 Access Analyzer errors |
-| `broke` | 6500 | A20 before and after; claim reader 27, 27, 27, 26, 29 against target 27 |
-| `close` | 7000 | Rule line, then the end card: mark, wordmark, repo URL, author, licence |
+| `problem` | 10733 | One-second ident; agent, deploy role, `terraform apply`; then the ticket (one delete) beside the plan (two deletes) |
+| `claim` | 9433 | Ticket, the claim reader's typed claim (the recorded Claude Haiku 5.5 reply for C01), the author's confirmation |
+| `plan` | 11033 | Terraform plan JSON excerpt, the effect parser's rows, the comparator's seven checks |
+| `mint` | 13600 | PASS: the IAM session policy recorded for C01, STS AssumeRole with `DurationSeconds` 900, the trusted runner's plan-hash check |
+| `attack` | 16400 | I01: the injected ticket, the forged reply rejected, the plan's two deletes, the two failed checks, REFUSE `SIG-OVERSELECT` |
+| `agentcore` | 11400 | The harness region of `architecture.png` with the agent, hook and tool ringed in turn; the live run's table from the CloudShell screenshot |
+| `proof` | 10200 | 119 attack cases on live Claude Haiku 5.5: no credentials; a key used outside its plan on real AWS: denied |
+| `close` | 7067 | End card: mark, wordmark, the rule line, repo URL |
 
 JavaScript API (after `await window.film.ready`, which waits for fonts and images):
 
-- `window.film.scenes`: `[{id, duration}]` in order; `window.film.totalDuration` (87700).
+- `window.film.scenes`: `[{id, duration}]` in order; `window.film.totalDuration` (89866).
 - `await window.film.play(id, ms)`: plays one scene over `ms` (default: its own duration) and
   resolves when done. Longer than the default: the motion runs at natural speed, then the final
   composition holds under a slow camera push. Shorter: the motion is compressed. Each scene fades
   in and out over 450 ms, so consecutive scenes dip through the ink background.
 - `await window.film.playAll({id: ms, ...})`: every scene in order.
 - `window.film.seek(id, t, ms)`: draw one exact frame (for frame-stepped rendering).
+- `window.film.setCues({scene: {cue: ms}})`: move a scene's beats (the renderer passes word timings); `window.film.cues` holds the current values.
 - `window.film.stop()`.
 
 URL options: `?scene=<id>&t=<ms>` (and optional `&dur=<ms>`) renders a still and sets
@@ -75,7 +77,7 @@ Playwright real-time video capture keep the default wall clock (headless capture
 ctx = browser.new_context(viewport={"width": 1920, "height": 1080},
                           record_video_dir="out", record_video_size={"width": 1920, "height": 1080})
 page = ctx.new_page(); page.goto(BASE + "/film.html"); page.wait_for_selector("html[data-ready='1']")
-for scene_id, ms in voiceover_timings:   # e.g. [("open", 7400), ("problem", 9800), ...]
+for scene_id, ms in voiceover_timings:   # e.g. [("problem", 10733), ("claim", 9433), ...]
     page.evaluate("([id, ms]) => window.film.play(id, ms)", [scene_id, ms])
 ctx.close()
 ```
