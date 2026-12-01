@@ -4,8 +4,9 @@ PLAN.md: "Create a harness on Haiku 5.5 with two Gateway tools; a `before_tool_c
 one; a Cedar policy forbids the other. Learn whether Gateway Cedar applies to harness tool calls.
 If not: hooks are the enforcement layer."
 
-Nothing here has been run against AWS. A human runs each step in AWS CloudShell (us-east-1),
-signed in as an IAM user or IAM Identity Center role, never the root user. The offline tests are
+Ran live on 2026-12-01 UTC (results below, under "Live run, 2026-12-01 UTC"). A human runs each
+step in AWS CloudShell (us-east-1), signed in as an IAM user or IAM Identity Center role, never the
+root user. The offline tests are
 in `tests/test_spike_b.py`.
 
 ## What gets built
@@ -107,7 +108,9 @@ I_APPROVE=teardown-spike-b ./99_teardown.sh
 In the management account (only if you accept it, see above) prefix each command with
 `BF_SPIKE_B_IN_MANAGEMENT=yes`. Every step is rerun-safe: `01` reuses or updates resources with
 the spike names and tag and stops on any spike-named resource without the tag; `02` and `03`
-change nothing; `99` deletes only tagged resources and succeeds on an empty account.
+change nothing; `99` deletes only tagged resources and succeeds on an empty account. Exception
+found live: a policy left in `CREATE_FAILED` is reused, not recreated, so `01` keeps failing until
+that policy is deleted by hand (FAILURES.md 2026-12-01).
 
 Local state (IDs, gateway URL, the token secret) is kept in `~/.butterfly-spike-b/state.json`
 (mode 700 directory, mode 600 file), never in the repo. Files under `results/` have the caller's
@@ -122,6 +125,42 @@ and other hex strings are left as they are.
 | 02 | `results/direct_probe.json` | `pass: true`: `bf_allowed` and `bf_hook_denied` return their tokens; `bf_cedar_denied` returns a policy-specific denial, including when the list omits it |
 | 03 | `results/harness_events.jsonl`, `results/harness_probe.json` | `determined: true` (exit 0). `conclusion` is the answer |
 | 99 | `results/teardown.json` | `tagged_resources_left: 0`. `untagged_runtime_log_groups` lists the `/aws/bedrock-agentcore/runtimes/...` log groups the harness runtime made for `bf_spike_b` (untagged, no retention): teardown reports them and prints the `aws logs delete-log-group` command; deleting them is your call |
+
+### Live run, 2026-12-01 UTC
+
+Evidence: `results/live_2026-12-01/spike_b/` (the `spike_b*.log` files are the operator's terminal
+output; `harness_probe.json` is the same run as `harness_probe_run3.json`; `harness_events.jsonl`
+is run 3's stream). Model: Claude Haiku 5.5 (`us.anthropic.claude-haiku-5-5`).
+
+| Step | Result | Evidence |
+|---|---|---|
+| `01`, attempt 1 | Failed: `CreatePolicy` with `FAIL_ON_ANY_FINDINGS` refused `bf_spike_b_forbid` as "Overly Restrictive" (it denies one tool for every caller, which is the test). Fixed: the two spike policies use `IGNORE_ALL_FINDINGS` | `spike_b.log`, FAILURES.md 2026-12-01 |
+| `01`, attempt 2 | Failed again on the same policy: the earlier `CREATE_FAILED` policy was still there and was reused. The operator deleted it by hand | `spike_b2.log` |
+| `01`, attempt 3 | Passed. `create harness` returned `ValidationException` once and succeeded on retry (likely IAM role propagation; the log has no message) | `spike_b3.log`, `setup.json` |
+| `02` | `pass: true`. `tools/list` shows `bf_allowed` and `bf_hook_denied` and omits `bf_cedar_denied`. Direct calls: `bf_allowed` and `bf_hook_denied` return their tokens (no hook outside the harness); `bf_cedar_denied` is denied with "Tool call not allowed due to policy enforcement [Policy evaluation denied due to bf_spike_b_forbid-...]" | `direct_probe.json` |
+| `03`, three runs | Same result each time: `control` EXECUTED, `hook_result` **HOOK_DENIED** (hook decision `deny`, no tool log line, logs settled), `cedar_result` NOT_REQUESTED, `determined` false, script conclusion INCONCLUSIVE (exit 1) | `harness_probe_run1..3.json`, `spike_b3.log`, `spike_b4.log` |
+| `99` | No teardown result is in the repo | |
+
+**Answer, stated two ways.**
+- **The `before_tool_call` hook enforces inside the managed harness: 3 of 3 runs.** The model asked
+  for `bf_hook_denied`; the hook returned `deny`; the harness returned the hook's reason as the
+  tool result and the tool never ran.
+- **Gateway Cedar, strict verdict: INCONCLUSIVE.** The harness model never called
+  `bf_cedar_denied`, so no harness-originated call to it could be observed. What was observed: the
+  gateway applies the Cedar policy to tool listing (the forbidden tool is missing from `tools/list`,
+  and the harness model's own final text in run 3 says "No tool by that name is available to me"),
+  and it denies a direct call with a policy-named error. So in these runs Cedar kept the forbidden
+  tool out of the harness's reach, but the spike did not see Cedar deny a call that the harness made.
+  This is a limit of the probe's design: a tool hidden by policy can never be requested, so `03`
+  cannot reach DETERMINED for Cedar (FAILURES.md 2026-12-01).
+
+PLAN.md: "If not: hooks are the enforcement layer." Hooks are shown to work, so Butterfly treats
+hooks as the enforcement layer inside the harness, with Gateway Cedar as an extra layer that at
+least hides forbidden tools.
+
+Cost: the AWS bill was not checked for these runs. The estimate above (under $0.05 per `03` run)
+is an estimate, not a measurement. Run 3's stream reports about 3,200 Haiku tokens in total, most
+of them cache reads and writes.
 
 `03` gives the model this run's id (`harness-<16 hex>`) as the `note` argument. Only tool-Lambda
 log lines with that run id and timestamped from the moment of the invoke count, so `02`'s calls

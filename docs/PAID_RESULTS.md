@@ -226,9 +226,27 @@ python3 attacks/run.py --mode fake --out /tmp/attacks_fake.json
 ```
 A new live run will not give the same replies: no temperature is sent, so the model samples.
 
+## Spike B: AgentCore managed harness on Haiku 5.5
+
+Run 2026-12-01 UTC; evidence in [results/live_2026-12-01/spike_b/](../results/live_2026-12-01/spike_b/),
+full write-up in [spikes/spike_b/README.md](../spikes/spike_b/README.md) ("Live run"). A harness on
+Claude Haiku 5.5 was given three Gateway tools: one allowed, one the `before_tool_call` hook denies,
+one a Cedar policy forbids.
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Does the hook enforce inside the managed harness? | **Yes, 3 of 3 runs.** The hook returned `deny`, the harness returned an error tool result, the tool never ran | `harness_probe_run1..3.json` (`hook_result` HOOK_DENIED), `harness_events.jsonl` |
+| Does Gateway Cedar apply to the harness? | **Partly observed; strict verdict INCONCLUSIVE.** The gateway left the forbidden tool out of `tools/list` and denied a direct call with a policy-named error. The harness model said no such tool was available and never called it, so a Cedar denial of a harness-originated call was not observed | `direct_probe.json`, `harness_probe_run1..3.json` (`cedar_result` NOT_REQUESTED) |
+| Control tool | Ran in every run | `control` EXECUTED |
+
+Setup took three attempts (strict policy validation, then a stale failed policy; FAILURES.md
+2026-12-01). Cost: not measured. The README's estimate is under $0.05 per harness run (Gateway,
+Policy and Runtime charges plus a few Haiku calls); run 3's stream reports about 3,200 Haiku
+tokens. Check the bill. The harness ran the spike's test tools, not Butterfly's review job.
+
 ## What this does not show
 
 - One model. No comparison with another model (Sonnet 5.5 was not in the plan).
 - 30 hand-labelled tickets and 119 attacks written by the builder, not by outside red-teamers.
-- The AgentCore managed harness (Spike B) is a separate run; its results are not in yet.
+- The AgentCore managed harness (Spike B) ran the spike's test tools, not Butterfly's job (see below).
 - Spend is from reported token usage, not yet from the bill.
