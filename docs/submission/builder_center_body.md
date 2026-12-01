@@ -11,9 +11,7 @@ Butterfly is a gate in front of the key. The coding agent writes the Terraform a
 - **The review agent runs live on the Amazon Bedrock AgentCore managed harness** and gave the right verdict on all four cases, one of them a ticket carrying a prompt injection.
 - **On real AWS,** a minted key used outside its plan was denied every time, and all 133 live checks came out as designed.
 
-<Image url="https://prod-assets.cosmic.aws.dev/a/3MtFxcz12BrmB6A6BwPwgw37suI/cove.webp?imgSize=1200x675" />
-
-*[Watch the 2:18 launch video](https://github.com/hemu77/Project-BUTTERFLY#watch-the-launch-video-218)*
+**▶ [Watch the 2:18 launch video](https://github.com/hemu77/Project-BUTTERFLY#watch-the-launch-video-218)** (plays in the repository README)
 
 ## What AWS already provides, and the one link Butterfly adds
 
@@ -43,9 +41,7 @@ On 2026-12-01 at 05:11 UTC the agent reviewed four cases: a harmless delete that
 
 <Image url="https://prod-assets.cosmic.aws.dev/a/3MtG07dHtk5aO2NlSUshaSJDeC2/shot.webp?imgSize=1604x850" />
 
-*The AgentCore harness agent reviewing four cases in AWS CloudShell*
-
-*The agent running on the managed harness with Claude Haiku 5.5 (CloudShell, 2026-12-01 UTC).*
+*The review agent on the AgentCore managed harness with Claude Haiku 5.5, reviewing the four cases in AWS CloudShell (2026-12-01 UTC).*
 
 ## 2. The rules, in plain language
 
@@ -82,9 +78,7 @@ A model reads the ticket, but a model does not decide. The claim reader proposes
 
 <Image url="https://prod-assets.cosmic.aws.dev/a/3MtG266gne5A0Wykc1Xay4jXBPR/arch.webp?imgSize=1800x795" />
 
-*Butterfly architecture on AWS, with the AgentCore managed harness below the gate*
-
-*Only a PASS from the comparator reaches the minter. The agents sit outside the credential path.*
+*Butterfly on AWS. Only a PASS from the comparator reaches the minter, and the agents sit outside the credential path.*
 
 | Rule | Enforced by | Where the control sits |
 |---|---|---|
@@ -128,9 +122,7 @@ The hijacked model still gets 0 keys, because nothing after the model trusts it.
 
 <Image url="https://prod-assets.cosmic.aws.dev/a/3MtG3suOGs3xqahytQm2rPrcS1W/fig1.webp?imgSize=1800x990" />
 
-*Heat map of attack families by the first layer that refused them*
-
-*Every attack family is stopped by at least two different layers.*
+*Attack families by the first layer that refused them. Every family is stopped by at least two different layers.*
 
 ### Two Claude models, the same result
 
