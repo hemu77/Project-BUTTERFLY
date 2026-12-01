@@ -26,6 +26,15 @@ trusted runner uses it. The coding agent never holds a key.
 NOT_REQUESTED), the five claim-reader scores, and the `keys minted 0` lines. All nine
 screenshots: [docs/screenshots/](docs/screenshots/).*
 
+### Results at a glance
+
+![Results dashboard: 0 keys in 595 live attack runs; 133/133 live AWS checks; claim reader 26-29 of 30, target 27 missed once; hook denied 3/3; $0.155](docs/figures/fig0_dashboard.png)
+
+*Drawn from the committed result files by `scripts/make_figures.py` (checked by
+`tests/test_figures.py`). The claim-reader target was missed once, and the Cedar verdict for
+harness calls is inconclusive. Eight more charts, each with its one-line finding and exact
+source files: [docs/FIGURES.md](docs/FIGURES.md).*
+
 How it works: a quarantined claim reader (Claude Haiku 5.5 on Amazon Bedrock) turns the ticket into
 a typed claim, which the human confirms. Plain Python code compares that claim with the plan's
 real effect. More resources, another environment, an attribute nobody named, Butterfly's own

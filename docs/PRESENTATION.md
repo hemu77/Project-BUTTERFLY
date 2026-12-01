@@ -88,6 +88,26 @@ Cedar verdict for harness calls is INCONCLUSIVE (`spikes/spike_b/README.md` "Liv
 reason 5 is not on the submission form or in the LinkedIn carousel: next to a picture of the
 agent, "1 denied" reads as "Cedar blocked the agent". Screenshot 6 shows the block we did prove.
 
+### Charts: where each appears
+
+The analysis charts are in [figures/](figures/); each has a one-line finding and its exact sources
+in [FIGURES.md](FIGURES.md). Regenerate with `python3 scripts/make_figures.py`. They come after the
+console screenshots: the screenshots show it ran, the charts show what the runs add up to.
+
+| Order | File | Video (time) | README | Submission form | LinkedIn | Caption (one line) |
+|---|---|---|---|---|---|---|
+| C1 | [fig0_dashboard.png](figures/fig0_dashboard.png) | end of beat 5, 4 s | yes (Results at a glance) | yes (3rd) | carousel 4 (or the single image if you post one) | Results at a glance: 0 keys in 595 live attack runs; claim reader target missed once. |
+| C2 | [fig2_zero_keys_595_runs.png](figures/fig2_zero_keys_595_runs.png) | beat 5, 3 s | no | yes (4th) | carousel 5 | 595 live attack runs, 0 keys; the 2 harmless controls got their key every time. |
+| C3 | [fig1_defense_in_depth.png](figures/fig1_defense_in_depth.png) | beat 4/5, 3 s | no | yes (5th) | no | Which layer stopped each attack: no single layer carries the defence. |
+| C4 | [fig5_live_aws_checks.png](figures/fig5_live_aws_checks.png) | beat 5, 3 s | no | no | no | Real AWS: 133 of 133 live checks as designed. |
+| C5 | [fig4_claim_reader_live.png](figures/fig4_claim_reader_live.png) | beat 7, 4 s | no | yes (6th) | no | Claim reader 27, 27, 27, 26, 29 of 30: target missed once; no miss widened a key. |
+| C6 | [fig6_corpus_verdicts.png](figures/fig6_corpus_verdicts.png) | beat 7, 3 s | no | no | no | Overreach refused 8 of 8; 19 of 44 safe changes refused too. |
+| C7 | [fig8_agentcore_harness.png](figures/fig8_agentcore_harness.png) | after screenshot 6, 3 s | no | no | no | Hook blocked the denied tool 3 of 3 (test tools); Cedar inconclusive. |
+| - | `fig3`, `fig7` | not shown | no | no | no | Evidence for questions: stop-layer variation; cost and engine latency. |
+
+Caption rules for charts: keep the honest half in the caption whenever the chart shows it
+(target missed once; Cedar inconclusive; 43% false refusals). Do not crop the source line off.
+
 ## LinkedIn
 
 Post after the repo is public, so the link works. Keep it as is or shorten; every number is in the
@@ -117,18 +137,19 @@ repo.
 >
 > #AWS #AmazonBedrock #Terraform #AIagents
 
-Carousel (4 images, in this order):
+Carousel (5 images, in this order; images 4 and 5 are charts from [figures/](figures/)):
 
 1. `1_harness_agent_haiku.png`, caption "The agent: AgentCore managed harness on Claude Haiku 5.5."
 2. `9_spike_b2_pass_4of4.png`, caption "The agent doing Butterfly's review: 4 of 4 cases right, mint_key never run."
-3. `6_hook_log_allow_then_deny.png`, caption "The before-tool-call hook's log: one tool allowed, the next denied (test tools)."
-4. `8_cloudshell_results_3of3_keys0.png`, caption "3 of 3 runs: the hook denied the tool. 0 keys minted."
+3. `8_cloudshell_results_3of3_keys0.png`, caption "3 of 3 runs: the hook denied the tool. 0 keys minted."
+4. `fig0_dashboard.png`, caption "Results at a glance. Claim reader target missed once; Cedar verdict inconclusive."
+5. `fig2_zero_keys_595_runs.png`, caption "595 live attack runs, 0 keys. The 2 harmless controls got their key every time."
 
 Crop the browser header off each image if you prefer not to show the account ID and name.
 
 ## The judge's 5-minute path
 
-1. **`README.md`** (1 min). Pitch, the Proof box, screenshot 8, the status line.
+1. **`README.md`** (1 min). Pitch, the Proof box, screenshot 8, the results dashboard, the status line.
 2. **`docs/architecture.md`** (30 s). The diagram: where the key is made and who may use it.
 3. **`docs/SUBMISSION.md` sections 2 and 3** (1 min). The rules in plain words, and the table of
    what enforces each rule with its evidence.
@@ -176,6 +197,7 @@ cached AWS provider and no network, the `terraform validate` tests skip as well.
 | Claim reader 27, 27, 27, 26, 29 of 30 | `results/live_2026-12-01/paid/paid_summary.json`, `claims_eval_r1..r5.json` |
 | Hook denied in 3 of 3 harness runs | `results/live_2026-12-01/spike_b/harness_probe_run1..3.json` |
 | Review job on the harness: 4 of 4 cases, `mint_key` executions 0 | `results/live_2026-12-01/spike_b2/run_20261201T051133Z.json`, `summary_20261201T051133Z.txt` |
+| Every number in the charts (`docs/figures/`) | `docs/FIGURES.md` (source files per chart), `scripts/make_figures.py`, `tests/test_figures.py` |
 | First live delete refused; 12/12; 20 deletes | `spikes/spike_a/results/SUMMARY.md` |
 | 32/32 data-access probes denied (30 data reads, 2 writes) | `results/live_2026-11-29/spike_a_05_data_reads2.log` |
 | A20 bug and fix | `FAILURES.md` 2026-11-25; `docs/SUBMISSION.md` section 5 |
