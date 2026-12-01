@@ -6,6 +6,13 @@
 
 **The agent writes the change; the human's ticket decides the key.**
 
+AI coding agents now write infrastructure changes and also apply them, usually with a standing
+deploy key. An IAM role is written in advance: it knows what the pipeline may do in general, but it
+cannot know what this one change was meant to do. So a prompt injection, or simply a misread ticket,
+can turn "delete 3 idle test functions" into a plan that destroys far more, and the key allows it.
+The repo replays three public incidents with this same shape: the S3 disruption of 2017, the GitLab
+database outage of 2017, and an AI coding agent deleting a production volume in 2026.
+
 Butterfly is a gate for AI-written Terraform on AWS. The coding agent writes the change but never
 holds a key. Plain code checks the saved plan against the human's ticket, and only a PASS gets a
 15-minute AWS key limited to that plan's write actions and resource ARNs, used by a trusted runner.
@@ -27,6 +34,24 @@ holds a key. Plain code checks the saved plan against the human's ticket, and on
 | **133 of 133** live AWS checks as designed | Key scope, data-read denies, protected tags, boundary and trust, SCPs | [FIGURES.md, fig 5](docs/FIGURES.md) |
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
 | **2,980 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+
+## What AWS gives you today, and what Butterfly adds
+
+Butterfly is built from AWS controls. Each one is strong at its own question:
+
+| AWS control | What it decides |
+|---|---|
+| IAM roles, STS session policies, permissions boundaries | What an identity, or one session of it, may do |
+| Service control policies (SCPs) and resource control policies (RCPs) | The outer limit for an organization's principals and resources |
+| IAM Access Analyzer (policy validation, custom policy checks) | Whether a policy is well formed, and whether it grants more than a reference policy |
+| Amazon Bedrock Guardrails | What a model's input and output may contain |
+| Amazon Bedrock AgentCore Gateway with Policy in Amazon Bedrock AgentCore (Cedar) | Which tools an agent may call |
+| AWS CloudFormation Guard and CloudFormation Hooks | Whether a resource configuration follows fixed rules |
+
+All of these are written ahead of time, or are about text and tools. Butterfly adds the link to one
+human-approved change: ticket, typed claim, plain-code comparison with the plan's real effect, then a
+15-minute key scoped to exactly that plan's actions and ARNs, formally checked by IAM Access Analyzer
+before it exists and used only by the trusted runner.
 
 ## The agent, running on Amazon Bedrock AgentCore
 
