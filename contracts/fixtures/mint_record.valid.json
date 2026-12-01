@@ -7,5 +7,17 @@
   "policy_chars": 1712,
   "token_utilization_pct": 71.5,
   "resource_count": 3,
-  "cosigned_by": null
+  "cosigned_by": null,
+  "aa_checks": [
+    {
+      "check": "CheckNoNewAccess:ceiling",
+      "result": "PASS",
+      "reasons": []
+    },
+    {
+      "check": "CheckAccessNotGranted:iam",
+      "result": "PASS",
+      "reasons": []
+    }
+  ]
 }

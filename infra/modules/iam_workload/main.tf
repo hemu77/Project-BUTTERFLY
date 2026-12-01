@@ -284,6 +284,15 @@ resource "aws_iam_policy" "minter_identity" {
         Resource = local.deploy_role_arn
       },
       {
+        # minter/formal_check.py: IAM Access Analyzer custom policy checks on every policy before a
+        # key. Read-only, no resource types (Service Authorization Reference, list_accessanalyzer),
+        # hence "*". Billed per call. Needs the author's approval before apply (AGENTS.md: IAM).
+        Sid      = "FormalPolicyChecks"
+        Effect   = "Allow"
+        Action   = ["access-analyzer:CheckAccessNotGranted", "access-analyzer:CheckNoNewAccess"]
+        Resource = "*"
+      },
+      {
         Sid       = "DenyCreateRoleWithoutBoundary"
         Effect    = "Deny"
         Action    = "iam:CreateRole"

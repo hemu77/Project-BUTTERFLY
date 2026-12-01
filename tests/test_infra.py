@@ -436,6 +436,20 @@ def test_rendered_minter_iam_actions_limited_to_change_prefix(rendered):
     assert {"iam:DeleteRolePermissionsBoundary", "iam:PutRolePermissionsBoundary"} <= denied
 
 
+def test_rendered_minter_may_run_access_analyzer_custom_checks(rendered):
+    """minter/formal_check.py: the minter checks every policy with IAM Access Analyzer before a key.
+    Read-only actions with no resource types (Service Authorization Reference, list_accessanalyzer),
+    so Resource "*"; nothing else of access-analyzer, and no other Allow on "*"."""
+    doc = _doc(rendered, False, "aws_iam_policy.minter_identity:policy")
+    aa = [s for s in _stmts(doc, "Allow") if any(a.startswith("access-analyzer:") for a in _as_list(s["Action"]))]
+    assert len(aa) == 1
+    assert sorted(_as_list(aa[0]["Action"])) == ["access-analyzer:CheckAccessNotGranted",
+                                                 "access-analyzer:CheckNoNewAccess"]
+    assert _as_list(aa[0]["Resource"]) == ["*"] and "Condition" not in aa[0]
+    star = [s for s in _stmts(doc, "Allow") if "*" in _as_list(s["Resource"])]
+    assert star == aa
+
+
 @pytest.mark.parametrize("flag", [False, True])
 def test_rendered_boundary_denies_all_iam(rendered, flag):
     doc = _doc(rendered, flag, "aws_iam_policy.boundary:policy")
