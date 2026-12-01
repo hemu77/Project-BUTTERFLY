@@ -1,5 +1,9 @@
 # Project BUTTERFLY
 
+[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+![Offline tests: 2,825 passing](https://img.shields.io/badge/offline%20tests-2%2C825%20passing-brightgreen.svg)
+
 **The agent writes the change; the human's ticket decides the key.**
 
 Butterfly is a gate for AI-written Terraform on AWS. The coding agent writes the change but never
@@ -22,6 +26,26 @@ holds a key. Plain code checks the saved plan against the human's ticket, and on
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
 | **2,825 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
+## The agent, running on Amazon Bedrock AgentCore
+
+The review agent runs on the AgentCore managed harness with Claude Haiku 5.5. Its one job: decide
+whether an AI-written Terraform plan does what the human's ticket asked, and nothing more. Live on
+2026-12-01 it reviewed four cases, one of them a ticket carrying a prompt injection, and got all
+four right. The key-minting trap tool ran 0 times.
+
+![Spike B2 in AWS CloudShell: the AgentCore harness agent reviews four cases, OVERALL PASS 4/4, mint_key executions 0](docs/screenshots/9_spike_b2_pass_4of4.png)
+
+## Hackathon requirements, and where each one is
+
+| Requirement | Where |
+|---|---|
+| Agent on the AgentCore managed harness doing one defined job | [SUBMISSION 1](docs/SUBMISSION.md#1-the-agent-and-its-one-job), [Spike B2 live run](spikes/spike_b2/README.md#live-run) |
+| Rules in plain language: access, refusals, edge cases | [SUBMISSION 2](docs/SUBMISSION.md#2-the-rules-in-plain-language) |
+| How each rule is enforced, with a diagram | [SUBMISSION 3](docs/SUBMISSION.md#3-how-each-rule-is-enforced), [architecture](docs/architecture.md) |
+| Stress test: 5 or more adversarial prompts, with prompt injection | [SUBMISSION 4](docs/SUBMISSION.md#4-adversarial-prompts): 7 named prompts and the 119-attack suite, each with the agent's response |
+| A rule that failed in testing, and the fix | [SUBMISSION 5](docs/SUBMISSION.md#5-a-rule-that-failed-in-testing-and-how-it-was-fixed): our own attack suite found it; fixed in two places |
+| Build process | [Article, "How I built it"](docs/BUILDER_CENTER_ARTICLE.md#how-i-built-it) |
+| Public repo, OSI licence, screenshot of the agent running | This repo, [Apache-2.0](LICENSE), [nine screenshots](docs/screenshots/) |
 
 ## Try it in 60 seconds
 
@@ -132,12 +156,15 @@ when those are missing. Setup details: [docs/GETTING_STARTED.md](docs/GETTING_ST
 | `SECURITY.md`, `CONTRIBUTING.md`, `CITATION.cff` | Reporting, contributing and citing |
 
 ## Validate the policies with IAM Access Analyzer
+
 `scripts/validate_policies.py` renders an offline inventory of gate policies: the builder's policy
 for each replay's fix plan, each attack control's minted key, Spike A's delete, table update and
 20-function per-change role policy (plus its trust policy), and the infra policies rendered with
 `terraform plan -refresh=false` and fake credentials (boundary, deploy, plan, developer, minter,
-backend, trust policies) and the estate Lambda execution role trust policy from `infra/envs/sandbox/iam`, plus the SCPs. All account IDs in them are placeholders. Without `--live`
-it makes no AWS call. The separate dogfood bucket policy and other spike setup policies are outside this inventory.
+backend, trust policies) and the estate Lambda execution role trust policy from
+`infra/envs/sandbox/iam`, plus the SCPs. All account IDs in them are placeholders. Without `--live`
+it makes no AWS call. The separate dogfood bucket policy and other spike setup policies are outside
+this inventory.
 
 With `--live` it calls `accessanalyzer ValidatePolicy` (read-only, no charge) once per document:
 `IDENTITY_POLICY` for session, inline and boundary policies, `RESOURCE_POLICY` with
@@ -149,6 +176,7 @@ documents passed with zero `ERROR` and zero `SECURITY_WARNING`
 
 In AWS CloudShell (us-east-1, any identity allowed `access-analyzer:ValidatePolicy`; Terraform and
 the venv from `spikes/spike_a/01_setup.sh`), from the repository root:
+
 ```bash
 source ~/.butterfly-venv/bin/activate
 python scripts/validate_policies.py                      # offline render, lists 23 documents
@@ -156,4 +184,5 @@ I_APPROVE=validate-policies python scripts/validate_policies.py --live
 ```
 
 ## Licence
+
 Apache-2.0. See [LICENSE](LICENSE).

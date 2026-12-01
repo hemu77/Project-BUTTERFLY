@@ -71,7 +71,7 @@ that marker line, keep the italic caption under the image, and paste the alt tex
 Do not use `5_policy_allowed5_denied1.png` or `7_tool_log_called.png` (see `docs/internal/PRESENTATION.md`).
 
 In the body:
-- Replace `TODO-VIDEO` with the video link, or delete that line.
+- If you made a video, add the line `- Demo video: <link>` under "Code and evidence".
 - Search the body for `TODO`: there must be **none** left before you publish.
 
 ## 3. Pre-publish checklist (in Preview)
