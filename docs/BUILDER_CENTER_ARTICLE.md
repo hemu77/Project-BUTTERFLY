@@ -58,9 +58,17 @@ Spare, not in the body: `docs/screenshots/8_cloudshell_results_3of3_keys0.png` a
 
 BODY STARTS HERE
 
-In 2017, one command meant to remove a few S3 servers removed far more, and S3 in us-east-1 was
-down for hours. Today AI agents write that kind of change in seconds. The danger is not the code.
-It is the key that applies it.
+In January 2017 at GitLab, a wipe meant for the secondary database ran on the primary. Four weeks
+later, one command meant to remove a few S3 servers removed far more, and S3 in us-east-1 was down
+for hours. In April 2026, an AI coding agent on a routine staging task deleted a production volume.
+Three teams, one pattern: the change did more than the request said, and the credential allowed it.
+
+Today AI agents write this kind of change in seconds, and in many pipelines they also apply it,
+with a standing deploy key. The cause is simple to state. An IAM role is written once, in advance.
+It knows what the pipeline may do in general. It cannot know what this one change was meant to do.
+So when a prompt injection or a misread ticket turns "delete 3 idle test functions" into a destroy
+plan, the key says yes, because every delete in that plan is something the role allows. The danger
+is not the code. It is the key that applies it.
 
 So I built Butterfly, a gate in front of the key. Its rule: **the agent writes the
 change; the human's ticket decides the key.**
@@ -75,6 +83,36 @@ change; the human's ticket decides the key.**
 ![Results dashboard: 0 keys in 595 live attack runs, 133 of 133 live AWS checks, hook 3 of 3](figures/fig0_dashboard.png)
 
 *Drawn from result files in the repo. Amber marks a result with a caveat (see "Honest limits").*
+
+## What AWS gives you today, and what Butterfly adds
+
+AWS already has strong controls for this, and Butterfly is built from them. Each one answers its
+own question.
+
+| AWS control | The question it answers |
+|---|---|
+| IAM roles | What may this identity do, in general? |
+| STS session policies | How far is one session narrowed below its role? |
+| Permissions boundaries | What is the most a role can ever be given? |
+| Service control policies (SCPs) and resource control policies (RCPs) | What is the outer limit for every principal and resource in the organization? |
+| IAM Access Analyzer: policy validation and custom policy checks | Is this policy well formed, and does it grant more than a reference policy? |
+| Amazon Bedrock Guardrails | What may a model's input and output contain? |
+| Amazon Bedrock AgentCore Gateway, with Policy in Amazon Bedrock AgentCore (Cedar) | Which tools may an agent call? |
+| AWS CloudFormation Guard and CloudFormation Hooks | Does a resource configuration follow the organization's fixed rules? |
+
+Every one of these is written ahead of time, or is about text and tools. Butterfly adds one link:
+it binds the credential to the intent of a single human-approved change. It does so by composing
+the same AWS parts:
+
+1. A human's **ticket** becomes a **typed claim**, proposed by Claude on Amazon Bedrock and
+   confirmed by the author.
+2. **Plain code** compares the claim with the plan's real effect: each resource, action and ARN.
+3. Only a PASS gets a **15-minute key**, an STS session policy scoped to exactly that plan's
+   actions and ARNs, under the role's permissions boundary and the organization's SCPs.
+4. **IAM Access Analyzer** formally checks that policy before the key exists.
+5. Only the **trusted runner** uses the key. The agents hold nothing.
+
+So the static controls keep doing their work, and the key itself now knows which change it is for.
 
 ## The agent and its one job
 
