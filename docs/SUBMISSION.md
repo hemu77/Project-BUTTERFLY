@@ -7,7 +7,8 @@ short-lived AWS key with the actions and resource ARNs needed for the change. Th
 verifies and applies the approved saved plan. The coding agent never holds a key. Why I built it: <<TODO author: one line in your own words, for example "I want
 to hand an agent real infrastructure work without handing it a key.">>
 
-> **Note on headings.** We could not find the official hackathon page by web search on 2026-11-25.
+> **Note on headings.** We could not find the official hackathon page by web search on 2026-11-25
+> or again on 2026-11-30.
 > Searches of builder.aws.com returned only the "Agent Experience Hackathon: Strands Decider" page,
 > which has no "Agents, your rules" track. The seven headings below come from the Submission gate
 > in [PLAN.md](../PLAN.md). Check them against the official page before submitting.
@@ -46,8 +47,8 @@ not Butterfly's review job: the harness review step that Butterfly uses is still
 (`agent/harness.py`). The claim reader itself has run **live** on Claude Haiku 5.5 through its
 Bedrock client (`agent/bedrock_model.py`): 5 runs of the 30-ticket eval and 5 runs of the 119-attack
 suite on 2026-12-01 UTC ([PAID_RESULTS.md](PAID_RESULTS.md)).
-Console screenshots of the harness were taken by the author on 2026-12-01 UTC; they are listed in
-`spikes/spike_b/README.md` ("Live run") and are not in the repo.
+Console screenshots of the harness, taken by the author on 2026-12-01 UTC, are in
+[screenshots/](screenshots/) and described in `spikes/spike_b/README.md` ("Live run").
 
 ## 2. The rules in plain language
 
@@ -270,11 +271,20 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
 - Repository: `github.com/hemu77/project-butterfly`, Apache-2.0 (`LICENSE`). **Currently private**;
   it must be made public before submission.
 - Tests: `python3 -m pytest -q` (CI in `.github/workflows/tests.yml`).
-- Screenshot of the agent running: taken by the author on 2026-12-01 UTC (AgentCore console, harness
-  `bf_spike_b` on Haiku 5.5 with its hook; list in `spikes/spike_b/README.md` "Live run"). **Not in
-  the repo**; the author has to attach it to the submission. Harness run evidence:
-  `results/live_2026-12-01/spike_b/`. The harness in it ran the spike's test tools, not Butterfly's job.
-- Demo video (under 3 minutes): script in [DEMO_SCRIPT.md](DEMO_SCRIPT.md); **not recorded yet**.
+- Screenshots of the agent running: eight console screenshots taken by the author on 2026-12-01 UTC,
+  in [screenshots/](screenshots/) (descriptions in `spikes/spike_b/README.md` "Live run"). The two to
+  attach to the submission form:
+  - [5_policy_allowed5_denied1.png](screenshots/5_policy_allowed5_denied1.png): the gateway's
+    policy engine, Active, Allowed 5, Denied 1.
+  - [8_cloudshell_results_3of3_keys0.png](screenshots/8_cloudshell_results_3of3_keys0.png): the
+    three harness runs, each `hook_result` HOOK_DENIED and `cedar_result` NOT_REQUESTED.
+
+  The others show the harness on `us.anthropic.claude-haiku-5-5` (`1`), its Gateway tool (`2`),
+  its `before_tool_call` hook (`3`), the gateway's "Enforcement enabled" mode (`4`), and the hook
+  and tool Lambda logs (`6`, `7`). Harness run evidence: `results/live_2026-12-01/spike_b/`. The
+  harness in them ran the spike's test tools, not Butterfly's review job.
+- Demo video (under 3 minutes): storyboard in [DEMO_SCRIPT.md](DEMO_SCRIPT.md); **not recorded yet**.
+- How to present it (story, photo order, judge's path): [PRESENTATION.md](PRESENTATION.md).
 
 ## 7. Originality, prior art and limits
 

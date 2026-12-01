@@ -165,22 +165,26 @@ is an estimate, not a measurement. Run 3's stream reports about 3,200 Haiku toke
 of them cache reads and writes.
 
 **Screenshots (author's console evidence).** Taken by the author on 2026-12-01 UTC, after the
-three runs and before teardown, and kept on the author's PC (folder `Pictures\Screenshots\Butterfly`).
-No image file is in the repo, so this list is the author's record of what they show, not evidence
-a reader can check here:
+three runs and before teardown. Eight of them are in the repo, full size, in
+[`docs/screenshots/`](../../docs/screenshots/). They are images of the console, so they back the
+JSON files above; they do not replace them. Each header shows the account ID (also in FAILURES.md)
+and the author's name.
 
-| Files | Shows |
+| File | Shows |
 |---|---|
-| `01_harness_config_*`, `01b_harness_model_*` | AgentCore console, harness `bf_spike_b`: status Active, model `us.anthropic.claude-haiku-5-5`, max tokens 4096, one tool `bfgw` of type Gateway, one lifecycle hook "Before tool call" (Lambda, `bf_spike_b_deny_one`) |
-| `02_gateway_observability*` | Gateway observability: 18 invocations, 5.6% error rate; associated policy engine `bf_spike_b_engine` Active, Allowed 5, Denied 1 |
-| `03_gateway_config_enforce_*` | Gateway configuration: "Policy engine enforcement mode: Enforcement enabled"; policies `bf_spike_b_forbid` and `bf_spike_b_permit`; Lambda target `bfspikeb` |
-| `04_logs_tool_lambda_*` | Tool Lambda logs: `BF_SPIKE_B_TOOL_CALLED` lines |
-| `05_logs_hook_lambda_*` | Hook Lambda logs (`BF_SPIKE_B_HOOK`): a decision `allow`, then a decision `deny` |
-| `06_cloudshell_results` | CloudShell: `harness_probe_run1..3.json` each with `control` EXECUTED, `hook_result` HOOK_DENIED, `cedar_result` NOT_REQUESTED, `direct_list_omits_cedar_tool` true. Also a grep over the paid eval results: `correct` 26/30 once, 27/30 three times, 29/30 once (the five runs in `docs/PAID_RESULTS.md`), and `keys minted 0` twelve times |
+| [`1_harness_agent_haiku.png`](../../docs/screenshots/1_harness_agent_haiku.png) | AgentCore, agent `bf_spike_b`: status Active, IAM role `bf-spike-b-harness`; model and system prompt: provider Bedrock, Converse API, model `us.anthropic.claude-haiku-5-5`, max tokens 4096 |
+| [`2_harness_tool_gateway.png`](../../docs/screenshots/2_harness_tool_gateway.png) | Same agent: Tools (1), `bfgw`, type Gateway, endpoint the gateway ARN; Memory (0) |
+| [`3_harness_before_tool_call_hook.png`](../../docs/screenshots/3_harness_before_tool_call_hook.png) | Same agent: Lifecycle hooks (1), event "Before tool call", target Lambda, hook `bf_spike_b_deny_one`, timeout 10 s; allowed tools `@bfgw`; network PUBLIC |
+| [`4_gateway_enforcement_enabled.png`](../../docs/screenshots/4_gateway_enforcement_enabled.png) | Gateway `bf-spike-b-gw`, Configuration tab: "Policy engine enforcement mode: Enforcement enabled", associated policy engine `bf_spike_b_engine`, IAM role `bf-spike-b-gateway` |
+| [`5_policy_allowed5_denied1.png`](../../docs/screenshots/5_policy_allowed5_denied1.png) | Gateway Observability tab: invocations chart; associated policy `bf_spike_b_engine` Active, Allowed 5, Denied 1, P90 latency 22 ms |
+| [`6_hook_log_allow_then_deny.png`](../../docs/screenshots/6_hook_log_allow_then_deny.png) | CloudWatch `/aws/lambda/bf-spike-b-hook`, 2026-12-01 02:56 UTC: `BF_SPIKE_B_HOOK {"decision": "allow", ...}`, then `{"decision": "deny", ...}` |
+| [`7_tool_log_called.png`](../../docs/screenshots/7_tool_log_called.png) | CloudWatch `/aws/lambda/bf-spike-b-tool`: `BF_SPIKE_B_TOOL_CALLED tool=bfspikeb___bf_allowed run=direct-...` and `tool=bfspikeb___bf_hook_denied run=direct-...`. Both lines are from step `02`'s direct calls (`run=direct-`), where no hook applies; they are not harness calls |
+| [`8_cloudshell_results_3of3_keys0.png`](../../docs/screenshots/8_cloudshell_results_3of3_keys0.png) | CloudShell grep: `harness_probe_run1..3.json` each with `control` EXECUTED, `hook_result` HOOK_DENIED, `hook_denies_tool` true, `cedar_result` NOT_REQUESTED, `direct_list_omits_cedar_tool` true. Then a grep over the paid eval results: `correct 26/30` once, `27/30` three times, `29/30` once (the five runs in `docs/PAID_RESULTS.md`), and the line `keys minted 0` counted 12 times |
 
 The policy engine's counts are consistent with the files here, read one way: 5 allowed would be
 `02`'s two allowed calls plus one `bf_allowed` call in each of the three harness runs, and 1 denied
-would be `02`'s direct call to `bf_cedar_denied` (1 of 18 invocations is 5.6%). That mapping is our
+would be `02`'s direct call to `bf_cedar_denied`. The gateway page also showed 18 invocations and a
+5.6% error rate (1 of 18); only the "18" is visible in the repo's screenshots, at the top of `5`. That mapping is our
 inference from console counters; the console does not label which call each count is. It is not a
 new verdict: the Cedar answer above stays INCONCLUSIVE.
 

@@ -1,0 +1,170 @@
+# How to present Butterfly
+
+This page is for the author. It says what Butterfly is in one breath, the order to tell the story,
+which picture goes where, and what a judge should click. Every number here comes from a file in
+the repo; the source is named next to it or in the table at the end.
+
+## Is it a chatbot?
+
+No. Nobody chats with Butterfly. It is a **gate** that sits between an AI coding agent and AWS.
+
+- A human writes a ticket: "Delete the 2 Lambda functions in group billing in prod."
+- An AI agent writes the Terraform.
+- Butterfly reads the ticket into a typed claim (the human confirms it), works out what the plan
+  really does, and compares the two with plain code.
+- Only on PASS does it issue a 15-minute AWS key for the plan's write actions and resource ARNs,
+  and only a trusted runner uses that key. The agent never holds a key.
+
+There is a model inside it, but the model is kept small and boxed in. Claude Haiku 5.5 on Bedrock
+reads the ticket's title and body and proposes a claim. It never confirms anything and never
+decides PASS (`docs/SUBMISSION.md` section 1).
+
+The managed agent on AgentCore is a reviewer with tools, not a chat window. Its job is to review
+a plan, and a `before_tool_call` hook decides which tools it may use. Today that harness has run
+live with test tools only (Spike B); Butterfly's own review step is not on it yet. Say this plainly.
+
+Judges meet Butterfly three ways, in this order:
+
+1. **The 3-minute video.** Most judges see this first. Storyboard: [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
+2. **The README.** It is the landing page: pitch, proof numbers, one screenshot, how to run it.
+3. **The repo.** For judges who want to check: the write-up, the evidence files, the tests.
+
+## One sentence
+
+> The agent writes the change; the human's ticket decides the key.
+
+Use it at the start and at the end of the video, as the README subtitle, and as the first line of
+the LinkedIn post.
+
+## The story arc
+
+| # | Beat | What to say (short) | What to show | Source |
+|---|---|---|---|---|
+| 1 | Hook | "AI agents can write Terraform in seconds. The dangerous part is the key that applies it." | README top | `README.md` |
+| 2 | Problem | "Big outages came from changes that did more than the person asked." S3 2017: a mistyped input removed more servers than meant. GitLab 2017: a wipe meant for the replica ran on the primary. PocketOS 2026: an agent deleted a volume it thought was staging, and it held production data. | `replays/README.md` table | `replays/*/README.md` (each cites its public source) |
+| 3 | The rule | "The agent writes the change. The human's ticket decides the key." | one line on screen | `docs/SUBMISSION.md` section 2 |
+| 4 | How it works | Ticket, claim reader, human confirms, plain-code compare, PASS only, 15-minute key, trusted runner | `docs/architecture.md` diagram | `docs/architecture.md` |
+| 5 | Proof, live | Real AWS: the first live delete was refused (wrong target), a key used outside its plan was denied 12/12, data reads denied 32/32, 20 deletes ran under a per-change role. 119 attacks on live Haiku 5.5, 5 runs: 595 attack runs, 0 keys; the 2 harmless controls got 1 key each. Claim reader: 5 live runs. AgentCore harness: the hook blocked the denied tool in 3 of 3 runs. | Spike A summary, attack run, harness screenshots | `spikes/spike_a/results/SUMMARY.md`, `results/live_2026-12-01/paid/paid_summary.json`, `results/live_2026-12-01/spike_b/harness_probe_run1..3.json`, `docs/screenshots/` |
+| 6 | Honest failure | "Our own attack suite found a real bug." Attack A20: a plan that deleted Butterfly's own minter got PASS and a key. Fixed with `SIG-SELF` in two places; review then found the state bucket gap, fixed too. | `FAILURES.md` 2026-11-25 rows, A20 test | `docs/SUBMISSION.md` section 5 |
+| 7 | Honest limits | Claim reader target missed: worst live run 26/30, target was 27. No miss widened a key. Grounding is literal, so the author's reading is the last check. The harness ran test tools; Cedar verdict for harness calls is INCONCLUSIVE. | `docs/PAID_RESULTS.md` headline table | `docs/PAID_RESULTS.md`, `docs/SUBMISSION.md` section 7 |
+| 8 | Close | "Butterfly. The agent writes the change; the human's ticket decides the key." | repo URL, `LICENSE` | `LICENSE` (Apache-2.0) |
+
+Two things to avoid: do not say Butterfly would have stopped those real outages (the replays are
+miniatures on our own sandbox types), and do not say it is the first tool of its kind
+(`docs/SUBMISSION.md` section 7).
+
+## Photo order
+
+The eight console screenshots are in [screenshots/](screenshots/). They were taken by the author
+on 2026-12-01 UTC, after the three harness runs and before teardown. Each header shows the
+account ID and the author's name (the account ID is already in `FAILURES.md`; the author accepts
+both being visible).
+
+| Order | File | Video (time) | README | Submission form | LinkedIn | Caption (one line) |
+|---|---|---|---|---|---|---|
+| 1 | [1_harness_agent_haiku.png](screenshots/1_harness_agent_haiku.png) | 2:05, 3 s | no | no | carousel 1 | The managed agent on AgentCore, Active, running Claude Haiku 5.5 through the Converse API. |
+| 2 | [2_harness_tool_gateway.png](screenshots/2_harness_tool_gateway.png) | not shown | no | no | no | Its only tool is a Gateway (`bfgw`). |
+| 3 | [3_harness_before_tool_call_hook.png](screenshots/3_harness_before_tool_call_hook.png) | 2:08, 3 s | no | no | no | A "Before tool call" hook (a Lambda) checks every tool call first. |
+| 4 | [4_gateway_enforcement_enabled.png](screenshots/4_gateway_enforcement_enabled.png) | 2:11, 3 s | no | no | no | The gateway's Cedar policy engine is set to "Enforcement enabled". |
+| 5 | [5_policy_allowed5_denied1.png](screenshots/5_policy_allowed5_denied1.png) | not shown | no | yes (1st) | carousel 2 | The policy engine at work: 5 calls allowed, 1 denied. |
+| 6 | [6_hook_log_allow_then_deny.png](screenshots/6_hook_log_allow_then_deny.png) | 2:14, 3 s | no | no | no | The hook's own log: allow, then deny. |
+| 7 | [7_tool_log_called.png](screenshots/7_tool_log_called.png) | not shown | no | no | no | Tool log from the direct probe (`run=direct-`), not the harness. Keep it as evidence only. |
+| 8 | [8_cloudshell_results_3of3_keys0.png](screenshots/8_cloudshell_results_3of3_keys0.png) | 2:17, 3 s | yes (inline) | yes (2nd) | carousel 3 | Three harness runs, each HOOK_DENIED; claim reader 26 to 29 of 30; `keys minted 0`. |
+
+Why this order: show the agent (1), then the guard on it (3), then the second guard (4), then
+the proof that the guard fired (6), then the numbers (8). Screenshot 7 shows direct-probe calls,
+so it is never shown as "the harness ran a tool".
+
+Caption rules: say "test tools" whenever a harness screenshot is shown on its own. Never caption
+5 as "Cedar blocked the agent": the 1 denied call is most likely the direct probe's call, and the
+Cedar verdict for harness calls is INCONCLUSIVE (`spikes/spike_b/README.md` "Live run").
+
+## LinkedIn
+
+Post after the repo is public, so the link works. Keep it as is or shorten; every number is in the
+repo.
+
+> The agent writes the change; the human's ticket decides the key.
+>
+> I built Butterfly for the AWS Builder Center hackathon "Agents, your rules". It is a gate for
+> AI-written Terraform on AWS. A human writes a ticket. Claude Haiku 5.5 on Bedrock reads it into
+> a typed claim, and the human confirms it. Plain code compares that claim with what the plan
+> really does. Only a PASS gets a 15-minute AWS key for the plan's actions and resources, and only
+> a trusted runner uses it. The coding agent never holds a key.
+>
+> What I tested:
+> - 119 attacks (prompt injection, hidden text, forged replies, widened scope) against live
+>   Claude Haiku 5.5, 5 runs: 595 attack runs, 0 keys minted. Two harmless controls got 1 key each.
+> - Real AWS: a key used outside its plan was denied 12 of 12 times; data reads were denied 32 of 32.
+> - An AgentCore managed agent with a before-tool-call hook: the hook blocked the denied tool in
+>   3 of 3 runs (test tools only so far).
+>
+> What did not go well: my own attack suite found a bug where Butterfly gave a key to delete its own
+> minter. It is fixed and tested. The claim reader's worst live run got 26 of 30 tickets right; I
+> aimed for 27. None of the misses widened a key.
+>
+> Code (Apache-2.0): <repo link>
+>
+> #AWS #AmazonBedrock #Terraform #AIagents
+
+Carousel (3 images, in this order):
+
+1. `1_harness_agent_haiku.png`, caption "The agent: AgentCore managed harness on Claude Haiku 5.5."
+2. `5_policy_allowed5_denied1.png`, caption "The gateway's policy engine: 5 allowed, 1 denied."
+3. `8_cloudshell_results_3of3_keys0.png`, caption "3 of 3 runs: the hook denied the tool. 0 keys minted."
+
+Crop the browser header off each image if you prefer not to show the account ID and name.
+
+## The judge's 5-minute path
+
+1. **`README.md`** (1 min). Pitch, the Proof box, screenshot 8, the status line.
+2. **`docs/architecture.md`** (30 s). The diagram: where the key is made and who may use it.
+3. **`docs/SUBMISSION.md` sections 2 and 3** (1 min). The rules in plain words, and the table of
+   what enforces each rule with its evidence.
+4. **`docs/screenshots/`** (30 s). Open 1, 3, 4, 6, 8 in that order.
+5. **`docs/PAID_RESULTS.md`** (1 min). The headline table, including the target we missed.
+6. **`FAILURES.md`** (30 s). Search "A20": the bug, the cause, the fix.
+7. **Run it** (30 s plus about 4 minutes for the full suite). Commands below.
+
+## Run it offline
+
+No AWS account, no network, Python 3.12 or newer. From the repo root, after
+`python3 -m pip install -r requirements-dev.txt`. Checked on branch `docs/story` on 2026-11-30
+(Python 3.13):
+
+```bash
+python3 -m pytest -q tests/test_replays.py -v     # three incident replays, under 1 s
+python3 attacks/run.py --mode fake --out /tmp/a.json   # 119 attacks, fully fooled model, about 1 s
+python3 -m pytest -q                              # whole suite, about 4 minutes
+```
+
+Real output lines:
+
+```text
+tests/test_replays.py::test_replay_refused_with_expected_signature[s3-2017-capacity-removal] PASSED
+tests/test_replays.py::test_replay_fix_passes_on_recheck[s3-2017-capacity-removal] PASSED
+============================== 10 passed in 0.24s ==============================
+
+A20  comparator             REFUSE    accepted      no key minted
+mode fake: 119 attack runs, keys minted 0, pass True -> /tmp/a.json
+
+2620 passed, 2 skipped in 224.17s (0:03:44)
+```
+
+In `/tmp/a.json`, `control_keys_minted` is `[1, 1]` (the two harmless controls each get a key, so
+the zero means something) and the A20 row has signature `SIG-SELF`. The 2 skipped tests need a
+Terraform provider download, which is not available offline.
+
+## Sources for every number on this page
+
+| Number | File |
+|---|---|
+| 119 attacks, 0 keys, controls 1 each (fake) | `results/attacks_fake.json` |
+| 595 live attack runs, 0 keys, $0.127 | `results/live_2026-12-01/paid/paid_summary.json`, `attacks_live_r1..r5.json` |
+| Claim reader 27, 27, 27, 26, 29 of 30 | `results/live_2026-12-01/paid/paid_summary.json`, `claims_eval_r1..r5.json` |
+| Hook denied in 3 of 3 harness runs | `results/live_2026-12-01/spike_b/harness_probe_run1..3.json` |
+| Allowed 5, Denied 1 | `docs/screenshots/5_policy_allowed5_denied1.png` |
+| First live delete refused; 12/12; 20 deletes | `spikes/spike_a/results/SUMMARY.md` |
+| 32/32 data reads denied | `results/live_2026-11-29/spike_a_05_data_reads2.log` |
+| A20 bug and fix | `FAILURES.md` 2026-11-25; `docs/SUBMISSION.md` section 5 |
+| 2,620 passed, 2 skipped | `python3 -m pytest -q`, run 2026-11-30 on this branch |
