@@ -10,7 +10,8 @@ live adapter cannot answer:
 - backup_for answers only for S3 buckets (versioning: a backup that shares fate with the bucket)
   and DynamoDB tables (point-in-time recovery: a backup that does not), else None, as
   Boto3Estate.backup_for does;
-- dependents are the declared links listed in estate.json (event source mappings, depends_on tags).
+- dependents are the declared links listed in estate.json (event source mappings, depends_on tags);
+- live_tags: the corpus estate has no drift, so a target's live env, group and role are the plan's.
 
 estate.json:
   groups:     {group: {"count": int, "min_capacity": int | null}}
@@ -21,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from engine.lookups import TAGGING_TYPE_FILTER
+from engine.lookups import LIVE_TAG_KEYS, TAGGING_TYPE_FILTER
 from engine.types import BackupStatus, Change
 
 
@@ -61,3 +62,8 @@ class CorpusEstate:
 
     def usage_evidence(self, plan_hash, arn, start, end):
         return None
+
+    def live_tags(self, change: Change) -> Optional[dict[str, str]]:
+        if not change.arn:
+            return None  # as Boto3Estate: nothing to look up
+        return {k: getattr(change, k) for k in LIVE_TAG_KEYS if getattr(change, k) is not None}

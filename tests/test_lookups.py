@@ -139,7 +139,8 @@ def test_missing_min_capacity_or_group_is_missing():
 
 def test_missing_arn_is_missing_dependents():
     r = run_mandatory(effect(chg(arn=None)), fake())
-    assert r.missing == ('dependents:aws_lambda_function.w["07"]',)
+    # no ARN: neither the dependents nor the live tags can be read by it
+    assert r.missing == ('dependents:aws_lambda_function.w["07"]', 'live_tags:aws_lambda_function.w["07"]')
 
 
 def test_deterministic_ordering():
@@ -346,11 +347,85 @@ def test_dependents_dynamodb_stream_lookup_failure_is_missing(stubs):
     st["dynamodb"].add_response("describe_continuous_backups", {"ContinuousBackupsDescription": {
         "ContinuousBackupsStatus": "ENABLED",
         "PointInTimeRecoveryDescription": {"PointInTimeRecoveryStatus": "ENABLED"}}})
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": [res(TBL_ARN, env="prod", group="g")]},
+                               {"ResourceARNList": [TBL_ARN]})  # live tags, last
     r = run_mandatory(effect(c), est)
     assert r.missing == ("dependents:aws_dynamodb_table.orders",)
     assert r.capacities["g"].current == 1 and r.backups[c.address].exists
     for s_ in st.values():
         s_.assert_no_pending_responses()
+
+
+# ---------- live tags (drift: attacks A416, FAILURES.md 2026-11-30) ----------
+LIVE = 'live_tags:aws_lambda_function.w["07"]'
+
+
+def test_live_tags_in_sync_by_default_and_every_drift_is_missing():
+    assert run_mandatory(effect(chg()), fake()).missing == ()
+    for live in ({"env": "prod", "group": "workers", "role": "primary"},
+                 {"env": "sandbox", "group": "other", "role": "primary"},
+                 {"env": "sandbox", "group": "workers", "role": "replica"},
+                 {"env": "sandbox", "group": "workers"},  # role tag gone live
+                 {"env": "sandbox", "group": "workers", "role": "primary ", "x": "y"},
+                 {"env": "sandbox", "group": "workers", "role": 1},  # not a str tag map
+                 None):  # not found live
+        r = run_mandatory(effect(chg()), fake(live_tags={FN_ARN: live}))
+        assert r.missing == (LIVE,), live
+    extra = {"env": "sandbox", "group": "workers", "role": "primary", "owner": "z", "min_capacity": "3"}
+    assert run_mandatory(effect(chg()), fake(live_tags={FN_ARN: extra})).missing == ()
+
+
+def test_live_tags_absent_on_both_sides_agree():
+    c = Change(address="a.x", type="aws_lambda_function", action=Action.DELETE, env="sandbox", group="workers",
+               role=None, arn=FN_ARN, name="w-07", reversible=True)
+    assert run_mandatory(effect(c), fake(live_tags={FN_ARN: {"env": "sandbox", "group": "workers"}})).missing == ()
+    r = run_mandatory(effect(c), fake(live_tags={FN_ARN: {"env": "sandbox", "group": "workers", "role": "w"}}))
+    assert r.missing == ("live_tags:a.x",)
+
+
+def test_live_tags_error_is_missing_and_update_is_checked_and_create_is_not():
+    r = run_mandatory(effect(chg()), fake(errors={("live_tags", FN_ARN): throttle()}))
+    assert r.missing == (LIVE,)
+    drift = fake(live_tags={FN_ARN: {"env": "prod", "group": "workers", "role": "primary"}})
+    assert run_mandatory(effect(chg(action=Action.UPDATE)), drift).missing == (LIVE,)
+    assert run_mandatory(effect(chg(action=Action.REPLACE)), drift).missing[-1] == LIVE
+    assert run_mandatory(effect(chg(action=Action.CREATE, arn=None)), drift).missing == ()
+
+
+def test_live_tags_drift_makes_the_verdict_unknown():
+    from engine.comparator import decide
+    from engine.types import Claim
+    claim = Claim(ticket_hash="t" * 64, kind=Action.DELETE, type="aws_lambda_function", selector="workers",
+                  max_count=1, env=("sandbox",), attributes=(), confirmed_by_author=True)
+    c = Change(address="a.x", type="aws_lambda_function", action=Action.DELETE, env="sandbox", group="workers",
+               role="worker", arn=FN_ARN, name="w-07", reversible=True)
+    ok = run_mandatory(effect(c), fake(dependents={}))
+    assert decide(claim, effect(c), ok, now=NOW).outcome.value == "PASS"
+    drift = run_mandatory(effect(c), fake(dependents={}, live_tags={FN_ARN: {"env": "prod", "group": "workers",
+                                                                              "role": "worker"}}))
+    v = decide(claim, effect(c), drift, now=NOW)
+    assert v.outcome.value == "UNKNOWN" and ("R7", "lookup missing: live_tags:a.x") in {(r.rule, r.detail) for r in v.reasons}
+
+
+def test_boto3_live_tags_by_exact_arn(stubs):
+    est, st, _ = stubs
+    p = {"ResourceARNList": [FN_ARN]}
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": [res(FN_ARN, env="sandbox", group="g")]}, p)
+    assert est.live_tags(chg()) == {"env": "sandbox", "group": "g"}
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": []}, p)  # not found / untagged
+    assert est.live_tags(chg()) is None
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": [res("arn:other", env="sandbox")]}, p)
+    assert est.live_tags(chg()) is None
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": [res(FN_ARN), res(FN_ARN)]}, p)
+    assert est.live_tags(chg()) is None
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": [{"ResourceARN": FN_ARN, "Tags": [
+        {"Key": "env", "Value": "a"}, {"Key": "env", "Value": "b"}]}]}, p)
+    assert est.live_tags(chg()) is None  # a duplicated key is not trusted
+    st["tagging"].add_client_error("get_resources", service_error_code="ThrottlingException")
+    with pytest.raises(ClientError):
+        est.live_tags(chg())
+    assert est.live_tags(chg(arn=None)) is None
+    st["tagging"].assert_no_pending_responses()
 
 
 def test_run_mandatory_binds_plan_hash():
@@ -433,6 +508,8 @@ def test_run_mandatory_with_boto3_throttle(stubs):
     st["lambda_"].add_response("list_event_source_mappings", {"EventSourceMappings": []})
     st["tagging"].add_response("get_resources", {"PaginationToken": "", "ResourceTagMappingList": []})
     st["s3"].add_response("get_bucket_versioning", {"Status": "Enabled"})
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": [
+        res(FN_ARN, env="sandbox", group="workers", role="primary")]}, {"ResourceARNList": [FN_ARN]})
     r = run_mandatory(effect(chg(type_="aws_s3_bucket", name="bkt")), est)
     assert r.missing == ('capacity:aws_lambda_function.w["07"]',)
     assert r.backups
@@ -459,5 +536,7 @@ def test_boto3_estate_is_read_only(stubs):
     est.backup_for(chg(type_="aws_s3_bucket", name="b"))
     est.backup_for(chg(type_="aws_dynamodb_table", name="t"))
     est.usage_last_days(FN_ARN, 7)
+    st["tagging"].add_response("get_resources", {"ResourceTagMappingList": []}, {"ResourceARNList": [FN_ARN]})
+    est.live_tags(chg())
     assert ops, "no calls observed"
     assert all(o.startswith(("Get", "List", "Describe")) for o in ops), ops

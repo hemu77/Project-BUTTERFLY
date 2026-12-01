@@ -88,6 +88,8 @@ def _classify(reason_rule: str, detail: str, changes: dict, estate: dict) -> str
             return "lookup-gap" if rtype not in BACKUP_TYPES else "bad-data"
         if lookup == "dependents" and rtype in UNTAGGABLE:
             return "lookup-gap"  # no ARN to look dependents up by
+        if lookup == "live_tags" and rtype in UNTAGGABLE:
+            return "lookup-gap"  # no ARN and no tags to compare with the plan
         return "bad-data"
     if reason_rule == "R3" and (detail.startswith("env of ") or detail.startswith("group of ")):
         address = detail.split(" of ", 1)[1].rsplit(" not claimed", 1)[0]
