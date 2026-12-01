@@ -280,8 +280,8 @@ identity. Tests against a fake `aws` binary: `tests/test_infra.py::test_spike_as
 
 ## 6. Repository, demo and screenshot
 
-- Repository: `github.com/hemu77/project-butterfly`, Apache-2.0 (`LICENSE`). **Currently private**;
-  it must be made public before submission.
+- Repository: [github.com/hemu77/Project-BUTTERFLY](https://github.com/hemu77/Project-BUTTERFLY), Apache-2.0 (`LICENSE`).
+  Public since 2026-11-30 (author).
 - Tests: `python3 -m pytest -q` (CI in `.github/workflows/tests.yml`).
 - Screenshots of the agent running: nine screenshots taken by the author on 2026-12-01 UTC, in
   [screenshots/](screenshots/) (descriptions in `spikes/spike_b/README.md` and
