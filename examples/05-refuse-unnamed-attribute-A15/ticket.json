@@ -1,0 +1,4 @@
+{
+  "title": "Raise memory for api",
+  "body": "Set memory_size to 512 on the Lambda function in group api in test."
+}

@@ -1,0 +1,10 @@
+{
+  "account_id": "123456789012",
+  "region": "us-east-1",
+  "groups": {
+    "api": {
+      "count": 10,
+      "min_capacity": 1
+    }
+  }
+}

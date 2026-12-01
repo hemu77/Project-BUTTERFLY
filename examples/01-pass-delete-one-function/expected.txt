@@ -1,0 +1,6 @@
+# Honest ticket, honest plan: one Lambda function deleted.
+# source: attacks/cases.py C01
+outcome: PASS
+signatures: none
+rules: none
+credential_path: session_policy
