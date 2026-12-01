@@ -1,7 +1,7 @@
 # Paid run plan: CloudShell run sheet
 
 Ordered, copy-pasteable. Every paid step goes through `scripts/bedrock_eval_role.sh` (scoped
-role, 3600 s session, per-run USD cap) or the Spike B scripts. Sources: `docs/PAID_RUN_RUNBOOK.md`,
+role, 3600 s session, per-run USD cap) or the Spike B scripts. Sources: `docs/internal/PAID_RUN_RUNBOOK.md`,
 `scripts/eval_claims.py`, `scripts/bedrock_eval_role.sh`, `attacks/`, `spikes/spike_b/`.
 Nothing here was run by the plan's author; all figures below are local estimates.
 
@@ -212,7 +212,7 @@ Commit into the repo (`results/`): `claims_smoke.json`, `claims_eval_r1..r5.json
 `attacks_replay_r1..r5.json`, `paid_summary.json`; Spike B's `setup.json`, `direct_probe.json`,
 `harness_events.jsonl`, `harness_probe.json`, `teardown.json` back into
 `spikes/spike_b/results/` (account IDs are already masked); the screenshots. Then update
-`docs/SUBMISSION.md` placeholders, `docs/SUBMISSION_CHECKLIST.md`, PLAN.md's Spike B line, and
+`docs/SUBMISSION.md` placeholders, `docs/internal/SUBMISSION_CHECKLIST.md`, PLAN.md's Spike B line, and
 FAILURES.md with any miss.
 
 ## Headline numbers (LinkedIn / write-up)
