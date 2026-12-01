@@ -12,8 +12,8 @@ the root user.
 
 ## Why this needs new accounts
 
-- Today there is one AWS account: `881490115211`. It is the management account of
-  Organization `o-a19qrrqao2`.
+- Today there is one AWS account: `999988887777`. It is the management account of
+  Organization `o-exampleorg1`.
 - SCPs never apply to the management account. If you attach an SCP there, it proves nothing.
 - AGENTS.md also says nothing runs in the management account.
 - So the SCPs can only be tested in member accounts. PLAN.md already plans two of them:
@@ -148,7 +148,7 @@ Run these from the repo root in CloudShell (`cd spikes/spike_c`). Every script:
 - uses `set -euo pipefail`;
 - refuses to run as root;
 - refuses to make Organizations calls unless the caller is in management account
-  `881490115211` of Organization `o-a19qrrqao2`.
+  `999988887777` of Organization `o-exampleorg1`.
 
 | # | Command | What it does | What it proves | Evidence |
 |---|---|---|---|---|
@@ -216,7 +216,7 @@ error code, whether the SCP is named, the control result and the message.
 These are met when all of the following hold:
 
 1. `accounts.json` lists two ACTIVE member accounts that are different from each other and from
-   `881490115211`.
+   `999988887777`.
 2. `scps.json` shows each policy attached only to its own member account.
 3. `probes.json` has `"pass": true`, with all 13 probes PASS: 5 in tooling and 8 in workload.
    This goes beyond PLAN.md's "one deny": every Deny statement is shown to bite.

@@ -1,4 +1,4 @@
-running as arn:aws:sts::881490115211:assumed-role/butterfly-bedrock-eval/bf-eval until 2026-12-01T03:05:08+00:00
+running as arn:aws:sts::999988887777:assumed-role/butterfly-bedrock-eval/bf-eval until 2026-12-01T03:05:08+00:00
 cases: 121  estimated maximum live cost: $0.1154  cap: $0.25
 id   stopped by             verdict   reader        outcome
 A01  grounding              REFUSE    ungrounded    no key minted

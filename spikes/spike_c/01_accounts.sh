@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Step 1: create (or find) the two member accounts, tooling and workload.
-# HUMAN DECISION: this creates AWS accounts in Organization o-a19qrrqao2 (AGENTS.md rule 7).
+# HUMAN DECISION: this creates AWS accounts in Organization o-exampleorg1 (AGENTS.md rule 7).
 # Usage (CloudShell, management account, not root):
 #   TOOLING_EMAIL=you+bf-tooling@example.com WORKLOAD_EMAIL=you+bf-workload@example.com \
 #   I_APPROVE=create-member-accounts ./01_accounts.sh

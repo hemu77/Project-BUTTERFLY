@@ -94,7 +94,7 @@ def test_management_guard_compares_caller_with_org_management_account():
     body = body[:body.index("\n}\n")]
     assert "describe-organization" in body and "MasterAccountId" in body
     assert '"$caller" = "$mgmt"' in body
-    assert 'EXPECTED_MGMT_ACCOUNT="881490115211"' in lib and 'EXPECTED_ORG_ID="o-a19qrrqao2"' in lib
+    assert 'EXPECTED_MGMT_ACCOUNT="999988887777"' in lib and 'EXPECTED_ORG_ID="o-exampleorg1"' in lib
 
 
 @pytest.mark.parametrize("label", LABELS)
