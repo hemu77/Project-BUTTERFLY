@@ -21,6 +21,7 @@ from engine.lookups import Estate, run_mandatory
 from engine.pipeline import effect_from_plan
 from engine.signatures import own_resource_patterns
 from engine.types import KEY_TTL_SECONDS, Claim, CredentialPath, Outcome
+from minter.formal_check import FormalCheckFailed, passed as formal_check_passed
 from minter.policy import build_policy, serialize
 
 
@@ -38,6 +39,7 @@ class DogfoodWriter(Protocol):
 
 DOGFOOD_WRITE_FAILED = "dogfood log write failed"
 DOGFOOD_PASS_MISSING = "dogfood log does not hold this PASS"
+FORMAL_CHECK_FAILED = "formal policy check failed"
 
 _SHA256 = re.compile(r"[a-f0-9]{64}")
 _SHOW_ENV = frozenset({"APPDATA", "HOME", "LANG", "LOCALAPPDATA", "PATH", "SYSTEMROOT",
@@ -221,12 +223,18 @@ class Runner(Generic[_Credential, _Result]):
         findings: Callable[[str, str], tuple[str, ...]],
         dogfood: DogfoodWriter | None,
         apply_succeeded: Callable[[_Result], bool] | None = None,
+        formal_check: Callable[[str, Claim, Any], Any] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ):
         """`dogfood` is required and explicit: the locked log (minter.ledger.DogfoodLog over
         S3ObjectLockStore, built from the minter's own identity, never a minted key), or None only
         where nothing real is changed (offline tests, attack runs, pre-dogfood spikes).
-        With a log, `apply_succeeded(result)` is required: it decides APPLIED or APPLY-FAILED."""
+        With a log, `apply_succeeded(result)` is required: it decides APPLIED or APPLY-FAILED.
+        `formal_check(policy, claim, effect)` (minter.formal_check.FormalChecker): IAM Access Analyzer
+        checks the exact policy string before an authorization exists; it must return records that all
+        PASS (formal_check.passed). Anything else refuses (FORMAL_CHECK_FAILED). The records are kept
+        in `last_aa_checks` for the mint record. None = no formal check (offline tests and attack runs;
+        the live path turns it on, minter.formal_check.AA_CHECK_DEFAULT_ON)."""
         if dogfood is not None and not callable(apply_succeeded):
             raise ValueError("a dogfood log needs apply_succeeded to record the apply result")
         self._store, self._staging = store, staging.resolve()
@@ -239,7 +247,9 @@ class Runner(Generic[_Credential, _Result]):
         self._findings = findings
         self._dogfood = dogfood
         self._apply_succeeded = apply_succeeded
+        self._formal_check = formal_check
         self.last_dogfood_entry: dict | None = None
+        self.last_aa_checks: list[dict] | None = None
 
     def _now(self) -> datetime:
         now = self._clock()
@@ -281,6 +291,8 @@ class Runner(Generic[_Credential, _Result]):
             raise RunRefused("confirmation changed during evaluation")
         claim = confirmed.claim
         effect = effect_from_plan(plan_json, data, self._provider_schema, claim)
+        if seen is not None:
+            seen["effect"] = effect
         lookups = run_mandatory(effect, self._estate, claim=claim, now=self._now())
         findings = self._findings(effect.plan_hash, claim.ticket_hash)
         if not isinstance(findings, tuple) or any(not isinstance(item, str) or not item for item in findings):
@@ -303,6 +315,25 @@ class Runner(Generic[_Credential, _Result]):
         if not groups or any(not isinstance(g, str) or not g for g in groups):
             raise RunRefused("saved plan groups unavailable")
         return policy, verdict.credential_path, binding, groups
+
+    def _formal(self, policy: str, claim: Claim, effect: Any) -> None:
+        """IAM Access Analyzer on the exact policy the authorization binds. Fails closed."""
+        if self._formal_check is None:
+            return
+        try:
+            records = self._formal_check(policy, claim, effect)
+        except FormalCheckFailed as e:
+            self.last_aa_checks = deepcopy(e.records)
+            raise RunRefused(FORMAL_CHECK_FAILED) from None
+        except Exception as e:
+            self.last_aa_checks = [{"check": "formal_check", "result": "ERROR", "reasons": [type(e).__name__]}]
+            raise RunRefused(FORMAL_CHECK_FAILED) from None
+        self.last_aa_checks = deepcopy(records) if isinstance(records, list) else []
+        if not formal_check_passed(records):
+            if all(isinstance(r, dict) and r.get("result") == "PASS" for r in self.last_aa_checks):
+                self.last_aa_checks.append({"check": "formal_check", "result": "ERROR",
+                                            "reasons": ["incomplete or malformed check records"]})
+            raise RunRefused(FORMAL_CHECK_FAILED)
 
     def _log(self, ticket_hash: str, plan_hash: str, outcome: Outcome | str) -> None:
         if self._dogfood is None:
@@ -349,9 +380,14 @@ class Runner(Generic[_Credential, _Result]):
             ticket_hash = confirmed.claim.ticket_hash
             seen: dict = {}
             logged = False
+            self.last_aa_checks = None
             try:
                 with self._snapshot(source, expected_plan_hash) as (snapshot, data, plan_json):
-                    _, _, binding, groups = self._evaluate(confirmed, data, plan_json, seen)
+                    policy, _, binding, groups = self._evaluate(confirmed, data, plan_json, seen)
+                    # Before the PASS entry and the authorization: a refusal here logs UNKNOWN and
+                    # leaves nothing to apply. apply() re-derives the policy and the binding (which
+                    # includes its digest) must match, so the issued policy is the checked one.
+                    self._formal(policy, confirmed.claim, seen["effect"])
                     _check_snapshot(snapshot, expected_plan_hash)
                     expires_at = self._now() + timedelta(seconds=KEY_TTL_SECONDS)
                     record = _Authorization(str(uuid4()), confirmation_id, expected_plan_hash, binding,
