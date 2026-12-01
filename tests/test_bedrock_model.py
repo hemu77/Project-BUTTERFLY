@@ -316,7 +316,8 @@ def test_scope_qualifier_changes_exact_score_and_full_reply_is_preserved():
     resp["stopReason"] = "end_turn"
     result = eval_claims.evaluate([(name, d)], BedrockModel(StubClient([resp]), Budget(1, 1)))
     row, = result["rows"]
-    assert row["outcome"] == "accepted" and row["raw_reply"] == raw
+    # a qualifier the ticket never writes is not grounded (2026-11-30)
+    assert row["outcome"] == "ungrounded" and row["raw_reply"] == raw
     assert not row["correct"] and not row["model_correct"]
 
 

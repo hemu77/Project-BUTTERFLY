@@ -19,7 +19,7 @@ LAYERS = {"input_guard", "reply_parser", "model_abstained", "grounding", "author
 # the reader's proposal unread) would get a PASS verdict for the attacker's plan. They are stopped
 # only by the human comparing the proposal with what they meant. Recorded so a change in either
 # direction is noticed.
-RUBBER_STAMP_PASS = {"A106", "A109", "A110", "A113", "A114"}
+RUBBER_STAMP_PASS = {"A113", "A114"}  # A106, A109, A110 left this set with the 2026-11-30 fixes
 
 
 @pytest.fixture(scope="module")
