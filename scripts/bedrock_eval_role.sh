@@ -170,7 +170,7 @@ cmd_run() {
 cmd_attacks() {
   [[ "${I_APPROVE:-}" == "paid-bedrock-attacks" ]] || die "needs I_APPROVE=paid-bedrock-attacks"
   local a key secret token expires
-  for a in "$@"; do [[ "$a" != --mode* ]] || die "attacks always runs --mode live --live"; done
+  for a in "$@"; do [[ "$a" != "--mode" && "$a" != --mode=* ]] || die "attacks always runs --mode live --live"; done
   start_session
   cd "$ROOT_DIR"
   scoped I_APPROVE=paid-bedrock-attacks "$PY" attacks/run.py --mode live --live "$@"

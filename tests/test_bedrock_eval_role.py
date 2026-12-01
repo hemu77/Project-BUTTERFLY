@@ -438,3 +438,14 @@ def test_policy_module_matches_the_registry():
     with pytest.raises(erp.PolicyRefused):
         erp.permission_policy(ACCT, {"opus-5-5": {**profiles["opus-5-5"],
                                                   "inferenceProfileArn": OPUS_ARN.replace(ACCT, "999999999999")}})
+
+
+def test_attacks_accepts_the_model_flag(env):
+    """Live 2026-12-01: the --mode* guard also matched --model, so the Opus attack run was refused.
+    --model must pass through; --mode overrides are still refused (test above)."""
+    e, state, tmp = env
+    assert run(e, "create", approve="create-bedrock-eval-role").returncode == 0
+    r = run(e, "attacks", "--model", "opus-5-5", "--out", "x.json", approve="paid-bedrock-attacks")
+    assert r.returncode == 0, r.stderr
+    args = (tmp / "eval.args").read_text().split()
+    assert args[1:] == ["--mode", "live", "--live", "--model", "opus-5-5", "--out", "x.json"]
