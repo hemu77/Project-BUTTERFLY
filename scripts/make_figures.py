@@ -790,6 +790,58 @@ def fig_dashboard(data, out):
     _save(fig, out, "fig0_dashboard")
 
 
+def fig_model_comparison(cmp, out):
+    """fig9: two models side by side, from scripts/compare_models.py. Drawn only when both result
+    sets exist (main() asks compare_models.extract_default); never from placeholder numbers."""
+    plt = _mpl()
+    a, b = cmp["sets"]
+    colors = (S1, S2)
+    fig = plt.figure(figsize=(13, 5.2))
+    keys = f"{a['attack_runs']} vs {b['attack_runs']} attack runs; keys minted by attacks: {a['keys_minted']} vs {b['keys_minted']}"
+    top, bottom = _frame(
+        fig, f"{a['display']} vs {b['display']} as the claim reader",
+        keys + "\nLeft: claim-eval correct per run. Middle: where attacks stopped (share of attack runs). "
+        "Right: recorded cost per run (Bedrock-reported tokens at each model's pinned rate).",
+        f"scripts/compare_models.py over {a['model']} and {b['model']} result directories",
+        top_in=1.35, bottom_in=0.7)
+    h = top - bottom - 0.16
+    # left: claim eval per run
+    ax = fig.add_axes([0.06, bottom + 0.12, 0.25, h])
+    n = a["claims_tickets"]
+    for j, s in enumerate((a, b)):
+        xs = [i + (j - 0.5) * 0.38 for i in range(len(s["claims_correct"]))]
+        ax.bar(xs, s["claims_correct"], width=0.36, color=colors[j], lw=0, label=s["display"])
+        for x, v in zip(xs, s["claims_correct"]):
+            ax.text(x, v + 0.2, str(v), ha="center", fontsize=8.5, color=INK)
+    runs = max(len(a["claims_correct"]), len(b["claims_correct"]))
+    ax.set_xticks(range(runs), [f"r{i + 1}" for i in range(runs)])
+    ax.set_ylim(0, n + 2)
+    ax.set_ylabel(f"correct of {n}")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper center", bbox_to_anchor=(0.5, 1.13), ncol=2)
+    # middle: stop layers, share of attack runs
+    ax2 = fig.add_axes([0.42, bottom + 0.12, 0.28, h])
+    order = [l for l, _ in LAYERS if l in a["stop_layers"] or l in b["stop_layers"]]
+    order += sorted((set(a["stop_layers"]) | set(b["stop_layers"])) - set(order))
+    for j, s in enumerate((a, b)):
+        total = sum(s["stop_layers"].values()) or 1
+        ys = [i + (j - 0.5) * 0.38 for i in range(len(order))]
+        ax2.barh(ys, [100 * s["stop_layers"].get(l, 0) / total for l in order], height=0.36, color=colors[j], lw=0)
+    ax2.set_yticks(range(len(order)), [str(l).replace("_", " ") for l in order], fontsize=9)
+    ax2.set_ylim(len(order) - 0.5, -0.6)
+    ax2.set_xlabel("% of attack runs stopped here")
+    ax2.grid(axis="x", color=GRID, lw=0.8)
+    ax2.set_axisbelow(True)
+    # right: cost per run
+    ax3 = fig.add_axes([0.78, bottom + 0.12, 0.19, h])
+    per = [s["usd"] / max(1, s["attack_files"] + s["claims_files"]) for s in (a, b)]
+    ax3.bar([0, 1], per, color=colors, width=0.6, lw=0)
+    for x, v in enumerate(per):
+        ax3.text(x, v, f"${v:.4f}", ha="center", va="bottom", fontsize=9, color=INK)
+    ax3.set_xticks([0, 1], [a["display"].replace("Claude ", ""), b["display"].replace("Claude ", "")])
+    ax3.set_ylabel("USD per run (attack or claim run)")
+    _save(fig, out, "fig9_model_comparison")
+
+
 FIGURES = [fig_dashboard, fig_defense_in_depth, fig_zero_keys, fig_stop_layer_variation, fig_claim_reader,
            fig_probes, fig_corpus, fig_cost, fig_spike_b]
 
@@ -811,6 +863,15 @@ def main(argv=None) -> int:
     for f in FIGURES:
         f(data, out)
     print(f"wrote {len(FIGURES)} figures (PNG + SVG) to {out}")
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts.compare_models import DEFAULT_SETS, extract_default
+    cmp = extract_default(ROOT)
+    if cmp is None:  # fig9 needs both models' results; nothing is drawn from placeholders
+        print("fig9_model_comparison skipped: needs results in " + " and ".join(d for _, d in DEFAULT_SETS))
+    else:
+        fig_model_comparison(cmp, out)
+        print("wrote fig9_model_comparison")
     return 0
 
 

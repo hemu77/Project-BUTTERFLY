@@ -4,6 +4,10 @@ the scoped session (scripts/bedrock_eval_role.sh run), 3 for cap, 4 for error, 5
 session would expire before the next call (stopped cleanly; partial rows kept, complete false).
 `--only NAME` (repeatable) limits the run to exact fixture file names, for a one-ticket smoke.
 A live run refuses to overwrite an existing `--out` file, so every invocation keeps its own record.
+`--model KEY` (or BF_MODEL_ID; agent/models.py, default haiku-5-5) picks the Claude model. The cap
+ceiling and default scale with its output price; a live run refuses to start when the worst-case
+estimate exceeds the cap, and a non-Haiku run's --out must carry the model key (Haiku files are
+never overwritten). The result records the model id, its prices, token totals and call latency.
 """
 from __future__ import annotations
 
@@ -20,13 +24,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from agent.bedrock_model import (  # noqa: E402
-    BEDROCK_INFERENCE_PROFILE, DEFAULT_MAX_TOKENS, UNITS_PER_USD,
+    UNITS_PER_USD,
     BedrockModel, Budget, BudgetExceeded, InvalidModelReply, ScopedSessionRequired, SessionExpiring,
     make_bedrock_model, max_request_units,
 )
 from agent.claim_reader import (  # noqa: E402
     RESPONSE_MAX_CHARS, ClaimRead, build_prompt, read_claim_result,
 )
+from agent import models  # noqa: E402
 
 TICKETS = ROOT / "tests" / "fixtures" / "tickets"
 APPROVAL = "paid-bedrock-eval"
@@ -80,9 +85,14 @@ def select(docs, only) -> list[tuple[str, dict]] | None:
     return [(n, d) for n, d in docs if n in set(only)]
 
 
-def worst_case(docs) -> float:
-    units = sum(max_request_units(build_prompt(d["title"], d["body"]), DEFAULT_MAX_TOKENS) for _, d in docs)
+def worst_case(docs, model: models.ModelSpec = models.DEFAULT) -> float:
+    units = sum(max_request_units(build_prompt(d["title"], d["body"]), model.max_tokens, model) for _, d in docs)
     return units / UNITS_PER_USD
+
+
+def default_out(model: models.ModelSpec) -> Path:
+    suffix = "" if model is models.DEFAULT else "_" + model.key
+    return ROOT / "results" / f"claims_eval{suffix}.json"
 
 
 def score(name, d, read: ClaimRead, attempt, stop_reason) -> dict:
@@ -125,13 +135,11 @@ def evaluate(docs, model: BedrockModel) -> dict:
             break
         attempt = budget.attempts[-1] if budget.calls > before else None
         rows.append(score(name, d, read, attempt, model.last_stop_reason if attempt else None))
-    return {"model": BEDROCK_INFERENCE_PROFILE, "status": status, "stopped_at": stopped_at,
+    return {"model": budget.model.profile_id, **budget.usage_summary(), "status": status, "stopped_at": stopped_at,
             "error": error, "stopped_usage": stopped_usage, "tickets": len(docs), "ran": len(rows),
             "complete": status == 0 and len(rows) == len(docs),
             "correct": sum(r["correct"] for r in rows),
             "model_correct": sum(r["model_correct"] is True for r in rows), "calls": budget.calls,
-            "input_tokens": sum(a.input_tokens or 0 for a in budget.attempts),
-            "output_tokens": sum(a.output_tokens or 0 for a in budget.attempts),
             "usd": budget.spent_usd, "reported_usd": budget.confirmed_units / UNITS_PER_USD,
             "uncertain_usd": budget.uncertain_units / UNITS_PER_USD,
             "invalid_replies": sum(r["outcome"] == "invalid" for r in rows),
@@ -143,30 +151,48 @@ def evaluate(docs, model: BedrockModel) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--live", action="store_true")
-    ap.add_argument("--usd-cap", default="0.10")
-    ap.add_argument("--out", default=str(ROOT / "results" / "claims_eval.json"))
+    ap.add_argument("--usd-cap", default=None, help="default 0.10 for Haiku, scaled by output price")
+    ap.add_argument("--out", default=None, help="default results/claims_eval[_<model key>].json")
     ap.add_argument("--only", action="append", default=[], metavar="FIXTURE.json")
+    ap.add_argument("--model", default=None, help=f"one of {', '.join(models.MODELS)}; or {models.ENV_VAR}")
     args = ap.parse_args(argv)
     try:
-        cap = Decimal(args.usd_cap)
-        if not cap.is_finite() or not 0 < cap <= 1:
+        model_spec = models.select(args.model, os.environ)
+    except models.UnknownModel as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    ceiling = model_spec.cap_ceiling_usd
+    try:
+        cap = (Decimal(args.usd_cap) if args.usd_cap is not None
+               else model_spec.default_cap(models.EVAL_DEFAULT_CAP_HAIKU))
+        if not cap.is_finite() or not 0 < cap <= ceiling:
             raise ValueError
     except (InvalidOperation, ValueError):
-        print("refused: --usd-cap must be in (0, 1.0]", file=sys.stderr)
+        print(f"refused: --usd-cap must be in (0, {ceiling:.2f}] for {model_spec.key}", file=sys.stderr)
         return 2
     docs = select(load(), args.only)
     if docs is None:
         print("refused: --only must name distinct existing fixture files", file=sys.stderr)
         return 2
-    print(f"tickets: {len(docs)}  estimated maximum live cost: ${worst_case(docs):.4f}  cap: ${cap}")
+    worst = worst_case(docs, model_spec)
+    print(f"model: {model_spec.display} ({model_spec.profile_id}, ${model_spec.usd_in_per_m}/"
+          f"${model_spec.usd_out_per_m} per 1M in/out, maxTokens {model_spec.max_tokens})")
+    print(f"tickets: {len(docs)}  estimated maximum live cost: ${worst:.4f}  cap: ${cap:.2f}")
     if not args.live:
         print("dry run: no network calls made")
         return 0
     if os.environ.get("I_APPROVE") != APPROVAL:
         print(f"refused: live run needs I_APPROVE={APPROVAL}", file=sys.stderr)
         return 2
+    if Decimal(str(worst)) > cap:
+        print(f"refused: estimated maximum ${worst:.4f} exceeds the cap ${cap:.2f}", file=sys.stderr)
+        return 2
 
-    out = Path(args.out)
+    out = Path(args.out) if args.out else default_out(model_spec)
+    if not models.out_name_ok(model_spec, out.name):
+        print(f"refused: --out {out.name} must name the model ({model_spec.key}) and no other",
+              file=sys.stderr)
+        return 2
     commit = git_head()
     if commit is None:
         print("refused: cannot read the git commit; run from the repository", file=sys.stderr)
@@ -178,7 +204,7 @@ def main(argv=None) -> int:
         print(f"refused: {out} exists; give each live run its own --out", file=sys.stderr)
         return 2
     try:
-        model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs)))
+        model = make_bedrock_model(Budget(usd_cap=cap, max_calls=len(docs), model=model_spec))
     except BaseException as exc:
         fh.close()
         out.unlink()  # nothing was sent; free the name for a rerun
@@ -186,8 +212,8 @@ def main(argv=None) -> int:
             print(f"refused: {exc}; run through scripts/bedrock_eval_role.sh run", file=sys.stderr)
             return 2
         raise
-    result = {"commit": commit, "selected": [n for n, _ in docs], "status": "interrupted",
-              "calls": None}
+    result = {"commit": commit, "selected": [n for n, _ in docs], "model": model_spec.profile_id,
+              "model_key": model_spec.key, "status": "interrupted", "calls": None}
     try:
         result = {"commit": commit, "selected": [n for n, _ in docs], **evaluate(docs, model)}
     finally:

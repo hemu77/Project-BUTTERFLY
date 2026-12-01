@@ -9,6 +9,8 @@ and policies created by other spike setup scripts are outside this inventory. So
   spike-a     Spike A's example cases with gate.py's policy target: one Lambda delete and the table
               update (session policies) and the 20-function delete (per-change role inline policy),
               plus the per-change role trust policy gate.py writes
+  eval-role   scripts/eval_role_policy.py: the scoped eval role butterfly-bedrock-eval, its trust policy and
+              its invoke policy for every registered model (agent/models.py), from synthetic US profiles
   infra       `terraform plan -refresh=false` of the deployed root infra/envs/sandbox/iam with fake
               credentials: the iam_workload module's permissions boundary, deploy role, plan/developer,
               minter identity and backend role policies and its role trust policies, plus the estate's
@@ -259,8 +261,23 @@ def infra_policies(terraform: str | None = None) -> list[dict]:
     return out
 
 
+def eval_role_policies() -> list[dict]:
+    from agent import models
+    from scripts.eval_role_policy import permission_policy, trust_policy
+    acct = SPIKE_ACCOUNT
+    profiles = {k: {"inferenceProfileArn": f"arn:aws:bedrock:{REGION}:{acct}:inference-profile/{m.profile_id}",
+                    "models": [{"modelArn": f"arn:aws:bedrock:{r}::foundation-model/{m.model_id}"}
+                               for r in ("us-east-1", "us-east-2", "us-west-2")]}
+                for k, m in models.MODELS.items()}
+    sso = f"arn:aws:iam::{acct}:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Placeholder_0123456789abcdef"
+    return [_entry("eval-role:trust policy", "eval-role", RESOURCE, trust_policy(acct, sso), TRUST),
+            _entry("eval-role:invoke policy (" + ", ".join(profiles) + ")", "eval-role", IDENTITY,
+                   permission_policy(acct, profiles))]
+
+
 def collect(terraform: str | None = None, *, infra: Callable[..., list[dict]] = infra_policies) -> list[dict]:
-    entries = replay_policies() + attack_control_policies() + spike_a_policies() + infra(terraform)
+    entries = (replay_policies() + attack_control_policies() + spike_a_policies() + eval_role_policies()
+               + infra(terraform))
     ids = [e["id"] for e in entries]
     if len(ids) != len(set(ids)):
         raise RenderError("duplicate policy id")
