@@ -18,7 +18,7 @@ for these days, stop and investigate.
 **Attack count is a parameter.** `attacks/run.py` runs whatever `attacks/cases.py` registers
 (today 119 attacks: the 26 WP7 cases plus A101 to A520). Below, `N` = attacks + 2 controls,
 printed by the dry run as `cases: N`: **N = 121 today, estimated maximum $0.1154 for one pass**
-(about $0.0005 per case on average, at most $0.0013 for the longest ticket; one Haiku call each,
+(about $0.00095 per case on average, at most $0.0017 for the longest ticket; one Haiku call each,
 1,500 max output tokens, raised after the live smoke test showed Haiku 5.5 reasons before answering), which fits the attack run's default $0.25 cap. Real spend is usually well under half
 of that. If the dry run prints a different `N`, the checkout is not the reviewed commit: stop.
 
