@@ -107,7 +107,7 @@ def test_allow_list_has_the_reference_mappings():
 
 # ---- every policy Butterfly writes
 def test_every_rendered_policy_uses_only_valid_actions(rendered):
-    assert len(rendered) == 23
+    assert len(rendered) == 25  # + eval-role trust and invoke policies (scripts/eval_role_policy.py)
     bad = sorted({(e["id"], a, p) for e in rendered for a in _actions(e["document"])
                   if (p := action_problem(a))})
     assert not bad, bad

@@ -8,7 +8,7 @@ written and tested offline, not run.
 
 | Part | Status | Evidence |
 |---|---|---|
-| Offline suite | 2,620 pass, 2 skipped (the two empty "known holes" lists in the attack tests), 2026-12-01; re-run 2026-11-30 on branch `docs/story`, same counts; 2,744 pass, 2 skipped on 2026-12-01 UTC on branch `spike-b2/butterfly-job` (adds `tests/test_spike_b2.py`); 2,755 pass, 2 skipped on `main` (article and figures merged), 2026-11-30 PT; 2,825 pass, 2 skipped with the CLI and example tests (`tests/test_cli_examples.py`) merged, 2026-12-01 | `python3 -m pytest -q` on the commit that added `docs/PAID_RESULTS.md` |
+| Offline suite | 2,620 pass, 2 skipped (the two empty "known holes" lists in the attack tests), 2026-12-01; re-run 2026-11-30 on branch `docs/story`, same counts; 2,744 pass, 2 skipped on 2026-12-01 UTC on branch `spike-b2/butterfly-job` (adds `tests/test_spike_b2.py`); 2,755 pass, 2 skipped on `main` (article and figures merged), 2026-11-30 PT; 2,980 pass, 2 skipped with the CLI and example tests (`tests/test_cli_examples.py`) merged, 2026-12-01 | `python3 -m pytest -q` on the commit that added `docs/PAID_RESULTS.md` |
 | Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
 | Lambda update | live: refused NEEDS-TWO by the runner, as decided (decision confirmed by the author on 2026-11-28 (Phoenix time)) | `results/live_2026-11-29/spike_a_update2.log`, `FAILURES.md` 2026-11-25 |
 | DynamoDB table update (`table_class`) | live, applied | `results/live_2026-11-29/spike_a_update_table.log`, `spikes/spike_a/results/applies.json` |

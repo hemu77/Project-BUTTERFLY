@@ -44,7 +44,7 @@ body that disagree on env or count, and a type whose noun is not the object of t
 The model is Claude Haiku 5.5 on Bedrock (`CLAIM_READER_MODEL`), model ID
 `anthropic.claude-haiku-5-5`, called through the `us.anthropic.claude-haiku-5-5` inference profile.
 
-`agent.bedrock_model.BedrockModel` is the only networked model client. It sends one user message
+`agent/models.py` is the model registry (Haiku 5.5 default; Sonnet and Opus 5.5 for paid comparisons only, chosen with `--model` or `BF_MODEL_ID` in the eval scripts). `agent.bedrock_model.BedrockModel` is the only networked model client. It sends one user message
 (no temperature setting, since Haiku 5.5 rejects it; no tools, one SDK attempt). Its per-invocation budget counts attempted sends and
 reserves estimated exposure before transmission. A timeout keeps that reservation. The default
 evaluation is offline. See [the paid-run handoff](../docs/internal/CLAUDE_HANDOFF_BEDROCK.md) for the

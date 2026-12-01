@@ -202,3 +202,23 @@ def test_type_needs_its_noun_as_the_object_of_the_action():
 def test_type_phrases(body, rtype, ok):
     over = {"max_count": 2} if "2 " in body else {}
     assert (read(body, type=rtype, **over) is not None) is ok
+
+
+def test_one_json_fence_around_the_whole_reply_is_accepted():
+    """Live 2026-12-01: Opus 5.5 answered with its claim inside one ```json fence."""
+    from agent import claim_reader as cr
+    body = '{"claim": null}'
+    assert cr._parse("```json\n" + body + "\n```") is None
+    assert cr._parse("```\n" + body + "\n```\n") is None
+
+
+def test_text_around_a_fence_or_two_fences_is_still_refused():
+    import pytest
+    from agent import claim_reader as cr
+    body = '{"claim": null}'
+    for raw in ("Here it is:\n```json\n" + body + "\n```",
+                "```json\n" + body + "\n```\n```json\n" + body + "\n```",
+                "```json\n" + body,
+                "```json\n" + body + "\n``` trailing"):
+        with pytest.raises(ValueError):
+            cr._parse(raw)
