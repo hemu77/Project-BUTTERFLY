@@ -141,7 +141,7 @@ def test_page_is_offline_and_has_the_sections():
     for ref in re.findall(r'(?:src|href)="((?!https?:|#|data:)[^"]+)"', html):
         assert (DEMO / ref.split("?")[0]).exists(), ref
     assert "Design process: google-gemini/demolab gemini-frontend-design skill (Apache-2.0)" in html
-    assert "Sai Hemanth Kilaru" in html and "https://github.com/hemu77/Project-BUTTERFLY" in html
+    assert "Butterfly by hemu77" in html and "https://github.com/hemu77/Project-BUTTERFLY" in html
 
 
 def test_film_mode_is_offline_and_fits_ninety_seconds():

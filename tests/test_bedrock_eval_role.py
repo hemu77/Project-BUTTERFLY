@@ -93,7 +93,7 @@ def env(tmp_path):
     (bindir / "evalpy").chmod(0o755)
     state.write_text(json.dumps({
         "calls": [], "acct": ACCT, "roles": {}, "sso_role": SSO_ROLE, "sso_arn": SSO_ARN,
-        "caller": f"arn:aws:sts::{ACCT}:assumed-role/{SSO_ROLE}/skilaru",
+        "caller": f"arn:aws:sts::{ACCT}:assumed-role/{SSO_ROLE}/operator",
         "assumed_arn": f"arn:aws:sts::{ACCT}:assumed-role/butterfly-bedrock-eval/bf-eval",
         "profile": {"inferenceProfileArn": PROFILE_ARN, "models": [{"modelArn": m} for m in MODELS]},
     }))

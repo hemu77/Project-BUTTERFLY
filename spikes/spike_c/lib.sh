@@ -14,8 +14,8 @@ TAG_KEY="butterfly-spike"
 TAG_VAL="c"
 
 # Facts about this Organization. The scripts refuse to run anywhere else.
-EXPECTED_MGMT_ACCOUNT="881490115211"
-EXPECTED_ORG_ID="o-a19qrrqao2"
+EXPECTED_MGMT_ACCOUNT="999988887777"
+EXPECTED_ORG_ID="o-exampleorg1"
 
 # Member accounts (names are fixed; the e-mail addresses are a human decision, see README).
 TOOLING_NAME="butterfly-tooling"

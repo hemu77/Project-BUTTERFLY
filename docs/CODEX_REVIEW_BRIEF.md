@@ -50,7 +50,7 @@ Style and naming are out of scope unless they cause one of the above.
 - `FAILURES.md` is append-only: add a row per real defect, never rewrite old rows.
 - Do not change a fixed decision in `AGENTS.md`. Do not silently change the Lambda NEEDS-TWO
   decision; if you disagree with it, say so in the PR text instead.
-- Commit author and committer: `Kilaru sai hemanth <102619125+hemu77@users.noreply.github.com>`.
+- Commit author and committer: the repository owner (`hemu77`).
   No Co-Authored-By or session trailer lines.
 - PR description: a table of findings (severity, file:line, what was wrong, how fixed, test name),
   then the findings you chose not to fix and why, then the full-suite result.

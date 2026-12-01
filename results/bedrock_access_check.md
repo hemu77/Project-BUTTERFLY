@@ -1,6 +1,6 @@
 # Bedrock model access check (transcribed tool output)
 
-Run by the operator's assistant through the AWS API as `AdministratorAccess/skilaru` on 2026-11-25,
+Run by the operator's assistant through the AWS API as `AdministratorAccess/operator` on 2026-11-25,
 `bedrock:GetFoundationModelAvailability`, region us-east-1. Values copied from the API responses.
 
 | Model ID | agreementAvailability | authorizationStatus | entitlementAvailability |
