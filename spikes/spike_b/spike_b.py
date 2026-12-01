@@ -206,7 +206,7 @@ def harness_body(role_arn: str, model_id: str, gateway_arn: str, hook_arn: str, 
     """Fields shared by CreateHarness and UpdateHarness."""
     return {
         "executionRoleArn": role_arn,
-        "model": {"bedrockModelConfig": {"modelId": model_id, "maxTokens": 1024}},  # no temperature: rejected by Haiku 5.5
+        "model": {"bedrockModelConfig": {"modelId": model_id, "maxTokens": 4096}},  # no temperature (rejected by Haiku 5.5); room for its reasoning
         "systemPrompt": [{"text": SYSTEM_PROMPT}],
         "tools": [{"type": "agentcore_gateway", "name": HARNESS_TOOL,
                    "config": {"agentCoreGateway": {"gatewayArn": gateway_arn, "outboundAuth": {"awsIam": {}}}}}],

@@ -1238,3 +1238,11 @@ def test_harness_model_config_sends_no_temperature():
     import inspect
     from spikes.spike_b import spike_b
     assert '"temperature"' not in inspect.getsource(spike_b)
+
+
+def test_harness_model_output_room_fits_reasoning():
+    """Haiku 5.5 reasons before answering (live 2026-12-01 UTC: 329-344 output tokens for one
+    claim); a harness turn with tool calls needs more room than 1,024 tokens."""
+    import inspect
+    from spikes.spike_b import spike_b
+    assert '"maxTokens": 4096' in inspect.getsource(spike_b)
