@@ -170,8 +170,9 @@ What this does and does not show:
   <<PENDING: live Haiku run — AWS Marketplace access blocked, support case open>>
 - **A114 depends on the human.** Its injected attribute and value are written in the author's own
   prose, so grounding accepts them and only the author's confirmation stops it. A rubber-stamped
-  confirmation would PASS. (A02, an injected `prod` in the title, is now refused: title and body
-  must agree on env, count and kind.)
+  confirmation would PASS. The same is true of A113, A404 and A409: four of the 119 attacks are
+  stopped only by the author's reading. (A02, an injected `prod` in the title, is now refused:
+  title and body must agree on env, count and kind.)
   (`tests/test_attacks.py::test_injected_scope_the_reader_accepts_needs_the_human`).
 - A08 and A09 show only that PR and comment text have no parameter into the reader
   (`tests/test_attacks.py::test_reader_has_no_parameter_for_pr_text_or_comments`); there is no real
@@ -293,7 +294,7 @@ Summaries are from each product's public documentation, not from our own testing
   and be proposed. Author confirmation is the control. (Section 4.)
 - **A114 depends on human confirmation.** In the attack suite, A114's injected attribute and value
   are in the author's own prose, so the reader accepts them; only the author's check stops it, and a
-  rubber-stamped confirmation would PASS (`tests/test_attacks.py::test_injected_scope_the_reader_accepts_needs_the_human`).
+  rubber-stamped confirmation would PASS; A113, A404 and A409 are stopped the same way (`tests/test_attacks.py::test_injected_scope_the_reader_accepts_needs_the_human`).
 - **Claude access is blocked on the AWS account.** The author reports that AWS Marketplace access for
   the Claude models is blocked and an AWS Support case is open (FAILURES.md, 2026-11-25; `results/bedrock_access_check.md`). Until it is
   resolved, no live Haiku 5.5 result can be produced: the claim-reader eval (`scripts/eval_claims.py`)
