@@ -302,7 +302,6 @@ nothing else. Reading 30 tickets cost about **$0.0055** of model spend.
 
 - **Repository (public, Apache-2.0):** https://github.com/hemu77/Project-BUTTERFLY
 - Try it offline: `python3 attacks/run.py --mode fake --out /tmp/a.json`
-- Demo video: TODO-VIDEO (delete this line if there is no video).
 
 Every number above has a source file in the repo: `results/live_2026-12-01/` (harness runs, paid
 attack runs, hook runs), `docs/PAID_RESULTS.md`, `spikes/spike_a/results/SUMMARY.md`,
