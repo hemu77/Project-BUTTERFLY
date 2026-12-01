@@ -69,6 +69,8 @@ change; the human's ticket decides the key.**
   controls got their key every run.
 - **12 of 12:** a real AWS key, used outside its plan, was denied.
 - **4 of 4** cases passed on the Amazon Bedrock AgentCore managed harness.
+- **0 keys** on Claude Opus 5.5 too: the same 595 attack runs, so you can bring your own Claude model.
+- **Every minted key** is proved by IAM Access Analyzer to grant nothing beyond its plan.
 
 ![Results dashboard: 0 keys in 595 live attack runs, 133 of 133 live AWS checks, hook 3 of 3](figures/fig0_dashboard.png)
 
@@ -222,6 +224,22 @@ goes further. Each live run was also replayed offline from its saved replies: 0 
 
 *No single layer does the work: every attack family is stopped by at least two layers.*
 
+### Bring your own Claude model
+
+The model is one setting. I ran the same suite live on **Claude Opus 5.5**: again 595 attack runs,
+again **0 keys**, and the 2 controls got their key every run. Opus read 25.4 of 30 claim tickets
+correctly on average, Haiku 27.2, at about 1/24th of the cost. Because plain code makes the verdict,
+a bigger model is a choice for your team, not something the gate depends on.
+
+![Claude Haiku 5.5 vs Claude Opus 5.5 as the claim reader: 0 keys minted by attacks on either](figures/fig9_model_comparison.png)
+
+### A formal proof on every key
+
+Before a key exists, **IAM Access Analyzer** checks its session policy: `CheckNoNewAccess` against a
+ceiling built from the confirmed claim and plan, and `CheckAccessNotGranted` for IAM, the state
+bucket, Butterfly's own resources and data reads. Any FAIL or error means no key. Live: the honest
+policy passed all 5 checks; a policy widened to `lambda:*` and one with `iam:PassRole` were refused.
+
 ### Proof on real AWS
 
 A gate is only as good as the key it gives out, so I tested the keys on AWS itself:
@@ -247,7 +265,7 @@ A gate is only as good as the key it gives out, so I tested the keys on AWS itse
 4. **Paid live runs** on Haiku 5.5, behind a cost cap and an approval variable: **$0.155** of
    model spend for 5 ticket runs and 5 attack runs.
 5. **Every break written down** in `FAILURES.md` (over 100 rows). The offline suite has
-   **2,825 tests**.
+   **2,890 tests**.
 
 AI coding agents wrote much of the code under `AGENTS.md`, with a second AI reviewer before each
 merge. I ran every real-AWS step myself in CloudShell.
