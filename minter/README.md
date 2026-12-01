@@ -8,6 +8,7 @@ See PLAN.md (WP5) for what belongs here.
 | `action_map.py` | exact mutating and read actions per supported Terraform type |
 | `ledger.py` | hash-chained dogfood log (S3 Object Lock) and single-use mint ledger |
 | `runner.py` | saved-plan gate and local single-use authorization store |
+| `formal_check.py` | IAM Access Analyzer custom policy checks on every policy before a key |
 
 ## Policy preview CLI
 ```
@@ -47,6 +48,54 @@ runner instances and restarts. It retains consumed confirmations.
 The offline tests use in-process credential and apply doubles. Connecting a real credential issuer,
 Terraform apply, ticket service, or hosted authorization storage is pending. Spike A shell issuance
 and apply paths are disabled pending those integrations.
+
+## Formal check with IAM Access Analyzer (`formal_check.py`)
+Every policy is checked by IAM Access Analyzer before an authorization exists, so before any key.
+`Runner(formal_check=...)` calls it in `authorize` on the exact serialized policy, after a PASS verdict and
+before the PASS dogfood entry. `apply` re-derives the policy, and the authorization binding includes the
+policy digest, so the issued policy is the checked one. `apply` does not check again (it would double the
+cost). `spikes/spike_a/gate.py` turns it on by default (`AA_CHECK_DEFAULT_ON`). `--no-aa-check` skips it,
+prints a warning and records `aa_check: off`. It uses the caller's identity, never a minted key.
+
+| Call | Parameters (botocore service model, accessanalyzer) | Must be |
+|---|---|---|
+| `CheckNoNewAccess` | `newPolicyDocument` = the policy, `existingPolicyDocument` = the ceiling, `policyType=IDENTITY_POLICY` | PASS |
+| `CheckAccessNotGranted:iam` | `access=[{actions: iam:* + the escalation actions spelled out, sts:AssumeRole}]` | PASS |
+| `CheckAccessNotGranted:state-bucket` | `access=[{resources: the state bucket and /*}]` (any action) | PASS |
+| `CheckAccessNotGranted:butterfly-resources` | `access=[{resources: butterfly_arn_patterns, the target's butterfly_arns, the dogfood bucket, the minter principal}]` | PASS |
+| `CheckAccessNotGranted:data-reads` | `access=[{actions: s3:GetObject(Version), dynamodb:GetItem/BatchGetItem/Query/Scan/PartiQLSelect/GetRecords, secretsmanager:GetSecretValue, kms:Decrypt, ssm:GetParameter(s/ByPath), kinesis:GetRecords, logs reads, lambda:GetFunction}]` | PASS |
+
+The ceiling is built independently of the builder, from the confirmed claim and the EffectSet. It holds
+only the plan's exact ARNs (the same per-type ARN check as the builder). For each ARN it allows the type's
+reads plus the mutating actions of the claim's kind: the delete action, or for an update the actions of
+the attributes the claim names (`UPDATE_ATTRIBUTE_ACTIONS`). It has no Condition and no Deny. Reads with
+no resource-level support keep their own `"*"` statement. A plan change whose type or action differs from
+the claim, a bad ARN, more resources than `max_count`, an unconfirmed claim or an unmapped attribute means
+no ceiling: refused with no call.
+
+API limits from the service model: `access` holds at most 1 entry. Each entry holds at most 100 actions
+and 100 resources, and each resource is at most 2,048 characters. Groups above that are split into more
+calls. A protected ARN with a wildcard outside its resource ID is refused, not sent (API_Access).
+
+Fail closed: FAIL, any service error (ThrottlingException after botocore's 3 standard attempts,
+AccessDenied, Validation, InternalServer...), any exception, or a reply whose `result` is not exactly
+`PASS`/`FAIL` (or whose `reasons` are malformed) raises `FormalCheckFailed`. The runner refuses with
+`formal policy check failed` (gate exit 10), logs UNKNOWN in the dogfood log and creates no
+authorization. The checks stop at the first non-PASS. Records go to `Runner.last_aa_checks`, the gate's
+run record and the MintRecord contract field `aa_checks: [{check, result, reasons}]`. `result` is PASS,
+FAIL or ERROR. An ERROR's reason is the AWS error code or exception class, never its message.
+
+Cost: $0.0020 per call (https://aws.amazon.com/iam/access-analyzer/pricing/), so 5 calls ($0.01) per
+passing mint. IAM: the minter needs `access-analyzer:CheckNoNewAccess` and
+`access-analyzer:CheckAccessNotGranted` on `"*"` (read-only, no resource types). This is the
+`FormalPolicyChecks` statement in `infra/modules/iam_workload` `minter_identity`, and it needs the
+author's approval before `terraform apply`. In Spike A, `gate.py` calls with the operator's own identity.
+
+Not yet run live (`spikes/spike_aa/`). Open points the live run settles:
+- whether the service accepts `iam:*` in `actions`. The API reference allows "any strings that can be used
+  as an action in an IAM policy". If it does not, every mint refuses until the list is changed.
+- whether a `"*"` read (security groups) gives a false FAIL on the resource checks. A false FAIL refuses;
+  it is never a mint.
 
 ## Decisions
 - `lambda:GetFunction` is denied in every minted key, the plan role and the developer role (code
