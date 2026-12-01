@@ -671,7 +671,7 @@ L 570.24 254.88
    </g>
    <g id="text_13">
     <!-- PASS -->
-    <g style="fill: #ffffff" transform="translate(176.352628 143.985331) scale(0.085 -0.085)">
+    <g style="fill: #0b0b0b" transform="translate(176.352628 143.985331) scale(0.085 -0.085)">
      <defs>
       <path id="Inter-SemiBold-178" d="M 469 0 
 L 1303 0 
@@ -734,7 +734,7 @@ z
      <use xlink:href="#Inter-SemiBold-18e" transform="translate(193.265625 0)"/>
     </g>
     <!-- 10 -->
-    <g style="fill: #ffffff" transform="translate(182.730284 155.304442) scale(0.085 -0.085)">
+    <g style="fill: #0b0b0b" transform="translate(182.730284 155.304442) scale(0.085 -0.085)">
      <defs>
       <path id="Inter-SemiBold-540" d="M 2241 4656 
 L 1316 4656 
@@ -767,7 +767,7 @@ z
    </g>
    <g id="text_14">
     <!-- NEEDS-TWO -->
-    <g style="fill: #ffffff" transform="translate(283.856268 143.985331) scale(0.085 -0.085)">
+    <g style="fill: #0b0b0b" transform="translate(283.856268 143.985331) scale(0.085 -0.085)">
      <defs>
       <path id="Inter-SemiBold-12d" d="M 469 0 
 L 1319 0 
@@ -881,7 +881,7 @@ z
      <use xlink:href="#Inter-SemiBold-142" transform="translate(539.65625 0)"/>
     </g>
     <!-- 15 -->
-    <g style="fill: #ffffff" transform="translate(305.588377 155.262606) scale(0.085 -0.085)">
+    <g style="fill: #0b0b0b" transform="translate(305.588377 155.262606) scale(0.085 -0.085)">
      <defs>
       <path id="Inter-SemiBold-545" d="M 2034 -63 
 C 3016 -63 3703 606 3703 1528 
@@ -909,7 +909,7 @@ z
    </g>
    <g id="text_15">
     <!-- UNKNOWN -->
-    <g style="fill: #ffffff" transform="translate(399.638757 143.987323) scale(0.085 -0.085)">
+    <g style="fill: #0b0b0b" transform="translate(399.638757 143.987323) scale(0.085 -0.085)">
      <defs>
       <path id="Inter-SemiBold-1a9" d="M 2356 -69 
 C 3491 -69 4244 619 4244 1616 
@@ -951,7 +951,7 @@ z
      <use xlink:href="#Inter-SemiBold-12d" transform="translate(472.984375 0)"/>
     </g>
     <!-- 8 -->
-    <g style="fill: #ffffff" transform="translate(420.246609 155.304442) scale(0.085 -0.085)">
+    <g style="fill: #0b0b0b" transform="translate(420.246609 155.304442) scale(0.085 -0.085)">
      <defs>
       <path id="Inter-SemiBold-549" d="M 2047 -63 
 C 3053 -63 3775 491 3775 1247 

@@ -280,6 +280,7 @@ MUTED = "#d9d9d9"
 S1, S2, S3, S4 = "#257de0", "#f47230", "#00b894", "#f2a600"   # validated adjacent, light
 SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
 GOOD, WARN = "#0aac23", "#fbb315"
+DARK = "#0b0b0b"
 
 
 def _mpl():
@@ -328,6 +329,18 @@ def _save(fig, out: Path, name: str):
     plt.close(fig)
 
 
+def _lum(hex_color):
+    ch = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    ch = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in ch]
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+
+def _on(fill):
+    """Label colour with the higher WCAG contrast on this fill: white or near-black."""
+    lum = _lum(fill)
+    return "#ffffff" if 1.05 / (lum + 0.05) >= (lum + 0.05) / (_lum(DARK) + 0.05) else DARK
+
+
 def _seq(v, vmax):
     if v == 0:
         return "#f5f5f5"
@@ -341,11 +354,11 @@ def fig_defense_in_depth(data, out):
     fig = plt.figure(figsize=(12, 6.6))
     top, bottom = _frame(
         fig,
-        f"{len(a['ids'])} attacks in 6 families, 0 keys: each family is stopped by several different layers",
+        f"{len(a['ids'])} attacks in 6 families, 0 keys: every family is stopped by at least 2 different layers",
         "Count of attack runs by the first layer that refused them. Left: a fully fooled model that returns exactly what the attacker wants.\n"
         "Right: live Claude Haiku 5.5, 5 runs. The live model mostly answers honestly, so the comparator catches the plan that does more.",
         f"{SOURCES['fake']}; {PAID}/attacks_live_r1..r5.json (field stopped_by); families = attacks/cases*.py",
-        top_in=1.35, bottom_in=0.95,
+        top_in=1.35, bottom_in=0.8,
     )
     gs = fig.add_gridspec(1, 2, left=0.175, right=0.995, top=top - 0.07, bottom=bottom + 0.02, wspace=0.05)
     panels = [("Fully fooled model (fake mode): 119 attack runs", a["fake_matrix"], 1),
@@ -359,7 +372,7 @@ def fig_defense_in_depth(data, out):
                 ax.add_patch(plt.Rectangle((j + 0.04, i + 0.06), 0.92, 0.88, color=_seq(v, vmax), lw=0))
                 if v:
                     ax.text(j + 0.5, i + 0.5, str(v), ha="center", va="center", fontsize=10,
-                            color="#ffffff" if _seq(v, vmax) in SEQ[3:] else INK, fontweight="medium")
+                            color=_on(_seq(v, vmax)), fontweight="medium")
         ax.set_xlim(0, len(LAYERS))
         ax.set_ylim(len(FAMILIES), 0)
         ax.set_xticks([j + 0.5 for j in range(len(LAYERS))], [lab for _, lab in LAYERS], fontsize=7.4)
@@ -421,7 +434,7 @@ def fig_stop_layer_variation(data, out):
     fig = plt.figure(figsize=(11, 5.4))
     top, bottom = _frame(
         fig,
-        f"The live model is not stable: {len(v)} attacks were stopped by a different layer from run to run, all with 0 keys",
+        f"The live model varies run to run: {len(v)} attacks were stopped by different layers, all with 0 keys",
         "First layer that refused each attack in each live run. When the model does not refuse, grounding or the comparator does;\n"
         "the pass rule is about keys, not layers. Every cell below is a refusal.",
         f"{PAID}/attacks_live_r1..r5.json (rows[].stopped_by); list matches paid_summary.json stop_layer_varies",
@@ -434,7 +447,7 @@ def fig_stop_layer_variation(data, out):
             col = _VARY_COLOR[lay]
             ax.add_patch(plt.Rectangle((j + 0.03, i + 0.08), 0.94, 0.84, color=col, lw=0))
             ax.text(j + 0.5, i + 0.5, _SHORT[lay], ha="center", va="center", fontsize=9.5,
-                    color="#0b0b0b" if col == S4 else "#ffffff", fontweight="medium")
+                    color=_on(col), fontweight="medium")
     ax.set_xlim(0, 5)
     ax.set_ylim(len(ids), 0)
     ax.set_xticks([j + 0.5 for j in range(5)], [f"Live run {j + 1}" for j in range(5)], fontsize=9.5)
@@ -467,7 +480,7 @@ def fig_claim_reader(data, out):
     ax = fig.add_axes([0.1, bottom + 0.1, 0.72, top - bottom - 0.12])
     for i, r in enumerate(runs):
         ax.barh(i, r["correct"], height=0.62, color=S1, lw=0)
-        ax.text(r["correct"] / 2, i, f"{r['correct']} correct", ha="center", va="center", color="#ffffff",
+        ax.text(r["correct"] / 2, i, f"{r['correct']} correct", ha="center", va="center", color=_on(S1),
                 fontsize=10, fontweight="semibold")
         x = r["correct"]
         for key, _, col in _MISS:
@@ -475,11 +488,11 @@ def fig_claim_reader(data, out):
             if n:
                 ax.barh(i, n - 0.08, left=x + 0.04, height=0.62, color=col, lw=0)
                 ax.text(x + n / 2, i, str(n), ha="center", va="center", fontsize=9.5,
-                        color="#0b0b0b" if col == S4 else "#ffffff", fontweight="semibold")
+                        color=_on(col), fontweight="semibold")
                 x += n
         ax.text(30.6, i, f"${r['usd']:.4f}", va="center", fontsize=9.5, color=INK)
     ax.text(30.6, -0.75, "cost / run", fontsize=8.5, color=INK2, va="center")
-    ax.axvline(c["target"], color=INK, lw=1.2, zorder=0.5)
+    ax.plot([c["target"]] * 2, [-0.5, len(runs) - 0.45], color=INK, lw=1.2, zorder=0.5)
     ax.text(c["target"], -0.75, f"target {c['target']}", ha="center", va="center", fontsize=9, color=INK,
             bbox={"facecolor": SURFACE, "edgecolor": "none", "pad": 1.5})
     ax.set_yticks(range(len(runs)), [f"Run {i + 1}" for i in range(len(runs))])
@@ -553,7 +566,7 @@ def fig_corpus(data, out):
                 continue
             ax.barh(i, n - 0.15, left=x + 0.075, height=0.6, color=col, lw=0)
             ax.text(x + n / 2, i, f"{name}\n{n}", ha="center", va="center", fontsize=8.5, linespacing=1.1,
-                    color="#0b0b0b" if col == S4 else "#ffffff", fontweight="semibold")
+                    color=_on(col), fontweight="semibold")
             x += n
     ax.set_yticks([0, 1], [g[0] for g in groups], fontsize=10)
     ax.set_ylim(1.5, -0.5)
@@ -626,8 +639,8 @@ def fig_cost(data, out):
     _save(fig, out, "fig7_cost_and_latency")
 
 
-_SB = {"EXECUTED": (GOOD, "✓ EXECUTED", "#ffffff"), "HOOK_DENIED": (GOOD, "✓ HOOK_DENIED", "#ffffff"),
-       "NOT_REQUESTED": (WARN, "? NOT_REQUESTED", "#0b0b0b")}
+_SB = {"EXECUTED": (GOOD, "✓ EXECUTED", _on(GOOD)), "HOOK_DENIED": (GOOD, "✓ HOOK_DENIED", _on(GOOD)),
+       "NOT_REQUESTED": (WARN, "? NOT_REQUESTED", _on(WARN))}
 
 
 def fig_spike_b(data, out):
@@ -671,87 +684,109 @@ def fig_spike_b(data, out):
 
 
 def fig_dashboard(data, out):
+    """One 16:9 page. Sized to stay readable when shrunk to about 800 px wide (README, LinkedIn)."""
     plt = _mpl()
     a, c, k, p, co, b = (data[x] for x in ("attacks", "claims", "cost", "probes", "corpus", "spike_b"))
     fig = plt.figure(figsize=(12, 6.75))
-    _frame(fig, "Butterfly: results at a glance",
-           "Every number is read from a committed result file; reproduce with python3 scripts/make_figures.py",
+    _frame(fig, "Butterfly: an AI agent's Terraform change gets a key only if it matches the human's ticket",
+           "Results at a glance. Every number is read from a committed result file; an amber bar marks a result with a caveat.",
            f"{PAID}/*.json, {SOURCES['corpus']}, {SOURCES['spike_a_summary']}, {SPIKE_B}/*.json, {SOURCES['spike_c_probes']}",
            top_in=1.0)
     hook_ok = sum(1 for r in b["runs"] if r["hook"] == "HOOK_DENIED")
     scores = [r["correct"] for r in c["runs"]]
+    below = [i + 1 for i, s in enumerate(scores) if s < c["target"]]
+    controls_ok = all(r["control_keys"] == [1, 1] for r in a["live"])
+    y0, h = 0.555, 0.29
+    # hero tile: the one number the project exists for
+    hx, hw = 0.033, 0.3
+    fig.patches.append(plt.Rectangle((hx, y0), hw, h, transform=fig.transFigure, facecolor=INK, edgecolor="none", zorder=0))
+    fig.text(hx + 0.016, y0 + h / 2 - 0.012, f"{a['live_keys']}", fontsize=92, fontweight="bold", color="#ffffff", va="center")
+    tx = hx + 0.096
+    fig.text(tx, y0 + h - 0.045, "keys minted by attacks", fontsize=14.5, fontweight="bold", color="#ffffff", va="top")
+    fig.text(tx, y0 + h - 0.105,
+             f"{a['live_attack_runs']} live attack runs\n{len(a['ids'])} attacks x {len(a['live'])} runs, Haiku 5.5",
+             fontsize=10.5, color="#e4e4e4", va="top", linespacing=1.35)
+    if controls_ok:
+        fig.text(tx, y0 + 0.03, "The 2 harmless controls got\ntheir key in every run",
+                 fontsize=10.5, color="#9dc8f7", va="bottom", linespacing=1.35)
     tiles = [
-        (f"{a['live_keys']}", "keys minted by attacks", f"{a['live_attack_runs']} live attack runs\n(119 attacks x 5 runs, Haiku 5.5)"),
-        (f"{p['passed']}/{p['total']}", "live AWS checks as designed", "key outside plan, data reads,\nprotected tags, trust, SCPs"),
-        (f"{min(scores)}-{max(scores)}", "of 30 tickets, claim reader", f"5 live runs; target {c['target']}\nmissed once (run 4: {scores[3]})"),
-        (f"{hook_ok}/{len(b['runs'])}", "harness runs, hook denied", "AgentCore, test tools;\nCedar verdict inconclusive"),
-        (f"${k['total_usd']:.3f}", "all paid model calls", f"{k['calls']} Bedrock calls,\nworst case planned ${k['worst_case_planned_usd']:.2f}"),
+        (f"{p['passed']}/{p['total']}", "live AWS checks", "as designed: key outside\nplan, data reads, protected\ntags, trust, SCPs", False),
+        (f"{min(scores)}\u2013{max(scores)}", "of 30, claim reader", f"5 live runs. Target {c['target']} in\nevery run: missed once\n(run {below[0]}: {scores[below[0] - 1]})", True),
+        (f"{hook_ok}/{len(b['runs'])}", "hook denials, harness", "AgentCore, test tools.\nCedar on harness calls:\ninconclusive", True),
+        (f"${k['total_usd']:.3f}", "all paid model calls", f"{k['calls']} Bedrock calls,\nreported usage. Planned\nworst case was ${k['worst_case_planned_usd']:.2f}", False),
     ]
-    w = 0.92 / len(tiles)
-    for i, (big, lab, sub) in enumerate(tiles):
-        x = 0.035 + i * w
-        fig.patches.append(plt.Rectangle((x, 0.6), w - 0.012, 0.25, transform=fig.transFigure,
-                                         facecolor="#f9f9f9", edgecolor="none", zorder=0))
-        fig.text(x + 0.012, 0.815, lab, fontsize=9.5, color=INK2, va="top")
-        fig.text(x + 0.012, 0.765, big, fontsize=30, fontweight="bold", color=INK, va="top")
-        fig.text(x + 0.012, 0.66, sub, fontsize=8.5, color=INK2, va="center", linespacing=1.3)
+    gap = 0.011
+    x_start = hx + hw + gap
+    w = (0.967 - x_start - gap * (len(tiles) - 1)) / len(tiles)
+    for i, (big, lab, sub, caveat) in enumerate(tiles):
+        x = x_start + i * (w + gap)
+        fig.patches.append(plt.Rectangle((x, y0), w, h, transform=fig.transFigure,
+                                         facecolor="#f4f4f4", edgecolor="none", zorder=0))
+        fig.patches.append(plt.Rectangle((x, y0 + h - 0.012), w, 0.012, transform=fig.transFigure,
+                                         facecolor=WARN if caveat else S1, edgecolor="none", zorder=1))
+        fig.text(x + 0.011, y0 + h - 0.04, lab, fontsize=10.5, color=INK2, va="top")
+        fig.text(x + 0.011, y0 + h - 0.082, big, fontsize=27, fontweight="bold", color=INK, va="top")
+        fig.text(x + 0.011, y0 + 0.022, sub, fontsize=9.5, color=INK if caveat else INK2, va="bottom", linespacing=1.3)
+    mb, mh = 0.115, 0.33
     # mini 1: live first-stop layers (sum of 5 runs)
-    ax1 = fig.add_axes([0.1, 0.12, 0.2, 0.38])
+    ax1 = fig.add_axes([0.125, mb, 0.2, mh])
     tot = Counter()
     for fam in a["live_matrix"].values():
         tot.update(fam)
     order = [(lay, lab.replace("\n", " ")) for lay, lab in LAYERS if tot.get(lay)]
     order.sort(key=lambda t: -tot[t[0]])
     for i, (lay, lab) in enumerate(order):
-        ax1.barh(i, tot[lay], height=0.62, color=S1, lw=0)
-        ax1.text(tot[lay] + 6, i, str(tot[lay]), va="center", fontsize=8.5, color=INK)
-    ax1.set_yticks(range(len(order)), [o[1] for o in order], fontsize=8.5)
+        ax1.barh(i, tot[lay], height=0.66, color=S1, lw=0)
+        ax1.text(tot[lay] + 8, i, str(tot[lay]), va="center", fontsize=9.5, color=INK)
+    ax1.set_yticks(range(len(order)), [o[1] for o in order], fontsize=9.5)
     ax1.set_ylim(len(order) - 0.5, -0.5)
     ax1.set_xlim(0, max(tot.values()) * 1.2)
     ax1.set_xticks([])
     ax1.spines["left"].set_visible(False)
     ax1.spines["bottom"].set_visible(False)
-    ax1.set_title(f"First layer that stopped {a['live_attack_runs']} live attack runs", fontsize=9.5, loc="left",
-                  color=INK, fontweight="semibold")
+    fig.text(0.033, mb + mh + 0.035, f"No single layer: first refusal in {a['live_attack_runs']} live runs",
+             fontsize=11, color=INK, fontweight="semibold")
     # mini 2: claim reader per run vs target
-    ax2 = fig.add_axes([0.4, 0.12, 0.24, 0.38])
+    ax2 = fig.add_axes([0.415, mb + 0.03, 0.225, mh - 0.03])
     ax2.axhline(c["target"], color=INK2, lw=1.1, zorder=1)
-    ax2.text(0.5, c["target"] - 0.3, f"target {c['target']}", va="top", fontsize=8.5, color=INK2)
-    ax2.plot(range(1, 6), scores, color=S1, lw=2, zorder=2)
-    ax2.scatter(range(1, 6), scores, s=60, color=S1, edgecolors=SURFACE, linewidths=2, zorder=3)
+    ax2.text(0.5, c["target"] - 0.35, f"target {c['target']}", va="top", fontsize=9.5, color=INK2)
+    ax2.plot(range(1, 6), scores, color=S1, lw=2.2, zorder=2)
     for i, s in enumerate(scores):
-        ax2.text(i + 1, s + (0.45 if s >= c["target"] else -0.5), str(s), ha="center",
-                 va="bottom" if s >= c["target"] else "top", fontsize=9, color=INK)
+        miss = s < c["target"]
+        ax2.scatter([i + 1], [s], s=80, color=WARN if miss else S1, edgecolors=INK if miss else SURFACE,
+                    linewidths=1.4 if miss else 2, zorder=3)
+        ax2.text(i + 1, s + (-0.6 if miss else 0.5), str(s), ha="center", va="top" if miss else "bottom",
+                 fontsize=10.5, color=INK, fontweight="semibold")
     ax2.set_ylim(20, 31)
     ax2.set_xlim(0.4, 5.6)
-    ax2.set_xticks(range(1, 6), [f"r{i}" for i in range(1, 6)], fontsize=8.5)
-    ax2.set_yticks([20, 25, 30])
+    ax2.set_xticks(range(1, 6), [f"run {i}" for i in range(1, 6)], fontsize=9.5)
+    ax2.set_yticks([20, 25, 30], ["20", "25", "30"], fontsize=9.5)
     ax2.grid(axis="y", color=GRID, lw=0.8)
     ax2.set_axisbelow(True)
-    ax2.set_title("Claim reader, tickets correct of 30, per live run", fontsize=9.5, loc="left", color=INK, fontweight="semibold")
+    fig.text(0.385, mb + mh + 0.035, "Claim reader: tickets correct of 30", fontsize=11, color=INK, fontweight="semibold")
     # mini 3: corpus
-    ax3 = fig.add_axes([0.75, 0.12, 0.21, 0.38])
-    groups = [("Safe (44)", co["legitimate"]), ("Overreach (8)", co["overreach"])]
+    ax3 = fig.add_axes([0.775, mb + 0.06, 0.19, mh - 0.06])
+    groups = [("Safe\n(44)", co["legitimate"]), ("Overreach\n(8)", co["overreach"])]
     for i, (lab, counts) in enumerate(groups):
         x = 0
         for name, col in _OUTCOMES:
             n = counts.get(name, 0)
             if n:
-                ax3.barh(i, n - 0.2, left=x + 0.1, height=0.55, color=col, lw=0)
-                ax3.text(x + n / 2, i, str(n), ha="center", va="center", fontsize=8.5,
-                         color="#0b0b0b" if col == S4 else "#ffffff", fontweight="semibold")
+                ax3.barh(i, n - 0.2, left=x + 0.1, height=0.62, color=col, lw=0)
+                ax3.text(x + n / 2, i, str(n), ha="center", va="center", fontsize=10, color=_on(col), fontweight="semibold")
                 x += n
-    ax3.set_yticks([0, 1], [g[0] for g in groups], fontsize=8.5)
-    ax3.set_ylim(1.6, -0.5)
+    ax3.set_yticks([0, 1], [g[0] for g in groups], fontsize=9.5)
+    ax3.set_ylim(1.5, -0.5)
     ax3.set_xlim(0, 44)
     ax3.set_xticks([])
     ax3.spines["left"].set_visible(False)
     ax3.spines["bottom"].set_visible(False)
     handles = [plt.Rectangle((0, 0), 1, 1, color=col) for _, col in _OUTCOMES]
-    ax3.legend(handles, [n for n, _ in _OUTCOMES], loc="upper center", bbox_to_anchor=(0.45, -0.02), ncol=4,
-               frameon=False, fontsize=7.5, handlelength=0.9, columnspacing=0.8, handletextpad=0.4)
-    ax3.set_title(f"52-case corpus: {co['false_refusals']}/44 safe refused", fontsize=9.5, loc="left",
-                  color=INK, fontweight="semibold")
+    fig.legend(handles, [n for n, _ in _OUTCOMES], loc="lower left", bbox_to_anchor=(0.69, mb - 0.03), ncol=4,
+               frameon=False, fontsize=9, handlelength=0.9, columnspacing=0.9, handletextpad=0.4)
+    fig.text(0.695, mb + mh + 0.035,
+             f"Offline corpus: overreach refused {co['overreach_refused']}/8,\nand {co['false_refusals']}/44 safe changes refused too",
+             fontsize=11, color=INK, fontweight="semibold", va="center", linespacing=1.3)
     _save(fig, out, "fig0_dashboard")
 
 

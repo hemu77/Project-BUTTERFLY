@@ -95,6 +95,23 @@ def test_spike_b(data):
     assert b["direct_checks"]["cedar_tool_denied_at_gateway"] is True
 
 
+def test_committed_figures_exist():
+    names = ["fig0_dashboard", "fig1_defense_in_depth", "fig2_zero_keys_595_runs", "fig3_stop_layer_variation",
+             "fig4_claim_reader_live", "fig5_live_aws_checks", "fig6_corpus_verdicts", "fig7_cost_and_latency",
+             "fig8_agentcore_harness"]
+    assert len(mf.FIGURES) == len(names)
+    for n in names:
+        for ext in ("png", "svg"):
+            assert (mf.ROOT / "docs" / "figures" / f"{n}.{ext}").stat().st_size > 10_000
+
+
+def test_label_ink_has_contrast():
+    # every label drawn on a coloured fill reaches at least WCAG 4.5:1
+    for fill in [mf.S1, mf.S2, mf.S3, mf.S4, mf.GOOD, mf.WARN, mf.MUTED] + mf.SEQ:
+        hi, lo = sorted([mf._lum(fill), mf._lum(mf._on(fill))], reverse=True)
+        assert (hi + 0.05) / (lo + 0.05) >= 4.5, fill
+
+
 @pytest.mark.skipif(importlib.util.find_spec("matplotlib") is None, reason="matplotlib not installed")
 def test_render_smoke(data, tmp_path):
     mf.fig_spike_b(data, tmp_path)
