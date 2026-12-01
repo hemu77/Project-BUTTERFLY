@@ -31,7 +31,7 @@ Opening `demo/index.html` directly in a browser also works.
 
 ## Film mode (the launch video, rendered headless)
 
-`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of eight scenes, 1:43 in
+`film.html` (also `index.html?film=1`) is a scripted 1920x1080 sequence of ten scenes, 2:12 in
 total, built from the same `data.js`: an engineering walkthrough of the gate, step by step, with
 the real artefacts on screen (ticket, claim JSON, Terraform plan JSON, IAM session policy). Every
 frame is a pure function of (scene, time): no random values and no CSS transitions, so a still and
