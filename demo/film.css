@@ -33,12 +33,6 @@ body { font-family: var(--font); color: var(--fg-d); -webkit-font-smoothing: ant
 .src { position: absolute; left: 120px; bottom: 56px; font-size: 20px; color: var(--mut-d); font-family: var(--mono); }
 .light .src { color: var(--mut-l); }
 
-/* butterfly art */
-.art .d { fill: none; stroke: var(--fg-d); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.art .k, .art .an { stroke: var(--brass); }
-.art .tx { stroke: var(--mut-d); stroke-width: 2; }
-.art .hl { stroke: var(--brass); }
-.art .bd { stroke: var(--brass); stroke-width: 3.5; }
 
 /* problem */
 .inc { position: absolute; top: 470px; width: 520px; display: grid; gap: 18px; }
@@ -118,8 +112,9 @@ body { font-family: var(--font); color: var(--fg-d); -webkit-font-smoothing: ant
 .shot img { display: block; width: 100%; }
 
 /* aws */
-.stampbig { position: absolute; left: 120px; top: 230px; padding: 30px 56px 40px; border: 10px solid var(--fg-l); border-radius: 28px; }
-.stampbig .num { font-size: 260px; font-weight: 740; letter-spacing: -0.06em; line-height: .9; font-variant-numeric: tabular-nums; }
+.stampbig { position: absolute; left: 120px; top: 210px; padding: 0 0 34px; }
+.stampbig::after { content: ""; position: absolute; left: 6px; bottom: 0; height: 6px; width: calc(var(--u, 0) * 100%); background: var(--brass-l); border-radius: 3px; }
+.stampbig .num { font-size: 300px; font-weight: 740; letter-spacing: -0.06em; line-height: .9; font-variant-numeric: tabular-nums; }
 .stampbig .lab { font-size: 34px; font-weight: 640; letter-spacing: -0.02em; margin-top: 10px; }
 .mini { position: absolute; top: 760px; width: 380px; border-top: 2px solid var(--line-l); padding-top: 22px; }
 .mini .n { font-size: 76px; font-weight: 700; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -143,3 +138,36 @@ body { font-family: var(--font); color: var(--fg-d); -webkit-font-smoothing: ant
 
 /* close */
 .url { display: inline-block; font-size: 40px; font-weight: 650; background: var(--brass); color: #1A1204; padding: 18px 40px; border-radius: 999px; letter-spacing: -0.01em; }
+
+
+/* grain: a fixed, tiled noise texture over every scene (static, so frames stay deterministic) */
+.stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: .07; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch' seed='7'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"); }
+
+/* soft light */
+.bloom { position: absolute; left: 50%; top: 44%; width: 1500px; height: 900px; margin: -450px 0 0 -750px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(232, 176, 75, .16), rgba(232, 176, 75, .05) 55%, transparent); filter: blur(30px); }
+.bloom.drift { top: 70%; opacity: .9; }
+
+/* the mark (flat, from demo/assets/brand) and the wordmark */
+.markwrap { transform-origin: 50% 50%; will-change: transform; }
+.mark { display: block; width: 100%; height: 100%; overflow: visible; }
+.wordmark { font-size: 176px; font-weight: 600; letter-spacing: -0.045em; line-height: 1; color: var(--fg-d); }
+.maskline { display: inline-block; overflow: hidden; padding: 0 .04em .16em; vertical-align: top; }
+.maskline .w { will-change: transform; }
+.tagline { font-family: var(--mono); font-size: 30px; font-weight: 400; letter-spacing: -0.01em; color: var(--mut-d); }
+
+/* research cards: glass, used once */
+.cite { position: absolute; top: 330px; width: 400px; height: 450px; border-radius: 22px; padding: 30px 30px 28px; display: flex; flex-direction: column; gap: 14px;
+  background: linear-gradient(170deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .025)); backdrop-filter: blur(18px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .14), 0 40px 80px -40px rgba(0, 0, 0, .9); }
+.cite .meta { font-size: 18px; color: var(--brass); letter-spacing: .01em; }
+.cite .ti { font-size: 27px; line-height: 1.22; font-weight: 640; letter-spacing: -0.02em; color: var(--fg-d); }
+.cite .au { font-size: 18px; color: var(--mut-d); }
+.cite .tk { margin-top: auto; font-size: 22px; line-height: 1.38; color: var(--fg-d); padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .1); }
+
+/* strike-offs */
+.struck { font-size: 76px; font-weight: 640; letter-spacing: -0.045em; line-height: 1.1; color: var(--fg-l); }
+.struck .tx { position: relative; display: inline-block; }
+.struck .tx::after { content: ""; position: absolute; left: -6px; top: 54%; height: 7px; border-radius: 4px; width: calc(var(--s, 0) * (100% + 12px)); background: var(--stop-l); }
+.ticket mark.dead { background: linear-gradient(#7A1A0C, #7A1A0C) no-repeat 0 56% / calc(var(--s, 0) * 100%) 2.5px, rgba(255, 132, 113, .28); -webkit-box-decoration-break: clone; box-decoration-break: clone; color: #5B3A33; }

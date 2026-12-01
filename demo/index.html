@@ -7,7 +7,7 @@
 <meta name="description" content="Butterfly is a gate for AI-written Terraform on AWS. Plain code compares the plan with the human's ticket; only a match gets a 15-minute key scoped to that plan.">
 <meta name="color-scheme" content="dark light">
 <link rel="preload" href="assets/fonts/geist-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230A1518'/%3E%3Cpath d='M16 7v18' stroke='%23E8B04B' stroke-width='2'/%3E%3Crect x='5' y='9' width='9' height='7' rx='1.5' fill='none' stroke='%23E9EFEC' stroke-width='1.6'/%3E%3Ccircle cx='22' cy='12.5' r='4' fill='none' stroke='%23E8B04B' stroke-width='1.6'/%3E%3Cpath d='M18 20h7m-2 0v3' stroke='%23E8B04B' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 <script>if(/[?&]film=1/.test(location.search))location.replace('film.html'+location.search.replace(/([?&])film=1&?/,'$1').replace(/[?&]$/,''));document.documentElement.classList.add('js');if(/[?&]present=1/.test(location.search))document.documentElement.classList.add('present');</script>
 </head>
@@ -22,6 +22,7 @@
   <nav aria-label="Sections">
     <a href="#problem">Problem</a>
     <a href="#rule">How it works</a>
+    <a href="#research">Research</a>
     <a href="#walkthrough">Walkthrough</a>
     <a href="#attacks">Attacks</a>
     <a href="#agentcore">AgentCore</a>
@@ -144,6 +145,22 @@
       </button>
       <figcaption>Architecture, from <code>docs/architecture.png</code>. Click to zoom.</figcaption>
     </figure>
+  </div>
+</section>
+
+<!-- 3b. Research context -->
+<section id="research" class="sec dark" aria-labelledby="research-h">
+  <div class="wrap">
+    <div class="sec-head split">
+      <h2 id="research-h">A prompt is not a security boundary</h2>
+      <p>Research on prompt injection shows that text hidden in a model's input can steer it, and OWASP notes that no fool-proof prevention is known. The defences that hold up constrain the agent by design. Butterfly follows that idea for infrastructure: authority lives in plain code and scoped IAM, not in the model. The works below do not evaluate Butterfly.</p>
+    </div>
+    <ol class="refs">
+      <li><span class="meta mono">arXiv:2302.12173, 2023</span><a href="https://arxiv.org/abs/2302.12173">Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection</a><span class="au">Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten Holz, Mario Fritz</span><span class="tk">Instructions hidden in retrieved data can take over an LLM-integrated application.</span></li>
+      <li><span class="meta mono">OWASP GenAI Security Project, LLM01:2025</span><a href="https://genai.owasp.org/llmrisk/llm01-prompt-injection/">OWASP Top 10 for LLM Applications 2025: Prompt Injection</a><span class="au">OWASP GenAI Security Project</span><span class="tk">"It is unclear if there are fool-proof methods of prevention." Advises least privilege and human approval for privileged actions.</span></li>
+      <li><span class="meta mono">arXiv:2503.18813, 2025</span><a href="https://arxiv.org/abs/2503.18813">Defeating Prompt Injections by Design (CaMeL)</a><span class="au">Edoardo Debenedetti, Ilia Shumailov, Tianqi Fan, Jamie Hayes, Nicholas Carlini, Daniel Fabian, Christoph Kern, Chongyang Shi, Andreas Terzis, Florian Tram&egrave;r</span><span class="tk">Untrusted data must never change the program's control flow.</span></li>
+      <li><span class="meta mono">arXiv:2506.08837, 2025</span><a href="https://arxiv.org/abs/2506.08837">Design Patterns for Securing LLM Agents against Prompt Injections</a><span class="au">Luca Beurer-Kellner, Beat Buesser, Ana-Maria Cre&#355;u, Edoardo Debenedetti, Daniel Dobos, Daniel Fabian, Marc Fischer, David Froelicher, Kathrin Grosse, Daniel Naeff, Ezinwanne Ozoani, Andrew Paverd, Florian Tram&egrave;r, V&aacute;clav Volhejn</span><span class="tk">Design patterns that constrain what an agent can do, for provable resistance to prompt injection.</span></li>
+    </ol>
   </div>
 </section>
 

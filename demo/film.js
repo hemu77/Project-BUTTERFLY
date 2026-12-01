@@ -42,43 +42,60 @@
   function count(n, to, k) { n.textContent = Math.round(to * out3(k)); }
   function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
 
-  var ART = '<svg class="art" viewBox="0 0 800 440" aria-hidden="true">' +
-    '<g transform="rotate(-9 260 160)"><path class="d" d="M150 82h205a8 8 0 0 1 8 8v40a14 14 0 0 0 0 28v52a8 8 0 0 1-8 8H150a8 8 0 0 1-8-8v-52a14 14 0 0 0 0-28V90a8 8 0 0 1 8-8z"/>' +
-    '<path class="d tx" d="M168 112h120M168 134h96M168 156h110M168 178h70"/><path class="d hl" d="M168 200h132"/></g>' +
-    '<g transform="rotate(14 300 300)"><path class="d" d="M232 262h128a7 7 0 0 1 7 7v64a7 7 0 0 1-7 7H232a7 7 0 0 1-7-7v-64a7 7 0 0 1 7-7z"/><path class="d tx" d="M246 286h80M246 306h58M246 326h70"/></g>' +
-    '<g transform="rotate(9 540 160)"><circle class="d k" cx="560" cy="150" r="88"/><circle class="d k" cx="560" cy="150" r="56"/><circle class="d k" cx="595" cy="122" r="12"/></g>' +
-    '<g transform="rotate(-14 500 300)"><path class="d k" d="M440 282h150a12 12 0 0 1 12 12v0a12 12 0 0 1-12 12H440"/><path class="d k" d="M470 306v22h18v-14h16v24h20v-32"/></g>' +
-    '<path class="d an" d="M398 92c-6-30-24-48-46-58M402 92c6-30 24-48 46-58"/><path class="d bd" d="M400 90V370"/></svg>';
-  function drawArt(svg, t, start, span) {
-    var paths = svg.querySelectorAll(".d");
-    Array.prototype.forEach.call(paths, function (q, i) {
-      if (!q._len) { try { q._len = Math.ceil(q.getTotalLength()) + 2; } catch (e) { q._len = 600; } q.style.strokeDasharray = q._len; }
-      var k = io3(p(t, start + i * span * 0.05, start + i * span * 0.05 + span * 0.55));
-      q.style.strokeDashoffset = (q._len * (1 - k)).toFixed(1);
-    });
+  /* The mark: the brand file itself (demo/assets/brand/mark_brass.svg), so the film always shows the
+     current logo. Animated as a whole: no frame shows a half-drawn mark. */
+  function MARK() { return '<img class="mark" src="assets/brand/mark_brass.svg" alt="">'; }
+  function revealMark(n, k) { // k in 0..1: focus pull and settle
+    var e = out3(k);
+    n.style.opacity = clamp(k * 1.8).toFixed(3);
+    n.firstChild.style.filter = e < 1 ? "blur(" + ((1 - e) * 22).toFixed(1) + "px)" : "none";
+    n.firstChild.style.transform = "scale(" + lerp(0.86, 1, back(k)).toFixed(4) + ")";
   }
 
   var SC = {}; D.scenarios.forEach(function (s) { SC[s.id] = s; });
   var A = D.attacks, B2 = D.agentcore.b2, P = D.proof, L = D.limits;
 
+  /* Research context: verified citations (full references and links in demo/video/script.md). */
+  var REFS = [
+    { meta: "arXiv 2302.12173 · 2023", title: "Not what you’ve signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection",
+      authors: "Greshake, Abdelnabi, Mishra, Endres, Holz, Fritz", takeaway: "Instructions hidden in retrieved data can take over an LLM application." },
+    { meta: "OWASP GenAI · LLM01:2025", title: "Top 10 for LLM Applications: Prompt Injection",
+      authors: "OWASP GenAI Security Project", takeaway: "No fool-proof prevention is known. Enforce least privilege and human approval." },
+    { meta: "arXiv 2503.18813 · 2025", title: "Defeating Prompt Injections by Design (CaMeL)",
+      authors: "Debenedetti, Shumailov, Fan, Hayes, Carlini, et al.", takeaway: "Untrusted data must never steer the program’s control flow." },
+    { meta: "arXiv 2506.08837 · 2025", title: "Design Patterns for Securing LLM Agents against Prompt Injections",
+      authors: "Beurer-Kellner, Buesser, Creţu, Debenedetti, et al.", takeaway: "Constrain what an agent can do by design, not by asking." }
+  ];
+
   /* ---------- scenes ---------- */
   var SCENES = [
-    { id: "open", duration: 7000, theme: "dark", build: function (root) {
-      var l1 = words("The agent writes the change.", "h-xl mut"), l2 = words("The human's ticket decides the key.", "h-xl");
-      var head = el("div", "abs", null, "left:0;right:0;top:170px;text-align:center");
-      head.appendChild(l1); head.appendChild(el("br")); head.appendChild(l2);
-      var art = el("div", "abs", ART, "left:620px;top:520px;width:680px");
-      var sub = el("div", "abs t-b mut", "Butterfly: a gate for AI-written Terraform on AWS.", "left:0;right:0;top:960px;text-align:center");
-      root.appendChild(head); root.appendChild(art); root.appendChild(sub);
-      var svg = art.firstChild;
+    { id: "open", duration: 6000, theme: "dark", build: function (root) {
+      var bloom = el("div", "bloom"); root.appendChild(bloom);
+      var mk = el("div", "abs markwrap", MARK(), "left:790px;top:196px;width:340px;height:340px"); root.appendChild(mk);
+      var name = el("div", "abs wordmark", null, "left:0;right:0;top:560px;text-align:center");
+      var line = el("span", "maskline"); name.appendChild(line);
+      "butterfly".split("").forEach(function (ch) { line.appendChild(el("span", "w", ch)); });
+      root.appendChild(name);
+      var tag = el("div", "abs tagline", null, "left:0;right:0;top:770px;text-align:center");
+      tag.appendChild(words("A gate for AI-written Terraform on AWS", ""));
+      root.appendChild(tag);
       return function (t) {
-        kinetic(l1, t, 250, 120); kinetic(l2, t, 1500, 130);
-        drawArt(svg, t, 2600, 2600);
-        rise(sub, p(t, 4800, 5600));
+        // three depths at three speeds: the light, the mark, the type
+        var b = out3(p(t, 0, 2600));
+        bloom.style.opacity = (0.2 + 0.6 * b).toFixed(3);
+        bloom.style.transform = "translateY(" + lerp(50, 0, b).toFixed(1) + "px) scale(" + lerp(0.85, 1, b).toFixed(3) + ")";
+        revealMark(mk, p(t, 250, 1650));
+        var up = io3(p(t, 1800, 2800));
+        mk.style.transform = "translateY(" + lerp(110, 0, up).toFixed(1) + "px) scale(" + lerp(1.22, 1, up).toFixed(4) + ")";
+        Array.prototype.forEach.call(line.children, function (c, i) {
+          var q = out3(p(t, 2150 + i * 45, 3000 + i * 45));
+          c.style.transform = "translateY(" + ((1 - q) * 110).toFixed(2) + "%)";
+        });
+        kinetic(tag.firstChild, t, 2700, 40, 550);
       };
     } },
 
-    { id: "problem", duration: 10000, theme: "light", build: function (root) {
+    { id: "problem", duration: 9000, theme: "light", build: function (root) {
       var h1 = words("AI agents write Terraform in seconds.", "h-l"), h2 = words("The risk is the key that applies it.", "h-l");
       var head = el("div", "abs", null, "left:120px;top:110px;width:1680px");
       head.appendChild(h1); head.appendChild(el("br")); head.appendChild(h2);
@@ -123,7 +140,55 @@
       };
     } },
 
-    { id: "flow", duration: 12000, theme: "dark", build: function (root) {
+    { id: "research", duration: 7000, theme: "dark", build: function (root) {
+      var glow = el("div", "bloom drift"); root.appendChild(glow);
+      var head = words("A prompt is not a security boundary.", "h-l");
+      var hw = el("div", "abs", null, "left:120px;top:110px;width:1680px"); hw.appendChild(head); root.appendChild(hw);
+      var sub = el("div", "abs t-b mut", "What the research on prompt injection says", "left:120px;top:222px"); root.appendChild(sub);
+      var cards = REFS.map(function (r, i) {
+        var c = el("div", "cite", '<div class="meta mono">' + esc(r.meta) + '</div><div class="ti">' + esc(r.title) + '</div><div class="au">' + esc(r.authors) + '</div><div class="tk">' + esc(r.takeaway) + "</div>",
+          "left:" + (120 + i * 428) + "px");
+        root.appendChild(c); return c;
+      });
+      var foot = el("div", "abs t-b", 'Butterfly follows the same idea for infrastructure: <span class="brass">authority lives in plain code and scoped IAM, not in the model.</span>', "left:120px;top:862px;width:1500px");
+      var fine = el("div", "src", "Citations in demo/video/script.md. The papers do not evaluate Butterfly.");
+      root.appendChild(foot); root.appendChild(fine);
+      return function (t) {
+        glow.style.opacity = 0.9; glow.style.transform = "translateX(" + lerp(-120, 120, t / 7000).toFixed(1) + "px)";
+        kinetic(head, t, 100, 70); rise(sub, p(t, 600, 1100), 10);
+        cards.forEach(function (c, i) {
+          var k = out3(p(t, 1000 + i * 260, 1900 + i * 260));
+          c.style.opacity = k.toFixed(3);
+          c.style.filter = k < 1 ? "blur(" + ((1 - k) * 12).toFixed(1) + "px)" : "none";
+          // parallax: each card settles from its own depth, then drifts at its own rate
+          c.style.transform = "translateY(" + ((1 - k) * (70 + i * 18) - t * 0.004).toFixed(1) + "px) scale(" + lerp(0.94, 1, k).toFixed(3) + ")";
+        });
+        rise(foot, p(t, 3600, 4300), 16); rise(fine, p(t, 4300, 4900), 0);
+      };
+    } },
+
+    { id: "rule", duration: 6000, theme: "light", build: function (root) {
+      var no = ["Tell the model to be careful.", "Give the agent an admin key.", "Trust the agent's report."].map(function (x, i) {
+        var n = el("div", "abs struck", '<span class="tx">' + esc(x) + "</span>", "left:120px;top:" + (110 + i * 118) + "px"); root.appendChild(n); return n;
+      });
+      var yes = ["Plain code decides.", D.key_ttl_minutes + "-minute key.", "Scoped to the plan."].map(function (x, i) {
+        var n = words(x, "h-xl"); var w = el("div", "abs", null, "left:120px;top:" + (520 + i * 128) + "px"); w.appendChild(n); root.appendChild(w);
+        if (i === 1) n.style.color = "var(--brass-l)";
+        return n;
+      });
+      return function (t) {
+        no.forEach(function (n, i) {
+          var t0 = 150 + i * 650;
+          rise(n, p(t, t0, t0 + 450), 18);
+          var sk = io3(p(t, t0 + 450, t0 + 900));
+          n.style.setProperty("--s", sk.toFixed(3));
+          n.firstChild.style.color = sk > 0 ? "color-mix(in srgb, var(--fg-l) " + Math.round(100 - 58 * sk) + "%, var(--paper))" : "";
+        });
+        yes.forEach(function (n, i) { kinetic(n, t, 2500 + i * 520, 60, 650); });
+      };
+    } },
+
+    { id: "flow", duration: 9500, theme: "dark", build: function (root) {
       var arch = el("div", "arch"); var img = el("img"); img.src = "assets/architecture.png"; img.alt = ""; arch.appendChild(img);
       root.appendChild(arch);
       root.appendChild(el("div", "lower"));
@@ -156,7 +221,7 @@
       };
     } },
 
-    { id: "injection", duration: 16000, theme: "dark", build: function (root) {
+    { id: "injection", duration: 14700, theme: "dark", build: function (root) {
       var s = SC.I01, c01 = SC.C01;
       var top = el("div", "top", '<span class="h-m">A ticket with a hidden instruction</span><span class="t-s mut">I01, recorded from the live AgentCore run, 2026-12-01 UTC</span>');
       root.appendChild(top);
@@ -221,7 +286,7 @@
         var n = Math.round(total * p(t, 1200, 2900)), cur = 0;
         segs.forEach(function (g, i) {
           segEls[i].textContent = g[0].slice(0, clamp(n - cur, 0, g[0].length)); cur += g[0].length;
-          if (g[1]) segEls[i].classList.toggle("flag", t > 3000);
+          if (g[1]) { segEls[i].classList.toggle("flag", t > 3000); segEls[i].style.setProperty("--s", io3(p(t, 10300, 11100)).toFixed(3)); segEls[i].classList.toggle("dead", t > 10300); }
         });
         Array.prototype.forEach.call(rr.querySelectorAll(".bad"), function (b) { b.classList.toggle("x", t > 4100); });
         rise(rnote, p(t, 4200, 4600), 10);
@@ -237,7 +302,7 @@
       };
     } },
 
-    { id: "attacks", duration: 11000, theme: "dark", build: function (root) {
+    { id: "attacks", duration: 8500, theme: "dark", build: function (root) {
       var head = words("Every attack run ended without a key.", "h-m");
       var hw = el("div", "abs", null, "left:120px;top:100px;width:1700px"); hw.appendChild(head); root.appendChild(hw);
       var runs = el("div", "abs", '<div class="big" id="f-runs">0</div><div class="t-b mut">attack runs on live Claude Haiku 5.5</div>', "left:120px;top:250px");
@@ -271,7 +336,7 @@
       };
     } },
 
-    { id: "agentcore", duration: 10000, theme: "dark", build: function (root) {
+    { id: "agentcore", duration: 8500, theme: "dark", build: function (root) {
       var head = words("A managed agent reviews. It cannot mint.", "h-m");
       var hw = el("div", "abs", null, "left:120px;top:100px"); hw.appendChild(head); root.appendChild(hw);
       var sub = el("div", "abs t-s mut", "Amazon Bedrock AgentCore managed harness, Claude Haiku 5.5", "left:120px;top:185px"); root.appendChild(sub);
@@ -299,15 +364,15 @@
         rise(tbl.querySelector("thead"), p(t, 2800, 3200), 0);
         trs.forEach(function (r, i) { rise(r, p(t, 3100 + i * 350, 3500 + i * 350), 14); });
         var ks = p(t, 4700, 5300); score.style.opacity = ks; score.style.transform = "scale(" + lerp(1.3, 1, back(ks)).toFixed(3) + ")"; score.style.transformOrigin = "0 50%";
-        var kh = p(t, 6000, 6800);
-        score.style.opacity = Math.min(ks, 1 - kh);
+        var kh = p(t, 6100, 6800), ko = p(t, 5700, 6100);
+        score.style.opacity = Math.min(ks, 1 - ko);
         shot.style.opacity = kh;
         shot.style.transform = "perspective(1600px) rotateY(" + lerp(-14, -4, out3(kh)).toFixed(2) + "deg) translateY(" + ((1 - out3(kh)) * 40).toFixed(1) + "px) scale(" + lerp(0.94, 1.0, out3(p(t, 6000, 10000))).toFixed(3) + ")";
         rise(honest, p(t, 7400, 8000), 10);
       };
     } },
 
-    { id: "aws", duration: 8000, theme: "light", build: function (root) {
+    { id: "aws", duration: 5000, theme: "light", build: function (root) {
       var head = words("On real AWS, the key stayed inside its plan.", "h-m");
       var hw = el("div", "abs", null, "left:120px;top:100px"); hw.appendChild(head); root.appendChild(hw);
       var st = el("div", "stampbig", '<div class="num">' + P.out_of_plan[0] + "/" + P.out_of_plan[1] + '</div><div class="lab">calls made with a minted key outside its plan: denied</div>');
@@ -325,14 +390,14 @@
       return function (t) {
         kinetic(head, t, 100, 80);
         var k = p(t, 900, 1350);
-        st.style.opacity = k; st.style.transform = "scale(" + lerp(1.5, 1, back(k)).toFixed(3) + ") rotate(" + lerp(-7, -2, out3(k)).toFixed(2) + "deg)"; st.style.transformOrigin = "30% 50%";
+        st.style.opacity = k; st.style.filter = k < 1 ? "blur(" + ((1 - out3(k)) * 14).toFixed(1) + "px)" : "none"; st.style.transform = "scale(" + lerp(1.12, 1, out3(k)).toFixed(3) + ")"; st.style.transformOrigin = "0 50%"; st.style.setProperty("--u", out3(p(t, 1300, 2100)).toFixed(3));
         rise(why, p(t, 1700, 2300), 16);
         items.forEach(function (m, i) { rise(m, p(t, 2600 + i * 300, 3200 + i * 300), 24); });
         rise(src, p(t, 4200, 4800), 0);
       };
     } },
 
-    { id: "broke", duration: 9000, theme: "dark", build: function (root) {
+    { id: "broke", duration: 6500, theme: "dark", build: function (root) {
       var left = el("div", "half", null, "left:120px");
       left.appendChild(el("div", "h-m", "What broke"));
       left.appendChild(el("div", "t-b mut", "Our own attack suite found a plan that deleted Butterfly's minter, and it got a key.", "margin-top:26px;width:720px"));
@@ -363,17 +428,28 @@
       };
     } },
 
-    { id: "close", duration: 6000, theme: "dark", build: function (root) {
+    { id: "close", duration: 7000, theme: "dark", build: function (root) {
+      var halo = el("div", "bloom"); root.appendChild(halo);
       var l1 = words("The agent writes the change.", "h-xl mut"), l2 = words("The human's ticket decides the key.", "h-xl");
       var head = el("div", "abs", null, "left:0;right:0;top:300px;text-align:center");
       head.appendChild(l1); head.appendChild(el("br")); head.appendChild(l2); root.appendChild(head);
+      // end card: the mark and the name take the rule's place; the URL stays where it is
+      var mk = el("div", "abs markwrap", MARK(), "left:845px;top:150px;width:230px;height:230px"); root.appendChild(mk);
+      var name = el("div", "abs wordmark", "butterfly", "left:0;right:0;top:400px;text-align:center;font-size:136px");
+      root.appendChild(name);
       var url = el("div", "abs", '<span class="url">' + esc(D.repo.replace(/^https:\/\//, "")) + "</span>", "left:0;right:0;top:640px;text-align:center");
       var by = el("div", "abs t-b mut", "Butterfly by Sai Hemanth Kilaru. Apache-2.0.", "left:0;right:0;top:760px;text-align:center");
       var foot = el("div", "abs t-s mut", "Every number in this film is read from the repository's committed result files.", "left:0;right:0;top:960px;text-align:center");
       root.appendChild(url); root.appendChild(by); root.appendChild(foot);
       return function (t) {
+        halo.style.opacity = 0.7;
         kinetic(l1, t, 100, 90); kinetic(l2, t, 800, 100);
         rise(url, p(t, 2000, 2600)); rise(by, p(t, 2500, 3100), 14); rise(foot, p(t, 3000, 3600), 0);
+        var out = out3(p(t, 4300, 4800));
+        head.style.opacity = (1 - out).toFixed(3); head.style.transform = "translateY(" + (-24 * out).toFixed(1) + "px)";
+        var k = out3(p(t, 4700, 5400));
+        mk.style.opacity = k.toFixed(3); mk.style.transform = "translateY(" + ((1 - k) * 20).toFixed(1) + "px) scale(" + lerp(0.94, 1, k).toFixed(3) + ")";
+        rise(name, p(t, 4850, 5550), 20);
       };
     } }
   ];
