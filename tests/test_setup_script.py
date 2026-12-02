@@ -105,7 +105,8 @@ elif args[:2] == ["state", "list"] and "tf_addrs" in st:  # adopt tests: the sta
 elif args[:2] == ["state", "list"]:
     print("\n".join(["aws_dynamodb_table.t"] + ["aws_lambda_function.fn[%d]" % i for i in range(st["fns"])]))
 elif args[:2] == ["show", "-json"]:
-    print(json.dumps({"resource_changes": [{"change": {"actions": a}} for a in st["plan_actions"]]}))
+    acts = st.get("restore_actions", [["create"]]) if "restore" in args[-1] else st["plan_actions"]
+    print(json.dumps({"resource_changes": [{"change": {"actions": a}} for a in acts]}))
 '''
 
 FAKE_ID = '#!/usr/bin/env bash\n[ "$1" = -u ] && echo "${BF_FAKE_UID:-1000}"\n'
@@ -454,12 +455,29 @@ def test_smoke_live_pass(e):
     assert st["stubs"][-1]["dogfood"] == "off"
 
 
-def test_smoke_rerun_uses_the_table_update_once_the_function_is_gone(e):
+def test_smoke_rerun_recreates_the_worker_then_deletes_it(e):
+    # DynamoDB allows two table class changes in 30 days, so a rerun never toggles the class: it
+    # recreates fn-3 with the operator's credentials (create:1 only), then runs the same delete.
     e.run("apply", approve="butterfly-setup")
-    e.put(fns=3)
+    e.put(fns=3, terraform=[])
     r = e.run("smoke", approve="butterfly-smoke")
+    st = e.get()
     assert r.returncode == 0, r.stdout + r.stderr
-    assert e.get()["stubs"][-1]["args"] == ["update_table"]
+    assert st["stubs"][-1]["args"] == ["delete"]
+    (restore,) = [c for c in st["terraform"] if c[0] == "plan" and any("restore" in a for a in c)]
+    assert "fn_count=4" in restore
+    applies = [c for c in st["terraform"] if c[0] == "apply"]
+    assert len(applies) == 1 and "restore" in applies[0][-1]
+    assert "update_table" not in r.stdout + r.stderr
+
+
+def test_smoke_rerun_refuses_a_restore_that_is_not_one_create(e):
+    e.run("apply", approve="butterfly-setup")
+    e.put(fns=3, terraform=[], restore_actions=[["create"], ["delete"]])
+    r = e.run("smoke", approve="butterfly-smoke")
+    st = e.get()
+    assert r.returncode == 1 and "not create:1" in r.stderr
+    assert not [c for c in st["terraform"] if c[0] == "apply"] and "03_apply.sh" not in e.stub_names()
 
 
 @pytest.mark.parametrize("fns", [0, 2, 5])
