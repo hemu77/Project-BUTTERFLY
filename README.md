@@ -2,7 +2,7 @@
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
-![Offline tests: 2,980 passing](https://img.shields.io/badge/offline%20tests-2%2C980%20passing-brightgreen.svg)
+![Offline tests: 3,072 passing](https://img.shields.io/badge/offline%20tests-3%2C072%20passing-brightgreen.svg)
 
 **The agent writes the change; the human's ticket decides the key.**
 
@@ -21,6 +21,29 @@ Analyzer check, a prompt-injection attack refused, the AgentCore agent, what AWS
 link Butterfly adds, and the live evidence on two Claude models.
 [Video file](docs/video/butterfly_launch.mp4) · [captions](docs/video/butterfly_launch.srt)
 
+## Run Butterfly on your own AWS account
+
+One script, [scripts/setup.sh](scripts/setup.sh), sets up a sandbox AWS account in us-east-1,
+proves the gate live and cleans up. Sign in with an IAM Identity Center or IAM identity, then
+from the repository root:
+
+```bash
+./scripts/setup.sh check                                  # read-only: tools, identity, model access, plan, cost
+I_APPROVE=butterfly-setup ./scripts/setup.sh apply        # create the sandbox estate and the IAM lockdown
+I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke        # live: attack refused with no key, honest change applied
+I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown  # remove everything apply created
+```
+
+| Command | What it does |
+|---|---|
+| `check` | Creates nothing. Confirms Python, Terraform, AWS CLI v2, jq, your identity, the region and Bedrock access to your Claude model, then prints the Terraform plan summary and the cost: about $0.40 per month while the sandbox is up |
+| `apply` | Creates the tagged sandbox estate, the deploy role, the permissions boundary and the plan, developer and minter roles, and writes the outputs to a local `butterfly.env`. Safe to run again. `--model haiku-5-5\|sonnet-5-5\|opus-5-5 --with-eval-role` adds the invoke-only role for the claim reader |
+| `smoke` | Runs the five offline examples, then two live changes through the trusted runner: a plan that deletes more than its ticket asked is refused with no key, and an honest change gets a 15-minute key and is applied. Ends with a pass/fail table |
+| `teardown` | Deletes only what carries the sandbox tag, then removes `butterfly.env` |
+
+Every command that changes AWS asks for its own approval phrase and refuses the root user.
+Walkthrough: [docs/USING_BUTTERFLY.md](docs/USING_BUTTERFLY.md#one-command-setup).
+
 ![Butterfly architecture: ticket, claim reader on Amazon Bedrock, plain-code comparator, minter, AWS STS, trusted runner](docs/architecture.png)
 
 ## Proof
@@ -35,7 +58,7 @@ link Butterfly adds, and the live evidence on two Claude models.
 | **3 of 3** incident replays refused | Miniatures of S3 2017, GitLab 2017 and PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md) |
 | **133 of 133** live AWS checks as designed | Key scope, data-read denies, protected tags, boundary and trust, SCPs | [FIGURES.md, fig 5](docs/FIGURES.md) |
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
-| **2,980 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+| **3,072 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
 ## The agent, running on Amazon Bedrock AgentCore
 
@@ -123,7 +146,8 @@ The five cases are explained in [examples/README.md](examples/README.md).
    `python3 -m butterfly check --ticket ticket.json --plan plan.json --estate estate.json --claim claim.json`
 
 Next: the 10-minute offline tour in [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md), then the
-gate on real AWS in a sandbox account with [docs/USING_BUTTERFLY.md](docs/USING_BUTTERFLY.md).
+gate on real AWS in a sandbox account with four commands:
+[Run Butterfly on your own AWS account](#run-butterfly-on-your-own-aws-account).
 
 ## How it works
 
@@ -137,6 +161,7 @@ Architecture and diagram notes: [docs/architecture.md](docs/architecture.md).
 
 ## Explore
 
+- [Run Butterfly on your own AWS account](#run-butterfly-on-your-own-aws-account): one script, four commands
 - [docs/README.md](docs/README.md): index of every document
 - [FAQ](docs/FAQ.md): short answers, each with where to check it
 - [FIGURES](docs/FIGURES.md): every chart, with its finding and source files

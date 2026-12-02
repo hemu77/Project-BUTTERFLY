@@ -9,6 +9,8 @@ __pycache__/
 tfplan*
 crash.log
 .env
+butterfly.env
+butterfly.env.*
 *.pem
 credentials*
 .hypothesis/
