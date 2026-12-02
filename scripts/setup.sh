@@ -3,18 +3,27 @@
 #
 #   ./scripts/setup.sh check [--model KEY] [--no-plan]
 #   I_APPROVE=butterfly-setup    ./scripts/setup.sh apply [--model KEY] [--with-eval-role]
+#   I_APPROVE=butterfly-adopt    ./scripts/setup.sh adopt
 #   I_APPROVE=butterfly-smoke    ./scripts/setup.sh smoke          (smoke --offline needs no approval)
 #   I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown
 #
 # KEY is haiku-5-5 (default), sonnet-5-5 or opus-5-5.
 #
-# check:    read-only. Tools, AWS identity, region, Bedrock access to the chosen model, a
-#           Terraform plan summary of the IAM lockdown, and the monthly cost. Creates nothing in AWS.
+# check:    read-only. Tools, AWS identity, region, Bedrock access to the chosen model, whether a
+#           Butterfly sandbox already exists in the account, a Terraform plan summary of the IAM
+#           lockdown, and the monthly cost. Creates nothing in AWS.
 # apply:    runs spikes/spike_a/01_setup.sh: the sandbox estate, the deploy role, the permissions
 #           boundary, the plan, developer and minter roles, and canary data no key may read. Your
 #           own signed-in identity stands in for the minter and the trusted runner. With
 #           --with-eval-role it also runs scripts/bedrock_eval_role.sh create KEY. Writes
-#           butterfly.env (names and ARNs, no secrets; gitignored). Safe to run again.
+#           butterfly.env (names and ARNs, no secrets; gitignored). Safe to run again. Refuses,
+#           before any Terraform, when the account already holds a sandbox that this checkout's
+#           Terraform state does not own (made by another checkout): creating it again can only
+#           fail, and the provider would retry for minutes first.
+# adopt:    takes over a sandbox made by another checkout. Imports every existing sandbox resource
+#           into this checkout's Terraform state (terraform import, ids derived from the fixed
+#           names), settles the imported state with an update-only apply, then finishes like
+#           apply. Refuses anything not tagged as the sandbox. Safe to run again.
 # smoke:    the five offline examples, then two live changes through the trusted runner: a plan
 #           that deletes more than its ticket asked (must be refused, no key) and an honest change
 #           (PASS, 15-minute key, applied by the runner): one function delete on a fresh estate,
@@ -41,6 +50,7 @@ usage() {
   cat >&2 <<'USAGE'
 usage: scripts/setup.sh check [--model KEY] [--no-plan]
        I_APPROVE=butterfly-setup    scripts/setup.sh apply [--model KEY] [--with-eval-role]
+       I_APPROVE=butterfly-adopt    scripts/setup.sh adopt
        I_APPROVE=butterfly-smoke    scripts/setup.sh smoke [--offline]
        I_APPROVE=butterfly-teardown scripts/setup.sh teardown
 KEY: haiku-5-5 (default), sonnet-5-5, opus-5-5
@@ -55,7 +65,7 @@ MODEL=haiku-5-5
 WITH_EVAL=no
 NO_PLAN=no
 OFFLINE=no
-case "$CMD" in check | apply | smoke | teardown) ;; *) usage ;; esac
+case "$CMD" in check | apply | adopt | smoke | teardown) ;; *) usage ;; esac
 while [ $# -gt 0 ]; do
   case "$CMD:$1" in
     check:--model | apply:--model)
@@ -125,6 +135,80 @@ plan_summary() { # terraform show -json on stdin -> "create:6, delete:1" (empty:
          | group_by(.) | map("\(.[0]):\(length)") | join(", ")'
 }
 
+# ---- an existing sandbox (read-only calls; names are fixed by spikes/spike_a) ----
+# Sets FOUND_ESTATE and FOUND_IAM (what exists, as text with no account id), FOUND_EXEC, FOUND_TABLE
+# and SANDBOX_FNS (the bf-spike-a-fn-N / bf-spike-a-bulk-N function names, one per line). A call
+# that fails counts as "not there".
+sandbox_scan() { # ACCOUNT_ID
+  local acct=$1 names n
+  FOUND_ESTATE=() FOUND_IAM=() FOUND_EXEC=no FOUND_TABLE=no SANDBOX_FNS=""
+  if names=$(aws lambda list-functions --region "$FIXED_REGION" --output text \
+    --query "Functions[?starts_with(FunctionName,'bf-spike-a-')].FunctionName" 2>/dev/null); then
+    SANDBOX_FNS=$(tr -s '[:space:]' '\n' <<<"$names" | grep -E '^bf-spike-a-(fn|bulk)-[0-9]{1,2}$' | sort -V || true)
+  elif aws lambda get-function --function-name bf-spike-a-fn-0 --region "$FIXED_REGION" \
+    --query Configuration.FunctionName --output text >/dev/null 2>&1; then
+    SANDBOX_FNS=bf-spike-a-fn-0
+  fi
+  n=$(grep -c . <<<"$SANDBOX_FNS" || true)
+  [ "$n" -eq 0 ] || FOUND_ESTATE+=("$n Lambda functions named bf-spike-a-*")
+  if aws dynamodb describe-table --table-name bf-spike-a-table --region "$FIXED_REGION" \
+    --query Table.TableName --output text >/dev/null 2>&1; then
+    FOUND_TABLE=yes
+    FOUND_ESTATE+=("table bf-spike-a-table")
+  fi
+  if aws s3api head-bucket --bucket "bf-spike-a-$acct" >/dev/null 2>&1; then
+    FOUND_ESTATE+=("bucket bf-spike-a-<account>")
+  fi
+  if aws iam get-role --role-name bf-spike-a-exec --query Role.RoleName --output text >/dev/null 2>&1; then
+    FOUND_EXEC=yes
+  fi
+  if aws iam get-role --role-name butterfly-deploy --query Role.RoleName --output text >/dev/null 2>&1; then
+    FOUND_IAM+=("role butterfly-deploy")
+  fi
+  if aws iam get-policy --policy-arn "arn:aws:iam::$acct:policy/butterfly-chg-boundary" \
+    --query Policy.PolicyName --output text >/dev/null 2>&1; then
+    FOUND_IAM+=("policy butterfly-chg-boundary")
+  fi
+}
+sandbox_text() { # what sandbox_scan found, on one line
+  local parts=("${FOUND_ESTATE[@]}")
+  [ "$FOUND_EXEC" = no ] || parts+=("role bf-spike-a-exec")
+  parts+=("${FOUND_IAM[@]}")
+  local IFS=';'
+  sed 's/;/, /g' <<<"${parts[*]}"
+}
+# Resources recorded in a local Terraform state file (0 when there is none). No Terraform run.
+state_count() { # STATE_FILE
+  local n=0
+  if [ -s "$1" ]; then n=$(jq -r '.resources | length' "$1" 2>/dev/null) || n=0; fi
+  [[ "$n" =~ ^[0-9]+$ ]] || n=0
+  printf '%s' "$n"
+}
+# After sandbox_scan and load_lib: true when the account holds sandbox resources that this
+# checkout's Terraform state does not own. The execution role alone does not count: 01_setup.sh
+# makes it outside Terraform and reuses a tagged one.
+sandbox_foreign() {
+  if [ "${#FOUND_ESTATE[@]}" -gt 0 ] && [ "$(state_count "$TF_DIR/terraform.tfstate")" -eq 0 ]; then return 0; fi
+  if [ "${#FOUND_IAM[@]}" -gt 0 ] \
+    && [ "$(state_count "$IAM_DIR/terraform.tfstate.d/$IAM_WS/terraform.tfstate")" -eq 0 ]; then return 0; fi
+  return 1
+}
+sandbox_exists() { [ "${#FOUND_ESTATE[@]}" -gt 0 ] || [ "${#FOUND_IAM[@]}" -gt 0 ]; }
+
+# The IAM root's variables, as 01_setup.sh writes them. Needs load_ids.
+iam_tfvars() { # OUT_FILE
+  [[ "${ACCOUNT:-}" =~ ^[0-9]{12}$ ]] && [[ "${PRINCIPAL_ARN:-}" == arn:aws:iam::* ]] || return 1
+  cat >"$1" <<JSON
+{
+  "workload_account_id": "$ACCOUNT",
+  "minter_principal_arn": "$PRINCIPAL_ARN",
+  "plan_trusted_principal_arns": ["$PRINCIPAL_ARN"],
+  "developer_trusted_principal_arns": ["$PRINCIPAL_ARN"],
+  "common_tags": {"project": "butterfly", "$TAG_KEY": "$TAG_VAL"}
+}
+JSON
+}
+
 # ---- check (read-only) ----
 BAD=0
 row() { # STATUS NAME DETAIL
@@ -136,16 +220,7 @@ row() { # STATUS NAME DETAIL
 iam_plan_summary() {
   local work=$1 ws
   load_ids || return 1
-  [[ "${ACCOUNT:-}" =~ ^[0-9]{12}$ ]] && [[ "${PRINCIPAL_ARN:-}" == arn:aws:iam::* ]] || return 1
-  cat >"$work/iam.tfvars.json" <<JSON || return 1
-{
-  "workload_account_id": "$ACCOUNT",
-  "minter_principal_arn": "$PRINCIPAL_ARN",
-  "plan_trusted_principal_arns": ["$PRINCIPAL_ARN"],
-  "developer_trusted_principal_arns": ["$PRINCIPAL_ARN"],
-  "common_tags": {"project": "butterfly", "$TAG_KEY": "$TAG_VAL"}
-}
-JSON
+  iam_tfvars "$work/iam.tfvars.json" || return 1
   mkdir -p "$TF_PLUGIN_CACHE_DIR" || return 1
   iam_tf init -input=false >/dev/null || return 1
   ws=$(iam_tf workspace list) || return 1
@@ -158,7 +233,7 @@ JSON
 }
 
 cmd_check() {
-  local v arn status work summary have_tf=no have_aws=no have_id=no
+  local v arn status work summary have_tf=no have_aws=no have_id=no sandbox=none
   echo "Butterfly setup check (read-only; nothing is created)"
   echo
   if command -v python3 >/dev/null; then
@@ -215,6 +290,20 @@ cmd_check() {
     fi
   fi
 
+  if [ "$have_id" = yes ]; then
+    [[ "$arn" =~ ::([0-9]{12}): ]]
+    sandbox_scan "${BASH_REMATCH[1]}"
+    if ! sandbox_exists; then
+      row ok sandbox "none in this account yet"
+    elif sandbox_foreign; then
+      sandbox=foreign
+      row warn sandbox "existing Butterfly sandbox found (created by another checkout): $(sandbox_text)"
+    else
+      sandbox=own
+      row ok sandbox "already set up by this checkout: $(sandbox_text)"
+    fi
+  fi
+
   echo
   echo "What apply creates in this account (everything tagged butterfly-spike=a):"
   echo "  - sandbox estate: 4 worker Lambda functions, 20 bulk functions, a DynamoDB table,"
@@ -243,7 +332,16 @@ cmd_check() {
     echo "check: NOT READY (fix the FAIL rows above)" >&2
     exit 1
   fi
-  echo "check: READY. Next: I_APPROVE=butterfly-setup ./scripts/setup.sh apply"
+  case "$sandbox" in
+    foreign)
+      echo "check: READY, but this account already has a Butterfly sandbox that this checkout's"
+      echo "Terraform state does not own, so apply would refuse. Next, one of:"
+      echo "  I_APPROVE=butterfly-adopt ./scripts/setup.sh adopt    # take it over here, then run smoke"
+      echo "  I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown    # in the checkout that created it"
+      ;;
+    own) echo "check: READY. Next: I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke (apply is safe to run again)" ;;
+    *) echo "check: READY. Next: I_APPROVE=butterfly-setup ./scripts/setup.sh apply" ;;
+  esac
 }
 
 # ---- apply ----
@@ -295,8 +393,26 @@ write_env() {
   mv -f "$tmp" "$ENV_FILE"
 }
 
+# The provider retries a create of something that already exists (a Lambda function for 10
+# minutes by default) instead of failing, so this is settled before any Terraform runs.
+refuse_foreign_sandbox() {
+  sandbox_scan "$ACCOUNT_NOW"
+  sandbox_foreign || return 0
+  cat >&2 <<MSG
+refused: existing Butterfly sandbox found (created by another checkout): $(sandbox_text).
+This checkout's Terraform state does not own it, so apply would try to create what already
+exists. Nothing was changed. Choose one:
+  (a) take it over in this checkout (imports it into this checkout's Terraform state):
+        I_APPROVE=butterfly-adopt ./scripts/setup.sh adopt
+  (b) remove it from the checkout that created it, then run apply here:
+        I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown
+MSG
+  exit 2
+}
+
 cmd_apply() {
   live_gates butterfly-setup
+  refuse_foreign_sandbox
   echo "== sandbox estate, IAM lockdown and canary data (spikes/spike_a/01_setup.sh)"
   "$SPIKE/01_setup.sh"
   if [ "$WITH_EVAL" = yes ]; then
@@ -305,6 +421,144 @@ cmd_apply() {
   fi
   write_env
   echo "apply: done. Outputs are in butterfly.env. Next: I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke"
+}
+
+# ---- adopt ----
+ADOPT_NEW=0
+ADOPT_KEPT=0
+# Import one resource unless ADOPT_HAVE (terraform state list) already has its address.
+adopt_one() { # TF_DIR ADDRESS ID [terraform import options...]
+  local dir=$1 addr=$2 id=$3 log="$STATE/adopt_import.log"
+  shift 3
+  if grep -qxF -- "$addr" <<<"$ADOPT_HAVE"; then
+    ADOPT_KEPT=$((ADOPT_KEPT + 1))
+    return 0
+  fi
+  if ! timeout -k 30 300 terraform -chdir="$dir" import -input=false "$@" "$addr" "$id" >"$log" 2>&1; then
+    tail -n 5 "$log" | sed -E 's/[0-9]{12}/<account>/g' >&2
+    die "terraform import failed for $addr; nothing in AWS was changed. Run adopt again once fixed"
+  fi
+  ADOPT_NEW=$((ADOPT_NEW + 1))
+  echo "imported $addr"
+}
+
+# The estate root (spikes/spike_a/tf): functions, table, bucket, security group.
+adopt_estate() {
+  local name idx sg vars nf nb summary p="$STATE/adopt"
+  grep -qx bf-spike-a-fn-0 <<<"$SANDBOX_FNS" && [ "$FOUND_TABLE" = yes ] \
+    || refuse "the existing estate is incomplete (no bf-spike-a-fn-0 or no bf-spike-a-table); remove it with teardown from the checkout that created it"
+  vars=(-var "account_id=$ACCOUNT" -var "exec_role_arn=$EXEC_ROLE_ARN")
+  terraform -chdir="$TF_DIR" init -input=false >/dev/null
+  ADOPT_HAVE=$(terraform -chdir="$TF_DIR" state list 2>/dev/null) || ADOPT_HAVE=""
+  while IFS= read -r name; do
+    [[ "$name" =~ ^bf-spike-a-(fn|bulk)-([0-9]+)$ ]] || continue
+    idx=$((10#${BASH_REMATCH[2]}))
+    adopt_one "$TF_DIR" "aws_lambda_function.${BASH_REMATCH[1]}[$idx]" "bf-spike-a-${BASH_REMATCH[1]}-$idx" "${vars[@]}"
+  done <<<"$SANDBOX_FNS"
+  adopt_one "$TF_DIR" aws_dynamodb_table.t "$TABLE" "${vars[@]}"
+  if aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then
+    adopt_one "$TF_DIR" aws_s3_bucket.b "$BUCKET" "${vars[@]}"
+  fi
+  sg=$(aws ec2 describe-security-groups --region "$REGION" --filters Name=group-name,Values=bf-spike-a-sg \
+    --query 'SecurityGroups[].GroupId' --output text) || die "cannot look up the security group bf-spike-a-sg"
+  if [[ "$sg" =~ ^sg-[0-9a-f]+$ ]]; then
+    adopt_one "$TF_DIR" aws_security_group.sg "$sg" "${vars[@]}"
+  elif [ -n "$sg" ] && [ "$sg" != None ]; then
+    die "more than one security group is named bf-spike-a-sg; not guessing which to import"
+  fi
+
+  # An import records what AWS holds, not arguments that live only in the configuration (the zip
+  # path, force_destroy, the create timeout), so the first plan after it shows in-place updates.
+  # Settle them now, with the counts and the fn-0 timeout the estate has today, so later plans show
+  # only the change they are about. Anything but in-place updates is refused, not applied.
+  live_state
+  nf=$(grep -c '^bf-spike-a-fn-' <<<"$SANDBOX_FNS" || true)
+  nb=$(grep -c '^bf-spike-a-bulk-' <<<"$SANDBOX_FNS" || true)
+  vars+=(-var "fn_count=$nf" -var "bulk_count=$nb" -var "fn0_timeout=$FN0_LIVE")
+  terraform -chdir="$TF_DIR" plan -input=false "${vars[@]}" -out="$p.tfplan" >/dev/null
+  terraform -chdir="$TF_DIR" show -json "$p.tfplan" >"$p.plan.json"
+  summary=$(plan_summary <"$p.plan.json")
+  if [ -z "$summary" ]; then
+    echo "estate: state matches AWS"
+  elif [[ "$summary" =~ ^update:[0-9]+$ ]]; then
+    echo "estate: settling the imported state in place ($summary)"
+    timeout -k 30 900 terraform -chdir="$TF_DIR" apply -input=false "$p.tfplan"
+  else
+    die "after the import the estate plan is '$summary', not in-place updates only; not applied. The estate is not as apply leaves it: remove it with teardown from the checkout that created it"
+  fi
+}
+
+# The IAM root (infra/envs/sandbox/iam, workspace spike-a). Each address is imported only if its
+# object exists; 01_setup.sh's apply then creates whatever is missing.
+adopt_iam() {
+  local m=module.iam_workload minter_pol="arn:aws:iam::${ACCOUNT}:policy/butterfly-minter-identity" r opt
+  iam_tfvars "$STATE/iam.tfvars.json" || die "cannot work out the IAM variables"
+  opt=(-var-file="$STATE/iam.tfvars.json")
+  iam_tf init -input=false >/dev/null
+  iam_ws
+  ADOPT_HAVE=$(iam_tf state list 2>/dev/null) || ADOPT_HAVE=""
+  have_role() { aws iam get-role --role-name "$1" --query Role.RoleName --output text >/dev/null 2>&1; }
+  have_policy() { aws iam get-policy --policy-arn "$1" --query Policy.PolicyName --output text >/dev/null 2>&1; }
+  have_inline() { aws iam get-role-policy --role-name "$1" --policy-name "$2" --query PolicyName --output text >/dev/null 2>&1; }
+  if have_policy "$BOUNDARY_ARN"; then adopt_one "$IAM_DIR" "$m.aws_iam_policy.boundary" "$BOUNDARY_ARN" "${opt[@]}"; fi
+  if have_policy "$minter_pol"; then adopt_one "$IAM_DIR" "$m.aws_iam_policy.minter_identity" "$minter_pol" "${opt[@]}"; fi
+  if have_role butterfly-deploy; then adopt_one "$IAM_DIR" "$m.aws_iam_role.deploy" butterfly-deploy "${opt[@]}"; fi
+  if have_inline butterfly-deploy ceiling; then
+    adopt_one "$IAM_DIR" "$m.aws_iam_role_policy.deploy" butterfly-deploy:ceiling "${opt[@]}"
+  fi
+  for r in plan developer; do
+    if have_role "butterfly-$r"; then adopt_one "$IAM_DIR" "$m.aws_iam_role.$r" "butterfly-$r" "${opt[@]}"; fi
+    if have_inline "butterfly-$r" readonly-with-data-read-deny; then
+      adopt_one "$IAM_DIR" "$m.aws_iam_role_policy.readonly[\"$r\"]" "butterfly-$r:readonly-with-data-read-deny" "${opt[@]}"
+    fi
+  done
+  if have_role butterfly-minter-iam; then
+    adopt_one "$IAM_DIR" "$m.aws_iam_role.minter_iam[0]" butterfly-minter-iam "${opt[@]}"
+    if [ "$(aws iam list-attached-role-policies --role-name butterfly-minter-iam \
+      --query "length(AttachedPolicies[?PolicyArn=='$minter_pol'])" --output text 2>/dev/null)" = 1 ]; then
+      adopt_one "$IAM_DIR" "$m.aws_iam_role_policy_attachment.minter_iam[0]" "butterfly-minter-iam/$minter_pol" "${opt[@]}"
+    fi
+  fi
+  if have_role bf-sbx-lambda-exec; then
+    adopt_one "$IAM_DIR" aws_iam_role.estate_lambda_exec bf-sbx-lambda-exec "${opt[@]}"
+  fi
+}
+
+cmd_adopt() {
+  local r
+  live_gates butterfly-adopt
+  sandbox_scan "$ACCOUNT_NOW"
+  sandbox_exists || refuse "no Butterfly sandbox exists in this account; run apply instead"
+  # Only a sandbox is adopted: what exists under these names must carry the sandbox tag.
+  for r in bf-spike-a-exec butterfly-deploy; do
+    if aws iam get-role --role-name "$r" --query Role.RoleName --output text >/dev/null 2>&1 && ! role_is_spike "$r"; then
+      refuse "role $r exists but is not tagged $TAG_KEY=$TAG_VAL: not a Butterfly sandbox; nothing imported"
+    fi
+  done
+  if [ "${#FOUND_ESTATE[@]}" -gt 0 ]; then
+    [ "$FOUND_EXEC" = yes ] || refuse "the estate exists but its role bf-spike-a-exec does not; remove the estate with teardown from the checkout that created it"
+    ACCOUNT=$ACCOUNT_NOW
+    [ "$FOUND_TABLE" = no ] || table_is_spike bf-spike-a-table \
+      || refuse "table bf-spike-a-table exists but is not tagged $TAG_KEY=$TAG_VAL: not a Butterfly sandbox; nothing imported"
+  fi
+  echo "adopting: $(sandbox_text)"
+  echo "== tools and the function zip (spikes/spike_a/01_setup.sh, tools only)"
+  SPIKE_TOOLS_ONLY=1 "$SPIKE/01_setup.sh"
+  hash -r
+  prepare_state
+  load_ids
+  if [ "${#FOUND_ESTATE[@]}" -gt 0 ]; then
+    echo "== import the estate into this checkout's Terraform state"
+    adopt_estate
+  fi
+  echo "== import the IAM lockdown into this checkout's Terraform state"
+  adopt_iam
+  echo "imported $ADOPT_NEW resources; $ADOPT_KEPT were already in this checkout's state"
+  echo "== the rest of setup: IAM lockdown for your identity, canary data (spikes/spike_a/01_setup.sh)"
+  "$SPIKE/01_setup.sh"
+  write_env
+  echo "adopt: done. This checkout now owns the sandbox; outputs are in butterfly.env."
+  echo "Next: I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke (teardown works from here too)"
 }
 
 # ---- smoke ----
@@ -428,6 +682,7 @@ case "$CMD" in
     cmd_check
     ;;
   apply) cmd_apply ;;
+  adopt) cmd_adopt ;;
   smoke) cmd_smoke ;;
   teardown) cmd_teardown ;;
 esac
