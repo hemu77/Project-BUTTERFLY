@@ -8,7 +8,7 @@ load_ids
 OUT="$RESULTS/setup.json"
 
 for c in aws python3 curl unzip; do command -v "$c" >/dev/null || die "missing $c"; done
-aws --version | grep -q 'aws-cli/2' || die "AWS CLI v2 required"
+aws --version | grep 'aws-cli/2' >/dev/null || die "AWS CLI v2 required"
 # The runner needs Python 3.12+ with boto3, jsonschema and python-hcl2. CloudShell's python3 is
 # itself a virtualenv (no --user installs), so build our own venv in $HOME; it survives restarts
 # and lib.sh puts it first on PATH. If python3 is older than 3.12, uv fetches a 3.12 for the venv.
@@ -32,7 +32,7 @@ if ! command -v terraform >/dev/null; then
   (cd "$tmp" && grep "linux_${arch}.zip" sums | sed 's/ .*/  tf.zip/' | sha256sum -c -)
   mkdir -p "$HOME/.local/bin" && unzip -qo "$tmp/tf.zip" -d "$HOME/.local/bin"
 fi
-terraform version | head -1
+terraform version 2>/dev/null | sed -n 1p  # sed reads all input: no SIGPIPE under pipefail
 
 # Prebuilt Lambda zip (no archive_file anywhere).
 mkdir -p "$SPIKE_DIR/build"
@@ -41,6 +41,12 @@ import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("lambda_function.py", "def handler(event, context):\n    return {'ok': True}\n")
 PY
+
+# scripts/setup.sh adopt needs the tools and the zip before it imports an existing estate.
+if [ "${SPIKE_TOOLS_ONLY:-0}" = 1 ]; then
+  echo "tools ready (SPIKE_TOOLS_ONLY=1: nothing created in AWS)"
+  exit 0
+fi
 
 echo "== Lambda execution role (outside Terraform: an IAM type in a plan makes it UNKNOWN)"
 if aws iam get-role --role-name bf-spike-a-exec >/dev/null 2>&1; then
@@ -59,6 +65,7 @@ terraform -chdir="$TF_DIR" init -input=false
 # Spike state is local (no backend block). Once the estate exists, a rerun must NOT re-apply
 # `initial`: that would recreate the deleted function, reset fn-0's timeout and make the saved
 # plans stale. SPIKE_RESET=1 forces it (then rerun 03 from the start).
+# Both applies below run under a 15-minute cap: an apply must fail, never hang (FAILURES.md 2026-12-02).
 estate=""
 if [ -f "$TF_DIR/terraform.tfstate" ]; then
   estate=$(terraform -chdir="$TF_DIR" state list) # aborts on error
@@ -67,7 +74,7 @@ if [ -n "$estate" ] && [ "${SPIKE_RESET:-0}" != 1 ]; then
   echo "skip: spike estate already in state ($(wc -l <<<"$estate") resources); SPIKE_RESET=1 to re-apply initial"
 else
   # shellcheck disable=SC2046
-  terraform -chdir="$TF_DIR" apply -input=false -auto-approve $(kind_vars initial)
+  timeout -k 30 900 terraform -chdir="$TF_DIR" apply -input=false -auto-approve $(kind_vars initial)
 fi
 
 echo "== IAM lockdown (deploy, plan, developer, boundary, minter policy)"
@@ -83,7 +90,7 @@ JSON
 # should_tier_allow_lambda_create_passrole stays false (default): the deploy role gets no iam:PassRole.
 iam_tf init -input=false
 iam_ws
-iam_tf apply -input=false -auto-approve -var-file="$STATE/iam.tfvars.json"
+timeout -k 30 900 terraform -chdir="$IAM_DIR" apply -input=false -auto-approve -var-file="$STATE/iam.tfvars.json"
 
 echo "== canary data the keys must NOT be able to read"
 # Each step skips if the thing exists and is tagged butterfly-spike=a, and stops if it exists
@@ -149,5 +156,5 @@ else
     --log-events "timestamp=$(($(date +%s) * 1000)),message=canary" >/dev/null
 fi
 
-rec "$OUT" step=setup account_suffix="${ACCOUNT: -4}" terraform="$(terraform version | head -1)"
+rec "$OUT" step=setup account_suffix="${ACCOUNT: -4}" terraform="$(terraform version 2>/dev/null | sed -n 1p)"
 echo "Setup done. Next: ./03_apply.sh delete"

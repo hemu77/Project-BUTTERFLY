@@ -26,7 +26,7 @@ if aws secretsmanager describe-secret --secret-id bf-spike-a-canary --region "$R
     aws secretsmanager delete-secret --secret-id bf-spike-a-canary --force-delete-without-recovery --region "$REGION" >/dev/null
   else skip "secret/bf-spike-a-canary"; fi
 fi
-if aws ssm get-parameters --names /bf-spike-a/canary --region "$REGION" --query 'Parameters[0].Name' --output text 2>/dev/null | grep -q canary; then
+if aws ssm get-parameters --names /bf-spike-a/canary --region "$REGION" --query 'Parameters[0].Name' --output text 2>/dev/null | grep canary >/dev/null; then
   if param_is_spike /bf-spike-a/canary; then
     aws ssm delete-parameter --name /bf-spike-a/canary --region "$REGION"
   else skip "parameter//bf-spike-a/canary"; fi
