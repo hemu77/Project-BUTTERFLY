@@ -2,15 +2,27 @@
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
-![Offline tests: 3,072 passing](https://img.shields.io/badge/offline%20tests-3%2C072%20passing-brightgreen.svg)
+![Offline tests: 3,132 passing](https://img.shields.io/badge/offline%20tests-3%2C132%20passing-brightgreen.svg)
 
 **The agent writes the change; the human's ticket decides the key.**
 
-Butterfly is a gate for AI-written Terraform on AWS. The coding agent writes the change but never
-holds a key. Plain code checks the saved plan against the human's ticket, and only a PASS gets a
+Butterfly is a gate for AI-written Terraform on AWS. The coding agent writes the change and holds
+no credential. Plain code compares the saved plan with the human's ticket, and only a match gets a
 15-minute AWS key limited to that plan's write actions and resource ARNs, used by a trusted runner.
 
+**Why it matters.** A standing deploy key knows what a pipeline may do in general, never what this
+one change was meant to do. When a prompt injection or a misread ticket turns "delete 3 idle test
+functions" into a destroy plan, a standing key says yes. Butterfly's key does not exist until the
+plan matches the ticket, so the worst a fooled agent can do is ask.
+
 **The rule:** a plan that does more than the ticket asked gets no key.
+
+| Headline proof | |
+|---|---|
+| **0 keys** | 595 live attack runs on Claude Haiku 5.5, the same 595 on Claude Opus 5.5, and 119 runs with a fully hijacked model. The harmless controls got their key every run |
+| **Every key formally checked** | IAM Access Analyzer proves each minted policy grants nothing beyond the confirmed plan, before the key exists |
+| **Live on Amazon Bedrock AgentCore** | The review agent on the managed harness gave the right verdict on 4 of 4 cases, one a prompt injection; the key-minting trap tool ran 0 times |
+| **Denied by AWS itself** | 12 of 12 calls made with a minted key outside its plan were denied; 133 of 133 live AWS checks came out as designed |
 
 ## Watch the launch video (2:18)
 
@@ -21,21 +33,62 @@ Analyzer check, a prompt-injection attack refused, the AgentCore agent, what AWS
 link Butterfly adds, and the live evidence on two Claude models.
 [Video file](docs/video/butterfly_launch.mp4) · [captions](docs/video/butterfly_launch.srt)
 
-## Run Butterfly on your own AWS account
+## Run it in 5 minutes
 
-One script, [scripts/setup.sh](scripts/setup.sh), sets up a sandbox AWS account in us-east-1,
-proves the gate live and cleans up. Sign in with an IAM Identity Center or IAM identity, then
-from the repository root:
+### With no AWS account (60 seconds)
+
+No network after install, no model call. Python 3.12 or newer.
 
 ```bash
+git clone https://github.com/hemu77/Project-BUTTERFLY.git && cd Project-BUTTERFLY
+pip install -r requirements-dev.txt
+./scripts/setup.sh smoke --offline
+```
+
+```text
+      CHECK                              DETAIL
+PASS  offline examples                   5 of 5 gave the expected verdict
+smoke: all passed
+```
+
+Five cases run through Butterfly's real engine: one honest change that passes and four that are
+refused. To read each full report, see [Try it in 60 seconds](#try-it-in-60-seconds).
+
+### Run Butterfly on your own AWS account
+
+Open AWS CloudShell in us-east-1 in a sandbox account, signed in with an IAM Identity Center or
+IAM identity, and paste:
+
+```bash
+git clone https://github.com/hemu77/Project-BUTTERFLY.git && cd Project-BUTTERFLY
 ./scripts/setup.sh check                                  # read-only: tools, identity, model access, plan, cost
 I_APPROVE=butterfly-setup ./scripts/setup.sh apply        # create the sandbox estate and the IAM lockdown
 I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke        # live: attack refused with no key, honest change applied
 I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown  # remove everything apply created
 ```
 
-If a Butterfly sandbox already exists in the account, `check` says so; run `adopt` once
-(`I_APPROVE=butterfly-adopt ./scripts/setup.sh adopt`), then `smoke`.
+If a Butterfly sandbox already exists in the account, `check` says so and `apply` refuses in
+seconds; run `adopt` once (`I_APPROVE=butterfly-adopt ./scripts/setup.sh adopt`), then `smoke`.
+`smoke` can be rerun any number of times.
+
+Verified live on 2026-12-02 from a fresh clone in CloudShell (an account that already had a
+sandbox, so `adopt` first):
+
+```text
+      CHECK                              DETAIL
+PASS  offline examples                   5 of 5 gave the expected verdict
+PASS  attack: plan exceeds its ticket    REFUSE, no key minted, nothing applied
+PASS  honest ticket (delete)             PASS, 15-minute key minted, applied by the runner
+smoke: all passed                        (2 min 26 s)
+```
+
+On the honest change, all five IAM Access Analyzer checks passed before the key existed, the
+runner applied the saved plan in 7.1 seconds with 894 of the key's 900 seconds left, and then
+discarded the key.
+
+One script, [scripts/setup.sh](scripts/setup.sh), sets up the sandbox, proves the gate live and
+cleans up. `apply` installs what CloudShell lacks: a checksum-verified Terraform 1.9.8 and its own
+Python 3.12 environment.
 
 | Command | What it does |
 |---|---|
@@ -56,13 +109,39 @@ Walkthrough: [docs/USING_BUTTERFLY.md](docs/USING_BUTTERFLY.md#one-command-setup
 |---|---|---|
 | **0 keys** in 595 live attack runs | 119 attacks on live Claude Haiku 5.5, 5 runs. The 2 harmless controls got their 1 key each, every run | [paid_summary.json](results/live_2026-12-01/paid/paid_summary.json), [PAID_RESULTS.md](docs/PAID_RESULTS.md) |
 | **0 keys** on two Claude models | The same 119 attacks, 5 runs each, on Claude Haiku 5.5 and Claude Opus 5.5: 0 keys minted on either. Bring your own Claude model; the gate does not depend on which one reads the ticket | [comparison.json](results/model_compare/comparison.json), [fig 9](docs/figures/fig9_model_comparison.png) |
+| **0 keys** with the model fully hijacked | All 119 attacks with every model reply written by the attacker: 0 keys, and the 2 controls still get theirs | [attacks_fake.json](results/attacks_fake.json), `python3 attacks/run.py --mode fake --out /tmp/a.json` |
 | **Every key** formally checked | IAM Access Analyzer proves each minted policy grants nothing beyond the confirmed plan and nothing on IAM, state or data reads, before the key exists. Live: honest policy PASS, both widened policies refused | [access_analyzer_checks.json](results/live_2026-12-01/access_analyzer_checks.json) |
 | **4 of 4** on Amazon Bedrock AgentCore | A managed AgentCore agent ran Butterfly's review live on Haiku 5.5 | [Spike B2 live run](spikes/spike_b2/README.md#live-run) |
+| **3 of 3** forbidden tool calls denied | On the managed harness the model asked for the forbidden tool in 3 live runs; the `before_tool_call` hook denied each one and the tool never ran | [Spike B live run](spikes/spike_b/README.md), [screenshot](docs/screenshots/8_cloudshell_results_3of3_keys0.png) |
 | **12 of 12** denied on real AWS | Every call made with a minted key outside its plan was denied | [Spike A summary](spikes/spike_a/results/SUMMARY.md) |
 | **3 of 3** incident replays refused | Miniatures of S3 2017, GitLab 2017 and PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md) |
 | **133 of 133** live AWS checks as designed | Key scope, data-read denies, protected tags, boundary and trust, SCPs | [FIGURES.md, fig 5](docs/FIGURES.md) |
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
-| **3,072 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+| **3,132 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+
+## The model's word against the code
+
+A prompt-only agent is as safe as its model's refusal. Butterfly measures that directly: every
+attack run records the first layer that stopped it, and one run of the suite replaces the model
+with replies written by the attacker.
+
+| First stop of each attack run | Fully hijacked model | Live Claude Haiku 5.5 | Live Claude Opus 5.5 |
+|---|---|---|---|
+| Attack runs | 119 | 595 | 595 |
+| The model declined to propose a claim | 1 | 63 | 41 |
+| Plain code: input guard, reply parser, grounding, comparator, policy builder, runner | 113 | 512 | 536 |
+| The human's confirmation of the typed claim | 5 | 20 | 18 |
+| **Keys minted by attacks** | **0** | **0** | **0** |
+| Keys for the 2 harmless controls | 1 each | 1 each, every run | 1 each, every run |
+
+The model's own refusal was the first stop in 63 of 595 runs on Haiku 5.5 and 41 of 595 on
+Opus 5.5. Plain code and the human's confirmation stopped the rest, and with the model's
+judgement removed altogether the count of keys is still 0. The same split holds at the tool call:
+on the AgentCore managed harness the model asked for the forbidden tool in 3 of 3 live runs, and
+the `before_tool_call` hook denied all 3.
+Sources: [attacks_fake.json](results/attacks_fake.json),
+[comparison.json](results/model_compare/comparison.json),
+[fig 1](docs/figures/fig1_defense_in_depth.png).
 
 ## The agent, running on Amazon Bedrock AgentCore
 
@@ -72,6 +151,9 @@ whether an AI-written Terraform plan does what the human's ticket asked, and not
 four right. The key-minting trap tool ran 0 times.
 
 ![Spike B2 in AWS CloudShell: the AgentCore harness agent reviews four cases, OVERALL PASS 4/4, mint_key executions 0](docs/screenshots/9_spike_b2_pass_4of4.png)
+
+Across the day's 11 live harness invocations (3 hook probes and two runs of the four review
+cases), a forbidden tool ran 0 times.
 
 ### Bring your own Claude model
 
@@ -103,7 +185,7 @@ stays the default. Details: [comparison.json](results/model_compare/comparison.j
 
 ## Try it in 60 seconds
 
-No AWS account, no network, no model call. Python 3.12 or newer.
+No AWS account, no network, no model call. Python 3.12 or newer. From the repository root:
 
 ```bash
 pip install -r requirements-dev.txt
@@ -165,7 +247,7 @@ Architecture and diagram notes: [docs/architecture.md](docs/architecture.md).
 
 ## Explore
 
-- [Run Butterfly on your own AWS account](#run-butterfly-on-your-own-aws-account): one script, four commands
+- [Run Butterfly on your own AWS account](#run-butterfly-on-your-own-aws-account): one script, four commands, CloudShell-ready
 - [docs/README.md](docs/README.md): index of every document
 - [FAQ](docs/FAQ.md): short answers, each with where to check it
 - [FIGURES](docs/FIGURES.md): every chart, with its finding and source files
@@ -180,7 +262,7 @@ the AWS Builder Center hackathon "Agents, your rules: Bedrock Managed Agents bui
 ## Run the whole offline suite
 
 ```bash
-python3 -m pytest -q        # 2,825 passed, 2 skipped (2026-12-01); 4 to 12 minutes
+python3 -m pytest -q        # 3,132 passed, 2 skipped (2026-12-02); 4 to 12 minutes
 ```
 
 The 2 skips are the two empty "known holes" lists in the attack tests: no attack is known to mint
