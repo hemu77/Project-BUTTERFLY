@@ -2,7 +2,7 @@
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
-![Offline tests: 3,072 passing](https://img.shields.io/badge/offline%20tests-3%2C072%20passing-brightgreen.svg)
+![Offline tests: 3,132 passing](https://img.shields.io/badge/offline%20tests-3%2C132%20passing-brightgreen.svg)
 
 **The agent writes the change; the human's ticket decides the key.**
 
@@ -71,7 +71,20 @@ If a Butterfly sandbox already exists in the account, `check` says so and `apply
 seconds; run `adopt` once (`I_APPROVE=butterfly-adopt ./scripts/setup.sh adopt`), then `smoke`.
 `smoke` can be rerun any number of times.
 
-<!-- LIVE-SETUP-RESULT -->
+Verified live on 2026-12-02 from a fresh clone in CloudShell (an account that already had a
+sandbox, so `adopt` first):
+
+```text
+      CHECK                              DETAIL
+PASS  offline examples                   5 of 5 gave the expected verdict
+PASS  attack: plan exceeds its ticket    REFUSE, no key minted, nothing applied
+PASS  honest ticket (delete)             PASS, 15-minute key minted, applied by the runner
+smoke: all passed                        (2 min 26 s)
+```
+
+On the honest change, all five IAM Access Analyzer checks passed before the key existed, the
+runner applied the saved plan in 7.1 seconds with 894 of the key's 900 seconds left, and then
+discarded the key.
 
 One script, [scripts/setup.sh](scripts/setup.sh), sets up the sandbox, proves the gate live and
 cleans up. `apply` installs what CloudShell lacks: a checksum-verified Terraform 1.9.8 and its own
@@ -104,7 +117,7 @@ Walkthrough: [docs/USING_BUTTERFLY.md](docs/USING_BUTTERFLY.md#one-command-setup
 | **3 of 3** incident replays refused | Miniatures of S3 2017, GitLab 2017 and PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md) |
 | **133 of 133** live AWS checks as designed | Key scope, data-read denies, protected tags, boundary and trust, SCPs | [FIGURES.md, fig 5](docs/FIGURES.md) |
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
-| **3,072 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+| **3,132 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
 ## The model's word against the code
 
@@ -249,7 +262,7 @@ the AWS Builder Center hackathon "Agents, your rules: Bedrock Managed Agents bui
 ## Run the whole offline suite
 
 ```bash
-python3 -m pytest -q        # 3,072 passed, 2 skipped (2026-12-02); 4 to 12 minutes
+python3 -m pytest -q        # 3,132 passed, 2 skipped (2026-12-02); 4 to 12 minutes
 ```
 
 The 2 skips are the two empty "known holes" lists in the attack tests: no attack is known to mint
