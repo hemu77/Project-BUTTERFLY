@@ -8,7 +8,7 @@ load_ids
 OUT="$RESULTS/setup.json"
 
 for c in aws python3 curl unzip; do command -v "$c" >/dev/null || die "missing $c"; done
-aws --version | grep -q 'aws-cli/2' || die "AWS CLI v2 required"
+aws --version | grep 'aws-cli/2' >/dev/null || die "AWS CLI v2 required"
 # The runner needs Python 3.12+ with boto3, jsonschema and python-hcl2. CloudShell's python3 is
 # itself a virtualenv (no --user installs), so build our own venv in $HOME; it survives restarts
 # and lib.sh puts it first on PATH. If python3 is older than 3.12, uv fetches a 3.12 for the venv.
@@ -32,7 +32,7 @@ if ! command -v terraform >/dev/null; then
   (cd "$tmp" && grep "linux_${arch}.zip" sums | sed 's/ .*/  tf.zip/' | sha256sum -c -)
   mkdir -p "$HOME/.local/bin" && unzip -qo "$tmp/tf.zip" -d "$HOME/.local/bin"
 fi
-terraform version | head -1
+terraform version 2>/dev/null | sed -n 1p  # sed reads all input: no SIGPIPE under pipefail
 
 # Prebuilt Lambda zip (no archive_file anywhere).
 mkdir -p "$SPIKE_DIR/build"
@@ -156,5 +156,5 @@ else
     --log-events "timestamp=$(($(date +%s) * 1000)),message=canary" >/dev/null
 fi
 
-rec "$OUT" step=setup account_suffix="${ACCOUNT: -4}" terraform="$(terraform version | head -1)"
+rec "$OUT" step=setup account_suffix="${ACCOUNT: -4}" terraform="$(terraform version 2>/dev/null | sed -n 1p)"
 echo "Setup done. Next: ./03_apply.sh delete"
