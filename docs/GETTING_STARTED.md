@@ -56,7 +56,7 @@ TF_PLUGIN_CACHE_DIR=/tmp/tfcache python3 -m pytest -q
 ```
 
 `TF_PLUGIN_CACHE_DIR` is optional. It lets the Terraform tests share one copy of the AWS provider.
-The suite ends with a line like `2825 passed, 2 skipped in 240.73s (0:04:00)` (2026-12-01, with
+The suite ends with a line like `3132 passed, 2 skipped in 261.84s (0:04:21)` (2026-12-02, with
 the CLI and example tests). The 2 skips are the two empty "known
 holes" lists in the attack tests: no attack is known to mint a key, so there is nothing to run
 there. Tests that need Terraform, `jq` or a cached AWS provider skip when those are missing.
