@@ -12,6 +12,34 @@ Try it offline first. Both steps need no AWS account:
   formats in [../examples/README.md](../examples/README.md);
 - the 10-minute tour: [GETTING_STARTED.md](GETTING_STARTED.md).
 
+## One-command setup
+
+[`scripts/setup.sh`](../scripts/setup.sh) runs the sandbox path of this guide for you. From the
+repository root, signed in to a sandbox account (section 2):
+
+```bash
+./scripts/setup.sh check
+I_APPROVE=butterfly-setup ./scripts/setup.sh apply
+I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke
+I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown
+```
+
+| Command | Runs | Result |
+|---|---|---|
+| `check [--model KEY] [--no-plan]` | read-only calls and a `terraform plan` of the IAM root | a readiness table, the plan summary, the monthly cost. Nothing is created |
+| `apply [--model KEY] [--with-eval-role]` | `spikes/spike_a/01_setup.sh` (section 3, step 1); with `--with-eval-role`, `scripts/bedrock_eval_role.sh create KEY` (section 6) | the estate, the IAM lockdown, the canary data and a local `butterfly.env` holding the role names and ARNs. Safe to run again |
+| `smoke [--offline]` | the five offline examples, then the trusted runner (`gate.py`) twice | a pass/fail table: a plan that deletes more than its ticket asked is refused with no key; an honest change gets a 15-minute key and is applied |
+| `teardown` | `spikes/spike_a/99_teardown.sh` (section 10) and, if apply made it, the eval role's delete | everything apply created is gone, with `butterfly.env` |
+
+`KEY` is `haiku-5-5` (default), `sonnet-5-5` or `opus-5-5`. Each command that changes AWS needs
+its exact `I_APPROVE` phrase, refuses the root user and works only in us-east-1. `butterfly.env`
+holds no secret and is gitignored. The honest change in `smoke` is one function delete on a fresh
+estate and a table class toggle on later runs. `smoke` runs the gate with `DOGFOOD=off`, and the
+gate says so on every call; to log each change, create the locked log bucket (section 3, step 2)
+and run `DOGFOOD=on I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke`.
+
+The sections below explain each part and the same steps by hand.
+
 Contents:
 
 1. [The moving parts](#1-the-moving-parts)
@@ -97,6 +125,9 @@ In the spike, your own CloudShell identity stands in for both the minter and the
 deploy role trusts only that identity.
 
 ### Step 1: setup
+
+`I_APPROVE=butterfly-setup ./scripts/setup.sh apply` runs this step and records its outputs in
+`butterfly.env` ([one-command setup](#one-command-setup)). By hand:
 
 ```bash
 cd ~/bf/spikes/spike_a

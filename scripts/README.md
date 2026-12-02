@@ -5,6 +5,7 @@ Command-line tools around the gate. Offline by default; anything that calls AWS 
 
 | File | What it does | Tests |
 |---|---|---|
+| `setup.sh` | One entry point for a sandbox AWS account: `check` (read-only), `apply`, `smoke`, `teardown`. Calls the Spike A scripts and `bedrock_eval_role.sh`; writes a local `butterfly.env` | `tests/test_setup_script.py` |
 | `eval_claims.py` | Scores the claim reader on the 30 labelled tickets (dry-run cost estimate by default; `--live` only inside the scoped session) | `tests/test_bedrock_model.py`, `tests/test_scoped_session.py` |
 | `bedrock_eval_role.sh` | Creates, uses and deletes the scoped `butterfly-bedrock-eval` role for paid runs (CloudShell, us-east-1) | `tests/test_bedrock_eval_role.py` |
 | `compare_models.py` | Side-by-side table (and JSON) of two models' paid result sets; feeds fig9 (offline) | `tests/test_compare_models.py` |

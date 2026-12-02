@@ -9,8 +9,8 @@ and no model calls. You will:
 4. print and read a verdict,
 5. preview the key a PASS would get.
 
-For a real deployment in a sandbox AWS account, read [USING_BUTTERFLY.md](USING_BUTTERFLY.md)
-next. For short answers, see [FAQ.md](FAQ.md).
+For a real deployment in a sandbox AWS account, run `./scripts/setup.sh check` and follow
+[USING_BUTTERFLY.md](USING_BUTTERFLY.md#one-command-setup) next. For short answers, see [FAQ.md](FAQ.md).
 
 Every command below was run from the repository root on 2026-12-01 with Python 3.13 and
 Terraform 1.9.8. The output lines are copied from those runs.
@@ -329,7 +329,8 @@ UNKNOWN. [corpus/README.md](../corpus/README.md) explains each one.
 
 ## Where next
 
-- [USING_BUTTERFLY.md](USING_BUTTERFLY.md): run it on real AWS in a sandbox account.
+- [USING_BUTTERFLY.md](USING_BUTTERFLY.md#one-command-setup): run it on real AWS in a sandbox
+  account with one script: `./scripts/setup.sh check`, then `apply`, `smoke` and `teardown`.
 - [FAQ.md](FAQ.md): short answers.
 - [architecture.md](architecture.md): the parts and where each runs.
 - [SUBMISSION.md](SUBMISSION.md): the rules in plain language, and the limits.
