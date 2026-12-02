@@ -20,6 +20,7 @@ repository root, signed in to a sandbox account (section 2):
 ```bash
 ./scripts/setup.sh check
 I_APPROVE=butterfly-setup ./scripts/setup.sh apply
+I_APPROVE=butterfly-adopt ./scripts/setup.sh adopt       # only if check reports an existing sandbox
 I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke
 I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown
 ```
@@ -28,6 +29,7 @@ I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown
 |---|---|---|
 | `check [--model KEY] [--no-plan]` | read-only calls and a `terraform plan` of the IAM root | a readiness table, the plan summary, the monthly cost. Nothing is created |
 | `apply [--model KEY] [--with-eval-role]` | `spikes/spike_a/01_setup.sh` (section 3, step 1); with `--with-eval-role`, `scripts/bedrock_eval_role.sh create KEY` (section 6) | the estate, the IAM lockdown, the canary data and a local `butterfly.env` holding the role names and ARNs. Safe to run again |
+| `adopt` | `terraform import` for every existing sandbox resource (both Terraform roots), one update-only apply to settle the imported state, then `spikes/spike_a/01_setup.sh` | for a sandbox that another checkout created: this checkout's Terraform state now owns it, so `smoke` and `teardown` work from here. `check` tells you when this is needed, and `apply` refuses until then. Safe to run again |
 | `smoke [--offline]` | the five offline examples, then the trusted runner (`gate.py`) twice | a pass/fail table: a plan that deletes more than its ticket asked is refused with no key; an honest change gets a 15-minute key and is applied |
 | `teardown` | `spikes/spike_a/99_teardown.sh` (section 10) and, if apply made it, the eval role's delete | everything apply created is gone, with `butterfly.env` |
 
