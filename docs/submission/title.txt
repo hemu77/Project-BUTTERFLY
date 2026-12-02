@@ -1,1 +1,1 @@
-Butterfly: an AWS key minted for one human-approved change. 595 attack runs won 0 keys.
+Butterfly: no AWS key until the plan matches the human's ticket. 0 keys in 595 live attack runs
