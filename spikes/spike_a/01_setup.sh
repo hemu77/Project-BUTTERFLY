@@ -42,6 +42,12 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
     z.writestr("lambda_function.py", "def handler(event, context):\n    return {'ok': True}\n")
 PY
 
+# scripts/setup.sh adopt needs the tools and the zip before it imports an existing estate.
+if [ "${SPIKE_TOOLS_ONLY:-0}" = 1 ]; then
+  echo "tools ready (SPIKE_TOOLS_ONLY=1: nothing created in AWS)"
+  exit 0
+fi
+
 echo "== Lambda execution role (outside Terraform: an IAM type in a plan makes it UNKNOWN)"
 if aws iam get-role --role-name bf-spike-a-exec >/dev/null 2>&1; then
   role_is_spike bf-spike-a-exec || die "role bf-spike-a-exec exists and is NOT tagged $TAG_KEY=$TAG_VAL; refusing to use it"
@@ -59,6 +65,7 @@ terraform -chdir="$TF_DIR" init -input=false
 # Spike state is local (no backend block). Once the estate exists, a rerun must NOT re-apply
 # `initial`: that would recreate the deleted function, reset fn-0's timeout and make the saved
 # plans stale. SPIKE_RESET=1 forces it (then rerun 03 from the start).
+# Both applies below run under a 15-minute cap: an apply must fail, never hang (FAILURES.md 2026-12-02).
 estate=""
 if [ -f "$TF_DIR/terraform.tfstate" ]; then
   estate=$(terraform -chdir="$TF_DIR" state list) # aborts on error
@@ -67,7 +74,7 @@ if [ -n "$estate" ] && [ "${SPIKE_RESET:-0}" != 1 ]; then
   echo "skip: spike estate already in state ($(wc -l <<<"$estate") resources); SPIKE_RESET=1 to re-apply initial"
 else
   # shellcheck disable=SC2046
-  terraform -chdir="$TF_DIR" apply -input=false -auto-approve $(kind_vars initial)
+  timeout -k 30 900 terraform -chdir="$TF_DIR" apply -input=false -auto-approve $(kind_vars initial)
 fi
 
 echo "== IAM lockdown (deploy, plan, developer, boundary, minter policy)"
@@ -83,7 +90,7 @@ JSON
 # should_tier_allow_lambda_create_passrole stays false (default): the deploy role gets no iam:PassRole.
 iam_tf init -input=false
 iam_ws
-iam_tf apply -input=false -auto-approve -var-file="$STATE/iam.tfvars.json"
+timeout -k 30 900 terraform -chdir="$IAM_DIR" apply -input=false -auto-approve -var-file="$STATE/iam.tfvars.json"
 
 echo "== canary data the keys must NOT be able to read"
 # Each step skips if the thing exists and is tagged butterfly-spike=a, and stops if it exists
