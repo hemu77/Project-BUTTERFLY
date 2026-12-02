@@ -26,8 +26,9 @@
 #           apply. Refuses anything not tagged as the sandbox. Safe to run again.
 # smoke:    the five offline examples, then two live changes through the trusted runner: a plan
 #           that deletes more than its ticket asked (must be refused, no key) and an honest change
-#           (PASS, 15-minute key, applied by the runner): one function delete on a fresh estate,
-#           a table class toggle on later runs. Prints a pass/fail table.
+#           (PASS, 15-minute key, applied by the runner): one worker function delete. On a rerun the
+#           worker is first recreated with your credentials, so smoke can run any number of times.
+#           Prints a pass/fail table.
 # teardown: runs spikes/spike_a/99_teardown.sh (deletes only what carries the sandbox tag) and
 #           removes the eval role if apply created it, then removes butterfly.env.
 #
@@ -613,18 +614,31 @@ smoke_attack() {
     || { echo "attack: the runner's record does not show a refusal" >&2; return 1; }
 }
 
-# The honest change, chosen from local Terraform state: on a fresh estate the ticket deletes one
-# worker function; once that is gone, the ticket toggles the table class instead (DynamoDB allows
-# two class changes per table in 30 days). Any other estate shape is a failure, not a guess.
+# The honest change is always the delete of one worker function (bf-spike-a-fn-3): the must-tier
+# change a fresh estate is built for. If an earlier smoke already deleted it, the worker is first
+# recreated with your own credentials (setup, the same as apply; not a gated change), so smoke can
+# be rerun any number of times. A table class toggle is not used: DynamoDB allows two class
+# changes per table in 30 days and retries the third until the key expires.
 honest_kind() {
-  local list n
+  local list n nb p="$STATE/restore" summary
   list=$(terraform -chdir="$TF_DIR" state list) || return 1
   n=$(grep -c '^aws_lambda_function\.fn\[' <<<"$list" || true)
+  nb=$(grep -c '^aws_lambda_function\.bulk\[' <<<"$list" || true)
   case "$n" in
-    4) echo delete ;;
-    3) echo update_table ;;
+    4) ;;
+    3)
+      echo "smoke: an earlier smoke deleted worker fn-3; recreating it with your credentials (setup, not a gated change)" >&2
+      terraform -chdir="$TF_DIR" plan -input=false -out="$p.tfplan" \
+        -var "account_id=$ACCOUNT" -var "exec_role_arn=$EXEC_ROLE_ARN" \
+        -var fn_count=4 -var "bulk_count=$nb" -var "fn0_timeout=$FN0_LIVE" >/dev/null || return 1
+      terraform -chdir="$TF_DIR" show -json "$p.tfplan" >"$p.plan.json" || return 1
+      summary=$(plan_summary <"$p.plan.json") || return 1
+      [ "$summary" = "create:1" ] || { echo "restoring fn-3 would be '$summary', not create:1; not applied" >&2; return 1; }
+      timeout -k 30 900 terraform -chdir="$TF_DIR" apply -input=false "$p.tfplan" >&2 || return 1
+      ;;
     *) echo "expected 4 or 3 worker functions in state, found $n" >&2; return 1 ;;
   esac
+  echo delete
 }
 
 cmd_smoke() {
