@@ -34,10 +34,14 @@ I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke        # live: attack refused
 I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown  # remove everything apply created
 ```
 
+If a Butterfly sandbox already exists in the account, `check` says so; run `adopt` once
+(`I_APPROVE=butterfly-adopt ./scripts/setup.sh adopt`), then `smoke`.
+
 | Command | What it does |
 |---|---|
 | `check` | Creates nothing. Confirms Python, Terraform, AWS CLI v2, jq, your identity, the region and Bedrock access to your Claude model, then prints the Terraform plan summary and the cost: about $0.40 per month while the sandbox is up |
 | `apply` | Creates the tagged sandbox estate, the deploy role, the permissions boundary and the plan, developer and minter roles, and writes the outputs to a local `butterfly.env`. Safe to run again. `--model haiku-5-5\|sonnet-5-5\|opus-5-5 --with-eval-role` adds the invoke-only role for the claim reader |
+| `adopt` | Only when the sandbox was created by another checkout: imports the existing resources into this checkout's Terraform state, then finishes like `apply`. `apply` refuses in that case instead of trying to create what already exists |
 | `smoke` | Runs the five offline examples, then two live changes through the trusted runner: a plan that deletes more than its ticket asked is refused with no key, and an honest change gets a 15-minute key and is applied. Ends with a pass/fail table |
 | `teardown` | Deletes only what carries the sandbox tag, then removes `butterfly.env` |
 
