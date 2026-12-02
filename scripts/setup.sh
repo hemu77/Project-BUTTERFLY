@@ -106,7 +106,7 @@ identity() {
 # Value of KEY in butterfly.env, or empty. The file is parsed, never sourced.
 env_get() { # KEY
   [ -f "$ENV_FILE" ] || return 0
-  sed -n "s/^$1=\([A-Za-z0-9:/_.-]*\)\$/\1/p" "$ENV_FILE" | head -n 1
+  sed -n "s/^$1=\([A-Za-z0-9:/_.-]*\)\$/\1/p" "$ENV_FILE" | sed -n 1p
 }
 # butterfly.env, when present, must name the account we are signed in to.
 same_account_as_env() {
@@ -248,7 +248,7 @@ cmd_check() {
   fi
   if command -v terraform >/dev/null; then
     have_tf=yes
-    row ok terraform "$(terraform version 2>/dev/null | head -n 1)"
+    row ok terraform "$(terraform version 2>/dev/null | sed -n 1p)"
   else
     row warn terraform "not found; apply installs a checksum-verified 1.9.8 in ~/.local/bin"
   fi
