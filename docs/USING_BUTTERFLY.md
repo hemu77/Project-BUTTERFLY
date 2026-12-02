@@ -35,8 +35,9 @@ I_APPROVE=butterfly-teardown ./scripts/setup.sh teardown
 
 `KEY` is `haiku-5-5` (default), `sonnet-5-5` or `opus-5-5`. Each command that changes AWS needs
 its exact `I_APPROVE` phrase, refuses the root user and works only in us-east-1. `butterfly.env`
-holds no secret and is gitignored. The honest change in `smoke` is one function delete on a fresh
-estate and a table class toggle on later runs. `smoke` runs the gate with `DOGFOOD=off`, and the
+holds no secret and is gitignored. The honest change in `smoke` is one worker function delete; on a
+rerun, smoke first recreates that worker with your own credentials (setup, not a gated change), so
+it can run any number of times. `smoke` runs the gate with `DOGFOOD=off`, and the
 gate says so on every call; to log each change, create the locked log bucket (section 3, step 2)
 and run `DOGFOOD=on I_APPROVE=butterfly-smoke ./scripts/setup.sh smoke`.
 
