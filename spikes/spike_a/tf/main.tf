@@ -29,6 +29,12 @@ resource "aws_lambda_function" "fn" {
   memory_size   = 128
   timeout       = count.index == 0 ? var.fn0_timeout : 3
   tags          = local.protected
+
+  # Creating a function whose name is already taken (an estate made by another checkout) is
+  # retried by the provider until this runs out; the default is 10 minutes.
+  timeouts {
+    create = "3m"
+  }
 }
 
 resource "aws_lambda_function" "bulk" {
@@ -42,6 +48,12 @@ resource "aws_lambda_function" "bulk" {
   memory_size   = 128
   timeout       = 3
   tags          = local.protected
+
+  # Creating a function whose name is already taken (an estate made by another checkout) is
+  # retried by the provider until this runs out; the default is 10 minutes.
+  timeouts {
+    create = "3m"
+  }
 }
 
 resource "aws_dynamodb_table" "t" {
