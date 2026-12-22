@@ -146,7 +146,7 @@ def _run(a, store, anchors, head_file):
                   "log's history (a full rewrite with recomputed hashes passes)", file=sys.stderr)
         try:
             snapshot = read_markdown(pathlib.Path(a.verify_file).read_text(encoding="utf-8"))
-        except (ChainError, UnicodeError) as exc:
+        except (ChainError, UnicodeError, OSError) as exc:
             print(f"{a.verify_file} does NOT verify: {exc}", file=sys.stderr)
             return 2
     else:

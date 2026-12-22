@@ -947,6 +947,13 @@ def test_spike_a_probe_steps_opt_out_explicitly():
     assert "DOGFOOD=off" not in (ROOT / "spikes" / "spike_a" / "03_apply.sh").read_text()
 
 
+def test_verify_file_that_cannot_be_read_does_not_verify(tmp_path, capsys):
+    from scripts import export_dogfood as export
+
+    assert export.main(["--verify-file", str(tmp_path / "nope.md"), "--no-anchor"]) == 2
+    assert "does NOT verify" in capsys.readouterr().err
+
+
 def test_verify_file_needs_an_anchor_or_a_loud_opt_out(exported, tmp_path, capsys):
     """A rewrite with recomputed hashes verifies on its own; only an anchor recorded elsewhere catches it."""
     out, log = exported
