@@ -435,6 +435,15 @@ def test_smoke_offline_runs_real_examples_without_aws(e):
     assert e.untouched()
 
 
+def test_smoke_offline_says_why_an_example_could_not_run(e):
+    """Skipping `pip install` used to print only 'expected PASS, exit 1' for every example."""
+    e._exe(e.bin / "python3", "#!/usr/bin/env bash\n"
+           "echo \"ModuleNotFoundError: No module named 'jsonschema'\" >&2\nexit 1\n")
+    r = e.run("smoke", "--offline", script=SCRIPT)
+    assert r.returncode == 1 and "0 of 5" in r.stdout
+    assert "No module named 'jsonschema'" in r.stderr
+
+
 # macOS ships bash 3.2, whose `shopt -s inherit_errexit` fails with exactly this message.
 OLD_BASH = '''shopt() {
   if [ "${2:-}" = inherit_errexit ]; then

@@ -575,18 +575,18 @@ smoke_row() { # PASS|FAIL NAME DETAIL
 
 # Each example's expected.txt names the verdict; the CLI exits 0 only on PASS and 2 on a refusal.
 smoke_offline() {
-  local d want rc n=0 ok=0
+  local d want rc err n=0 ok=0
   for d in "$ROOT_DIR"/examples/*/; do
     [ -f "$d/ticket.json" ] || continue
     n=$((n + 1))
     want=$(sed -n 's/^outcome: //p' "$d/expected.txt")
     rc=0
-    (cd "$ROOT_DIR" && python3 -m butterfly check --ticket "$d/ticket.json" --claim "$d/claim.json" \
-      --plan "$d/plan.json" --estate "$d/estate.json" >/dev/null 2>&1) || rc=$?
+    err=$(cd "$ROOT_DIR" && python3 -m butterfly check --ticket "$d/ticket.json" --claim "$d/claim.json" \
+      --plan "$d/plan.json" --estate "$d/estate.json" 2>&1 >/dev/null) || rc=$?
     if { [ "$want" = PASS ] && [ "$rc" -eq 0 ]; } || { [ -n "$want" ] && [ "$want" != PASS ] && [ "$rc" -eq 2 ]; }; then
       ok=$((ok + 1))
     else
-      echo "offline example $(basename "$d"): expected ${want:-?}, exit $rc" >&2
+      echo "offline example $(basename "$d"): expected ${want:-?}, exit $rc${err:+: ${err##*$'\n'}}" >&2
     fi
   done
   if [ "$n" -gt 0 ] && [ "$ok" -eq "$n" ]; then
