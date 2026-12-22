@@ -1,7 +1,7 @@
 # Spike AA: IAM Access Analyzer formal check, live
 
 Question: does `minter/formal_check.py` pass the honest minted policy and refuse widened ones on the
-real service? Status: **prepared, not yet run live**. Offline tests: `tests/test_spike_aa.py`.
+real service? Status: **live 2026-12-01, all 15 calls as expected (`results/live_2026-12-01/access_analyzer_checks.json`)**. Offline tests: `tests/test_spike_aa.py`.
 
 | Policy | Expect |
 |---|---|

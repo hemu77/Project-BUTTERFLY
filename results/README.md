@@ -11,6 +11,8 @@ by hand. Tests and docs read several of them, so do not rename or move them.
 | `bedrock_access_check.md` | Transcribed Bedrock model-access check, 2026-11-25 |
 | `live_2026-11-29/` | Raw logs of the live Spike A and dogfood runs on AWS |
 | `live_2026-12-01/paid/` | Paid Claude Haiku 5.5 runs: claim-reader eval and live attacks, 5 runs each, plus replays (summary in `docs/PAID_RESULTS.md`) |
+| `live_2026-12-01/access_analyzer_checks.json` | Live formal check of three policies, 15 calls (`spikes/spike_aa/`) |
+| `model_compare/` | The same attacks and claim tickets on Claude Opus 5.5, and the comparison (`comparison.json`) |
 | `live_2026-12-01/spike_b/`, `spike_b2/` | AgentCore managed-harness runs (see `spikes/spike_b*/README.md`) |
 
 Checks on these files: `tests/test_figures.py`, `tests/test_attacks.py`, `tests/test_corpus.py`,

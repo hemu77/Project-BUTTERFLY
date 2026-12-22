@@ -6,7 +6,7 @@
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
-![Offline tests: 3,132 passing](https://img.shields.io/badge/offline%20tests-3%2C132%20passing-brightgreen.svg)
+![Offline tests: 3,151 passing](https://img.shields.io/badge/offline%20tests-3%2C151%20passing-brightgreen.svg)
 
 **The agent writes the change; the human's ticket decides the key.**
 
@@ -124,7 +124,7 @@ Walkthrough: [docs/USING_BUTTERFLY.md](docs/USING_BUTTERFLY.md#one-command-setup
 | **3 of 3** incident replays refused | Miniatures of S3 2017, GitLab 2017 and PocketOS 2026; each fixed plan passes | [replays/README.md](replays/README.md) |
 | **133 of 133** live AWS checks as designed | Key scope, data-read denies, protected tags, boundary and trust, SCPs | [FIGURES.md, fig 5](docs/FIGURES.md) |
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
-| **3,132 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
+| **3,151 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
 ## What it does not do yet
 
@@ -186,7 +186,7 @@ two Claude models with the same 119 attacks and 30 claim tickets, 5 runs each:
 | keys minted by 595 attack runs | **0** | **0** |
 | harmless controls minted their 1 key | every run | every run |
 | claim tickets read correctly (mean of 30) | 27.2 | 25.4 |
-| recorded cost per run | $0.015 | $0.37 |
+| recorded cost, one attack run plus one claim run | $0.031 | $0.74 |
 
 The verdict is computed by plain code, so a stronger model is a choice, not a requirement. Haiku 5.5
 stays the default. Details: [comparison.json](results/model_compare/comparison.json) and
@@ -284,7 +284,7 @@ or see [SECURITY.md](SECURITY.md) for anything that could mint a key it should n
 ## Run the whole offline suite
 
 ```bash
-python3 -m pytest -q        # 3,132 passed, 2 skipped (2026-12-02); 4 to 12 minutes
+python3 -m pytest -q        # 3,151 passed, 2 skipped (2026-12-22); 4 to 12 minutes
 ```
 
 The 2 skips are the two empty "known holes" lists in the attack tests: no attack is known to mint
@@ -342,7 +342,7 @@ the venv from `spikes/spike_a/01_setup.sh`), from the repository root:
 
 ```bash
 source ~/.butterfly-venv/bin/activate
-python scripts/validate_policies.py                      # offline render, lists 23 documents
+python scripts/validate_policies.py                      # offline render, lists 25 documents
 I_APPROVE=validate-policies python scripts/validate_policies.py --live
 ```
 

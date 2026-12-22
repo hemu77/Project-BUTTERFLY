@@ -91,7 +91,8 @@ passing mint. IAM: the minter needs `access-analyzer:CheckNoNewAccess` and
 `FormalPolicyChecks` statement in `infra/modules/iam_workload` `minter_identity`, and it needs the
 author's approval before `terraform apply`. In Spike A, `gate.py` calls with the operator's own identity.
 
-Not yet run live (`spikes/spike_aa/`). Open points the live run settles:
+Run live on 2026-12-01 (`spikes/spike_aa/`): 15 calls on three policies, all as expected
+(`results/live_2026-12-01/access_analyzer_checks.json`). Points that run was meant to settle:
 - whether the service accepts `iam:*` in `actions`. The API reference allows "any strings that can be used
   as an action in an IAM policy". If it does not, every mint refuses until the list is changed.
 - whether a `"*"` read (security groups) gives a false FAIL on the resource checks. A false FAIL refuses;
