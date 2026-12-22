@@ -35,7 +35,8 @@
 # All AWS logic lives in the scripts this one calls; nothing here adds or widens a permission.
 # Every step that changes AWS needs its exact I_APPROVE phrase and refuses the root user.
 set -euo pipefail
-shopt -s inherit_errexit
+OLD_BASH=no # macOS ships bash 3.2; only the offline smoke runs there (checked after the arguments)
+shopt -s inherit_errexit 2>/dev/null || OLD_BASH=yes
 
 USER_AWS_REGION=${AWS_REGION:-}
 USER_AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-}
@@ -82,6 +83,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 [[ "$MODEL" =~ ^(haiku|sonnet|opus)-5-5$ ]] || refuse "unknown model $MODEL (haiku-5-5, sonnet-5-5, opus-5-5)"
+[ "$OLD_BASH" = no ] || [ "$OFFLINE" = yes ] \
+  || refuse "$CMD needs bash 4.4 or newer (this is $BASH_VERSION); use AWS CloudShell or install a newer bash. smoke --offline works here"
 
 # ---- gates: the exact phrase, and never a superuser shell. Checked before any AWS call. ----
 approve() { # PHRASE

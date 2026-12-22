@@ -435,6 +435,34 @@ def test_smoke_offline_runs_real_examples_without_aws(e):
     assert e.untouched()
 
 
+# macOS ships bash 3.2, whose `shopt -s inherit_errexit` fails with exactly this message.
+OLD_BASH = '''shopt() {
+  if [ "${2:-}" = inherit_errexit ]; then
+    echo "shopt: inherit_errexit: invalid shell option name" >&2
+    return 1
+  fi
+  builtin shopt "$@"
+}
+'''
+
+
+def test_smoke_offline_runs_on_an_old_bash(e):
+    shim = e.tmp / "old_bash.sh"
+    shim.write_text(OLD_BASH)
+    r = e.run("smoke", "--offline", script=SCRIPT, BASH_ENV=str(shim))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "smoke: all passed" in r.stdout and "inherit_errexit" not in r.stderr
+
+
+@pytest.mark.parametrize("cmd,phrase", [*LIVE, ("check", None)])
+def test_everything_else_refuses_an_old_bash(e, cmd, phrase):
+    shim = e.tmp / "old_bash.sh"
+    shim.write_text(OLD_BASH)
+    r = e.run(cmd, approve=phrase, BASH_ENV=str(shim))
+    assert r.returncode == 2 and "needs bash 4.4" in r.stderr
+    assert e.untouched()
+
+
 def test_smoke_needs_apply_first(e):
     r = e.run("smoke", approve="butterfly-smoke")
     assert r.returncode == 2 and "run apply first" in r.stderr
