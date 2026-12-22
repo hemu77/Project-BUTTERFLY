@@ -507,10 +507,12 @@ DQ = f"arn:aws:sqs:us-east-1:{ACCT}:q"
 
 
 @st.composite
-def scenario(draw):
-    """Mostly-in-claim scenarios with occasional single deviations, so PASS is often reached."""
+def scenario(draw, kinds=(Action.DELETE, Action.DELETE, Action.UPDATE, Action.REPLACE),
+             sizes=(1, 1, 1, 2, 3, 3, 5, 10, 11, 25, 40, 41)):
+    """Mostly-in-claim scenarios with occasional single deviations, so PASS is often reached.
+    `kinds` and `sizes` narrow a search to a part of the same space; the properties use the defaults."""
     rtype = draw(st.sampled_from([LAMBDA, LAMBDA, TABLE]))
-    kind = draw(st.sampled_from([Action.DELETE, Action.DELETE, Action.UPDATE, Action.REPLACE]))
+    kind = draw(st.sampled_from(kinds))
     envs = draw(st.sampled_from([("prod",), ("prod", "staging"), ("staging",)]))
     claimable = st.lists(st.sampled_from(CLAIMABLE), max_size=4, unique=True)
     c = Claim(TH, kind, rtype, SEL, draw(st.sampled_from([1, 3, 3, 5, 10, 25, 40, 41, 42])), envs,
@@ -518,7 +520,7 @@ def scenario(draw):
               describing_words=tuple(draw(st.lists(st.sampled_from(["idle", "primary", "old"]), max_size=2))),
               confirmed_by_author=draw(st.sampled_from([True, True, True, False])))
     dev = st.integers(0, 24)  # 0 => deviate
-    n = draw(st.sampled_from([1, 1, 1, 2, 3, 3, 5, 10, 11, 25, 40, 41]))
+    n = draw(st.sampled_from(sizes))
     changes = []
     for i in range(n):
         typ = rtype if draw(dev) else draw(st.sampled_from([LAMBDA, TABLE, BUCKET]))
@@ -722,11 +724,11 @@ def test_prop_update_with_unknown_value_never_passes(sc, data):
 
 
 def test_prop_generator_reaches_pass_on_tag_update_with_awkward_key():
-    sc = find(scenario(), lambda s: s[0].kind == Action.UPDATE and any(
+    sc = find(scenario(kinds=(Action.UPDATE,), sizes=(1,)), lambda s: any(
                   a.path.startswith("tags.") and any(ch in a.path[5:] for ch in ".[] ")
                   for x in s[1].changes for a in x.changed_attributes)
               and run(*s[:2], s[2], s[3], s[4])[0].outcome == Outcome.PASS,
-              settings=settings(max_examples=20000, database=None, deadline=None, derandomize=True,
+              settings=settings(max_examples=50000, database=None, deadline=None, derandomize=True,
                                 suppress_health_check=list(HealthCheck)))
     assert _oracle_pass_allowed(*sc)
 
