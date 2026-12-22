@@ -40,4 +40,4 @@ Every document in the repo, grouped by what you want to do. Paths are relative t
 - [internal/MODEL_COMPARE_PLAN.md](internal/MODEL_COMPARE_PLAN.md): plan for the Haiku 5.5 and Opus 5.5 comparison
 
 The author's submission steps, storyboard and review briefs were removed from the main branch after
-the hackathon. They remain in the judged version, tag [v1.0.0](https://github.com/hemu77/Project-BUTTERFLY/tree/v1.0.0/docs/internal).
+the hackathon. They remain in [the judged version, `ae52dfd`](https://github.com/hemu77/Project-BUTTERFLY/tree/ae52dfdb3cae7e050a9f08e9338f086854b74618/docs/internal).

@@ -2,7 +2,7 @@
 
 > **Winner, December 2026.** One of five winning projects in the AWS Builder Center hackathon
 > [Agents, your rules: Bedrock Managed Agents build](https://builder.aws.com/build/hackathons/61c39fba-1383-37e7-bd5c-3f9d889d89fc/agents-your-rules-bedrock-managed-agents-build).
-> [Project page](https://builder.aws.com/project/3MSMq7AhC3jcf7X06gWbgZcdEYK) · [the version that was judged](https://github.com/hemu77/Project-BUTTERFLY/tree/v1.0.0)
+> [Project page](https://builder.aws.com/project/3MSMq7AhC3jcf7X06gWbgZcdEYK) · [the version that was judged](https://github.com/hemu77/Project-BUTTERFLY/tree/ae52dfdb3cae7e050a9f08e9338f086854b74618)
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
