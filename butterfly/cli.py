@@ -161,6 +161,10 @@ def load_ticket(path: Path) -> tuple[str, str]:
     title, body = t["title"], t["body"]
     if type(title) is not str or not title.strip() or type(body) is not str:
         raise InputError("ticket: title must be a non-empty string and body a string")
+    try:
+        f"{title}{body}".encode("utf-8")
+    except UnicodeEncodeError:
+        raise InputError("ticket: title or body holds a lone surrogate (not valid Unicode text)") from None
     return title, body
 
 

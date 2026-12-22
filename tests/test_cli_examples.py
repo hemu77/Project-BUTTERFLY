@@ -178,6 +178,8 @@ def test_malformed_json_is_an_input_error(tmp_path, which, text):
     lambda t: t.update(title=""),
     lambda t: t.update(body=7),
     lambda t: t.update(extra="x"),
+    lambda t: t.update(title="\ud800"),  # valid JSON escape, but not text: used to be a traceback
+    lambda t: t.update(body="\udfff"),
 ])
 def test_bad_ticket_is_an_input_error(tmp_path, mutate):
     t = _load("ticket.json")
