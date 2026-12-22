@@ -332,6 +332,10 @@ def _plan_level_reasons(plan_json: dict) -> list[str]:
         reasons.append("plan-incomplete")
     if plan_json.get("deferred_changes"):
         reasons.append("plan-deferred-changes")
+    # Terraform 1.14+ actions run at apply but are not resource changes, so no claim can cover them
+    # (the scan rejects `action` blocks too, but not every caller runs the scan).
+    if plan_json.get("action_invocations") or plan_json.get("deferred_action_invocations"):
+        reasons.append("plan-action-invocations")
     return reasons
 
 

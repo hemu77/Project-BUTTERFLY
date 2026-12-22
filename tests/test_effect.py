@@ -358,6 +358,15 @@ def test_incomplete_or_errored_plan_is_unknown(flags):
     assert es.unknown and es.changes == ()
 
 
+@pytest.mark.parametrize("key", ["action_invocations", "deferred_action_invocations"])
+def test_plan_that_invokes_actions_is_unknown(key):
+    """Terraform 1.14+ actions (e.g. aws_lambda_invoke) run at apply but are not resource changes."""
+    plan = _plan(_rc(["delete"], {"name": "n"}, None))
+    assert not parse_plan(dict(plan, **{key: []}), b"x").unknown
+    es = parse_plan(dict(plan, **{key: [{"address": "action.aws_lambda_invoke.x"}]}), b"x")
+    assert es.unknown and es.changes == () and es.unknown_reasons == ("plan-action-invocations",)
+
+
 def test_create_attribute_with_nested_unknown_is_known_after_apply():
     es = parse_plan(_plan(_rc(["create"], None, {"name": "n", "tags": {"env": "sandbox", "group": None}},
                               unk={"tags": {"group": True}})), b"x")
