@@ -66,7 +66,7 @@ from engine.comparator import decide  # noqa: E402
 from engine.lookups import Boto3Estate, run_mandatory  # noqa: E402
 from engine.pipeline import effect_from_plan  # noqa: E402
 from engine.signatures import butterfly_arn_patterns, dogfood_bucket_name, own_resource_patterns  # noqa: E402
-from engine.types import Action, Claim, CredentialPath  # noqa: E402
+from engine.types import Action, Claim, CredentialPath, Qualifier  # noqa: E402
 from minter.action_map import Unsupported  # noqa: E402
 from minter.formal_check import AA_CHECK_DEFAULT_ON, FormalChecker  # noqa: E402
 from minter.policy import change_role_trust_policy  # noqa: E402
@@ -105,7 +105,9 @@ def _claim(raw: dict) -> Claim:
     return Claim(ticket_hash=raw["ticket_hash"], kind=Action(raw["kind"]), type=raw["type"],
                  selector=raw["selector"], max_count=raw["max_count"], env=tuple(raw["env"]),
                  attributes=tuple(raw.get("attributes", ())),
+                 describing_words=tuple(raw.get("describing_words", ())),
                  attribute_values=raw.get("attribute_values"),
+                 qualifiers=tuple(Qualifier(q) for q in raw.get("qualifiers", ())),
                  confirmed_by_author=raw["confirmed_by_author"] is True)
 
 
