@@ -45,7 +45,7 @@ limited to that plan. The coding agent never holds a key.
 | `infra/` | accounts, sandbox estate, IAM roles, boundary, budgets |
 | `spikes/` | day-one experiments A, B, C |
 | `replays/` | three miniatures, each with README and source link |
-| `attacks/` | twenty-six cases, three run modes |
+| `attacks/` | 119 attacks and 2 controls, three run modes |
 | `corpus/` | changes modelled on real public pull requests, applied to our own sandbox |
 | `FAILURES.md` | every break found, with date, cause and fix. Append, never rewrite. |
 | `DOGFOOD.md` | exported from the locked log of every real change made through Butterfly |
