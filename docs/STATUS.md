@@ -8,7 +8,7 @@ written and tested offline, not run.
 
 | Part | Status | Evidence |
 |---|---|---|
-| Offline suite | 3,151 passed, 2 skipped (the two empty "known holes" lists in the attack tests), 2026-12-22; 3,132 passed on 2026-12-02 at the judged version, `ae52dfd`. Tests that need Terraform or a cached AWS provider also skip where those are missing | `python3 -m pytest -q` |
+| Offline suite | 3,151 passed, 2 skipped (the two empty "known holes" lists in the attack tests), 2026-12-22; 3,132 passed on 2026-12-02 at the judged version, `458d794`. Tests that need Terraform or a cached AWS provider also skip where those are missing | `python3 -m pytest -q` |
 | Apply under a plan-derived key (deletes, per-change role for 20 resources, data-read and tag denies) | live, one account | `spikes/spike_a/results/SUMMARY.md` |
 | Lambda update | live: refused NEEDS-TWO by the runner, as decided (decision confirmed by the author on 2026-11-28 (Phoenix time)) | `results/live_2026-11-29/spike_a_update2.log`, `FAILURES.md` 2026-11-25 |
 | DynamoDB table update (`table_class`) | live, applied | `results/live_2026-11-29/spike_a_update_table.log`, `spikes/spike_a/results/applies.json` |

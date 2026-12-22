@@ -20,6 +20,7 @@ Every document in the repo, grouped by what you want to do. Paths are relative t
 ## Evidence and results
 
 - [STATUS.md](STATUS.md): the detailed status of every part, with its evidence
+- [COMMIT_MAP.md](COMMIT_MAP.md): old and new commit IDs, after private values were removed from the history on 2026-12-22
 - [PAID_RESULTS.md](PAID_RESULTS.md): paid live runs on Claude Haiku 5.5 (claim reader and 595 attack runs)
 - [FIGURES.md](FIGURES.md): every chart in [figures/](figures/), with its finding and source files
 - [screenshots/](screenshots/): console and CloudShell screenshots of the live runs
@@ -40,4 +41,4 @@ Every document in the repo, grouped by what you want to do. Paths are relative t
 - [internal/MODEL_COMPARE_PLAN.md](internal/MODEL_COMPARE_PLAN.md): plan for the Haiku 5.5 and Opus 5.5 comparison
 
 The author's submission steps, storyboard and review briefs were removed from the main branch after
-the hackathon. They remain in [the judged version, `ae52dfd`](https://github.com/hemu77/Project-BUTTERFLY/tree/ae52dfdb3cae7e050a9f08e9338f086854b74618/docs/internal).
+the hackathon. They remain in [the judged version, `458d794`](https://github.com/hemu77/Project-BUTTERFLY/tree/458d7941add6715c135abf5a8b645a0c921d597f/docs/internal).
