@@ -47,8 +47,8 @@ The model is Claude Haiku 5.5 on Bedrock (`CLAIM_READER_MODEL`), model ID
 `agent/models.py` is the model registry (Haiku 5.5 default; Sonnet and Opus 5.5 for paid comparisons only, chosen with `--model` or `BF_MODEL_ID` in the eval scripts). `agent.bedrock_model.BedrockModel` is the only networked model client. It sends one user message
 (no temperature setting, since Haiku 5.5 rejects it; no tools, one SDK attempt). Its per-invocation budget counts attempted sends and
 reserves estimated exposure before transmission. A timeout keeps that reservation. The default
-evaluation is offline. See [the paid-run handoff](../docs/internal/CLAUDE_HANDOFF_BEDROCK.md) for the
-score denominators, spend accounting, approval requirements and integration checks.
+evaluation is offline. See [PAID_RESULTS.md](../docs/PAID_RESULTS.md) for the scores and
+spend, and [PAID_RUN_PLAN.md](../docs/internal/PAID_RUN_PLAN.md) for the approval steps.
 
 `agent.report.render_report(effect, verdict)` prints facts computed from the EffectSet and
 Verdict only. Agent findings are the only model text, printed as quoted strings under a fixed label.

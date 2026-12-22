@@ -31,17 +31,13 @@ Every document in the repo, grouped by what you want to do. Paths are relative t
 ## Submission
 
 - [SUBMISSION.md](SUBMISSION.md): the full write-up: rules, enforcement, adversarial prompts, a failed rule, limits and prior art
-- [BUILDER_CENTER_ARTICLE.md](BUILDER_CENTER_ARTICLE.md): the paste-ready AWS Builder Center article
+- [BUILDER_CENTER_ARTICLE.md](BUILDER_CENTER_ARTICLE.md): the article submitted to AWS Builder Center
 
-## Internal (author and reviewer process; kept for the record)
+## Run plans for the paid tests
 
-- [internal/PRESENTATION.md](internal/PRESENTATION.md): story arc, photo order and judge's path, for the author
-- [internal/DEMO_SCRIPT.md](internal/DEMO_SCRIPT.md): demo video storyboard
-- [internal/SUBMISSION_CHECKLIST.md](internal/SUBMISSION_CHECKLIST.md): submission requirements checked against the repo
-- [internal/SUBMIT_STEPS.md](internal/SUBMIT_STEPS.md): the author's publishing steps on Builder Center
 - [internal/PAID_RUN_PLAN.md](internal/PAID_RUN_PLAN.md): CloudShell run sheet for the paid runs
 - [internal/PAID_RUN_RUNBOOK.md](internal/PAID_RUN_RUNBOOK.md): runbook for the first paid claim-reader run
-- [internal/REVIEW_BRIEF_BEDROCK.md](internal/REVIEW_BRIEF_BEDROCK.md): reviewer brief for approving the first paid Bedrock run
-- [internal/CODEX_REVIEW_BRIEF.md](internal/CODEX_REVIEW_BRIEF.md): reviewer brief for an independent code review
-- [internal/CLAUDE_HANDOFF_BEDROCK.md](internal/CLAUDE_HANDOFF_BEDROCK.md): handoff notes for the paid claim-reader evaluation fixes
-- [internal/CLAUDE_HANDOFF_OFFLINE_REVIEW.md](internal/CLAUDE_HANDOFF_OFFLINE_REVIEW.md): handoff notes for the offline review fixes
+- [internal/MODEL_COMPARE_PLAN.md](internal/MODEL_COMPARE_PLAN.md): plan for the Haiku 5.5 and Opus 5.5 comparison
+
+The author's submission steps, storyboard and review briefs were removed from the main branch after
+the hackathon. They remain in the judged version, tag [v1.0.0](https://github.com/hemu77/Project-BUTTERFLY/tree/v1.0.0/docs/internal).

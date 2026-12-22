@@ -1,5 +1,8 @@
 # Butterfly build plan
 
+> Historical: the plan as written before the hackathon build, kept because the code and docs cite its
+> work packages. For what was finished, see [docs/STATUS.md](docs/STATUS.md).
+
 Hackathon: AWS Builder Center "Agents, your rules: Bedrock Managed Agents build".
 Deadline: 2 December 2026, 11:59 PM PST. Submit by midday Pacific.
 

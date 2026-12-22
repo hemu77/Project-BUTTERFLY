@@ -1,8 +1,10 @@
-# Builder Center article: Butterfly (paste-ready)
+# Builder Center article: Butterfly
+
+The source of the article submitted to the hackathon on 2 December 2026, kept as it was. The
+published page is on [AWS Builder Center](https://builder.aws.com/project/3MSMq7AhC3jcf7X06gWbgZcdEYK).
 
 Everything above the line "BODY STARTS HERE" is for the editor's fields. Paste the body, from its
-first line to the line "BODY ENDS HERE", into the Markdown editor. Steps, checklist and timing:
-[SUBMIT_STEPS.md](internal/SUBMIT_STEPS.md). Every number in the body has its source file in the
+first line to the line "BODY ENDS HERE", into the Markdown editor. Every number in the body has its source file in the
 "Code and evidence" section at the end of the body and in `docs/PAID_RESULTS.md`.
 
 ## Title (pick one; each is 90 characters or fewer)
@@ -52,7 +54,7 @@ line under it.
 
 Spare, not in the body: `docs/screenshots/8_cloudshell_results_3of3_keys0.png` and
 `docs/figures/fig2_zero_keys_595_runs.png`. Never use `5_policy_allowed5_denied1.png` or
-`7_tool_log_called.png` (see `docs/internal/PRESENTATION.md`).
+`7_tool_log_called.png`.
 
 ---
 

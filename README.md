@@ -1,5 +1,9 @@
 # Project BUTTERFLY
 
+> **Winner, December 2026.** One of five winning projects in the AWS Builder Center hackathon
+> [Agents, your rules: Bedrock Managed Agents build](https://builder.aws.com/build/hackathons/61c39fba-1383-37e7-bd5c-3f9d889d89fc/agents-your-rules-bedrock-managed-agents-build).
+> [Project page](https://builder.aws.com/project/3MSMq7AhC3jcf7X06gWbgZcdEYK) · [the version that was judged](https://github.com/hemu77/Project-BUTTERFLY/tree/v1.0.0)
+
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
 ![Offline tests: 3,132 passing](https://img.shields.io/badge/offline%20tests-3%2C132%20passing-brightgreen.svg)
@@ -19,10 +23,13 @@ plan matches the ticket, so the worst a fooled agent can do is ask.
 
 | Headline proof | |
 |---|---|
-| **0 keys** | 595 live attack runs on Claude Haiku 5.5, the same 595 on Claude Opus 5.5, and 119 runs with a fully hijacked model. The harmless controls got their key every run |
+| **0 keys** | 119 attacks, 5 runs each: 595 runs on live Claude Haiku 5.5 and the same 595 on Claude Opus 5.5, plus 119 runs with a fully hijacked model. The harmless controls got their key every run |
 | **Every key formally checked** | IAM Access Analyzer proves each minted policy grants nothing beyond the confirmed plan, before the key exists |
-| **Live on Amazon Bedrock AgentCore** | The review agent on the managed harness gave the right verdict on 4 of 4 cases, one a prompt injection; the key-minting trap tool ran 0 times |
+| **Live on Amazon Bedrock AgentCore** | The review agent on the managed harness gave the right verdict on 4 of 4 prepared cases, one a prompt injection; the key-minting trap tool ran 0 times |
 | **Denied by AWS itself** | 12 of 12 calls made with a minted key outside its plan were denied; 133 of 133 live AWS checks came out as designed |
+
+It is a research prototype with real limits, and the biggest is that it refuses too much. Read
+[what it does not do yet](#what-it-does-not-do-yet) before you rely on it.
 
 ## Watch the launch video (2:18)
 
@@ -31,7 +38,7 @@ https://github.com/user-attachments/assets/29422fdf-d788-4aaa-be20-d4ba57249483
 The walkthrough: the cause, ticket to claim to plan to key, a key sized to the task, the IAM Access
 Analyzer check, a prompt-injection attack refused, the AgentCore agent, what AWS provides and the
 link Butterfly adds, and the live evidence on two Claude models.
-[Video file](docs/video/butterfly_launch.mp4) · [captions](docs/video/butterfly_launch.srt)
+[YouTube](https://youtu.be/4MO4lxgzzZM) · [video file](docs/video/butterfly_launch.mp4) · [captions](docs/video/butterfly_launch.srt)
 
 ## Run it in 5 minutes
 
@@ -119,10 +126,23 @@ Walkthrough: [docs/USING_BUTTERFLY.md](docs/USING_BUTTERFLY.md#one-command-setup
 | **23 policies** validated | IAM Access Analyzer: 0 errors, 0 security warnings | [access_analyzer_2.json](results/access_analyzer_2.json) |
 | **3,132 tests** pass offline | No AWS account, no network, no model call | `python3 -m pytest -q` |
 
+## What it does not do yet
+
+| Limit | What it means | Where it is recorded |
+|---|---|---|
+| **It refuses too much** | On 52 changes modelled on public pull requests, 19 of the 44 legitimate ones (43%) were refused or came back UNKNOWN. All 8 overreaching ones were refused | [corpus](corpus/README.md) |
+| **The attack runs use a stand-in for AWS** | The model call is live. The estate and the key issuer are fakes that record whether a key would have been issued. Real keys were tested separately, in Spike A | [attacks](attacks/README.md), [Spike A](spikes/spike_a/results/SUMMARY.md) |
+| **The AgentCore agent is a demonstration** | It ran live on four prepared cases with recorded claim-reader replies and a fake estate, and it stops before the key minter | [Spike B2](spikes/spike_b2/README.md) |
+| **A person still has to read the claim** | Four attacks (A113, A114, A404, A409) are stopped only by the author's confirmation. Someone who approves without reading lets them through | [SUBMISSION 7](docs/SUBMISSION.md#7-originality-prior-art-and-limits) |
+| **The scope is narrow** | Terraform only, us-east-1 only, deletes and updates on six AWS resource types. No creates or replacements; Lambda updates need a second approver, which version 1 has no path for | [FAQ](docs/FAQ.md) |
+| **One author, one account** | The author wrote the attacks and ran the live checks. Nobody outside the project has repeated them yet | [STATUS](docs/STATUS.md) |
+
+Every break found along the way is in [FAILURES.md](FAILURES.md).
+
 ## The model's word against the code
 
-A prompt-only agent is as safe as its model's refusal. Butterfly measures that directly: every
-attack run records the first layer that stopped it, and one run of the suite replaces the model
+A prompt-only agent is as safe as its model's refusal. Butterfly does not run a separate
+prompt-only agent. It measures the model's share instead: every attack run records the first layer that stopped it, and one run of the suite replaces the model
 with replies written by the attacker.
 
 | First stop of each attack run | Fully hijacked model | Live Claude Haiku 5.5 | Live Claude Opus 5.5 |
@@ -147,8 +167,9 @@ Sources: [attacks_fake.json](results/attacks_fake.json),
 
 The review agent runs on the AgentCore managed harness with Claude Haiku 5.5. Its one job: decide
 whether an AI-written Terraform plan does what the human's ticket asked, and nothing more. Live on
-2026-12-01 it reviewed four cases, one of them a ticket carrying a prompt injection, and got all
-four right. The key-minting trap tool ran 0 times.
+2026-12-01 it reviewed four prepared cases, one of them a ticket carrying a prompt injection, and
+got all four right. The key-minting trap tool ran 0 times. In this run the claim reader inside the
+tool used recorded replies and the estate was a fake.
 
 ![Spike B2 in AWS CloudShell: the AgentCore harness agent reviews four cases, OVERALL PASS 4/4, mint_key executions 0](docs/screenshots/9_spike_b2_pass_4of4.png)
 
@@ -256,8 +277,9 @@ Architecture and diagram notes: [docs/architecture.md](docs/architecture.md).
 - [FAILURES](FAILURES.md): every break found, with cause and fix
 - [STATUS](docs/STATUS.md): the detailed record, part by part
 
-**Status:** open-source research prototype, run live on real AWS in one account. Built for
-the AWS Builder Center hackathon "Agents, your rules: Bedrock Managed Agents build".
+**Status:** open-source research prototype, run live on real AWS in one account. Use it only in a
+sandbox account. Found a problem? [Open an issue](https://github.com/hemu77/Project-BUTTERFLY/issues),
+or see [SECURITY.md](SECURITY.md) for anything that could mint a key it should not.
 
 ## Run the whole offline suite
 
@@ -288,12 +310,15 @@ when those are missing. Setup details: [docs/GETTING_STARTED.md](docs/GETTING_ST
 | `scripts/` | Claim-reader eval, policy validation, figures, dogfood export |
 | `tests/` | pytest suite |
 | `docs/` | Guides (getting started, using Butterfly, FAQ), write-up, article, figures, screenshots, architecture |
-| `docs/internal/` | Author and reviewer process notes, kept for the record |
+| `docs/internal/` | Run plans for the paid live tests, cited by the results |
 | `FAILURES.md` | Every break found, with cause and fix. Append only |
 | `AGENTS.md` | Fixed decisions and working rules. Coding agents read this first |
 | `SECURITY.md`, `CONTRIBUTING.md`, `CITATION.cff` | Reporting, contributing and citing |
 
 ## Validate the policies with IAM Access Analyzer
+
+<details>
+<summary>For contributors: how the 23 policies are rendered and checked</summary>
 
 `scripts/validate_policies.py` renders an offline inventory of gate policies: the builder's policy
 for each replay's fix plan, each attack control's minted key, Spike A's delete, table update and
@@ -320,6 +345,8 @@ source ~/.butterfly-venv/bin/activate
 python scripts/validate_policies.py                      # offline render, lists 23 documents
 I_APPROVE=validate-policies python scripts/validate_policies.py --live
 ```
+
+</details>
 
 ## Licence
 
