@@ -42,3 +42,9 @@ def test_a_confirmed_condition_reaches_the_verdict(extra):
 def test_an_unknown_qualifier_builds_no_claim():
     with pytest.raises(ValueError):
         outcome({"qualifiers": ["idle-ish"]})
+
+
+@pytest.mark.parametrize("extra", [{"qualifer": ["lambda-idle-7d"]}, {"max_count": "1"}, {"confirmed_by_author": "yes"}])
+def test_a_claim_that_does_not_match_the_schema_builds_no_claim(extra):
+    with pytest.raises(ValueError, match="claim.schema.json"):
+        outcome(extra)

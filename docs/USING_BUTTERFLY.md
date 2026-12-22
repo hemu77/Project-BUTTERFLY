@@ -227,7 +227,9 @@ Two warnings:
 
 `gate.py` exit codes: 0 applied, 3 other refusal or adapter error, 4 apply failed under the key,
 5 verdict not PASS, 6 policy builder refused, 7 log write failed, 8 expected a refusal but got
-PASS (nothing applied), 9 the Lambda update probe got a refusal other than NEEDS-TWO.
+PASS (nothing applied), 9 the Lambda update probe got a refusal other than NEEDS-TWO, 10 the Access Analyzer formal
+check did not PASS (no key). 2 is a refusal before anything starts, such as a claim that does not
+match `contracts/claim.schema.json`.
 
 ### Step 4: prove the key is small
 
@@ -432,7 +434,8 @@ Skip this section unless you want to test the SCPs.
 ## 9. Costs
 
 All figures are from the committed results. Model prices are Haiku 5.5's $0.10 / $0.50 per
-1M input / output tokens; they were not checked against an AWS bill.
+1M input / output tokens; they were not checked against an AWS bill. This is
+the `global.` rate; the `us.` profile used is billed $0.11 / $0.55, so expect about 10% more.
 
 | Item | Measured | Source |
 |---|---|---|

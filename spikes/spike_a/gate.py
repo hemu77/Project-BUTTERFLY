@@ -61,6 +61,7 @@ sys.path.insert(0, str(REPO))
 
 import boto3  # noqa: E402
 from botocore.config import Config  # noqa: E402
+from jsonschema import Draft202012Validator  # noqa: E402
 
 from engine.comparator import decide  # noqa: E402
 from engine.lookups import Boto3Estate, run_mandatory  # noqa: E402
@@ -76,6 +77,7 @@ from minter.runner import (  # noqa: E402
 )
 
 REGION = "us-east-1"
+CLAIM_SCHEMA = json.loads((REPO / "contracts" / "claim.schema.json").read_text(encoding="utf-8"))
 TAG = {"Key": "butterfly-spike", "Value": "a"}
 # Credentials the child process must not inherit, so the minted key is the only one it has.
 _CRED_ENV = ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_CONTAINER_CREDENTIALS_FULL_URI",
@@ -102,6 +104,10 @@ def _record(path: Path, **fields) -> None:
 
 
 def _claim(raw: dict) -> Claim:
+    # A field this function does not know (say, a misspelled "qualifiers") must stop the gate, not be ignored.
+    errors = sorted(e.message for e in Draft202012Validator(CLAIM_SCHEMA).iter_errors(raw))
+    if errors:
+        raise ValueError("claim does not match contracts/claim.schema.json: " + "; ".join(errors[:5]))
     return Claim(ticket_hash=raw["ticket_hash"], kind=Action(raw["kind"]), type=raw["type"],
                  selector=raw["selector"], max_count=raw["max_count"], env=tuple(raw["env"]),
                  attributes=tuple(raw.get("attributes", ())),
@@ -336,7 +342,11 @@ def main() -> int:
         return 2
 
     plan_hash = sha256(plan.read_bytes()).hexdigest()
-    claim = _claim(json.loads(Path(a.claim).read_text()))
+    try:
+        claim = _claim(json.loads(Path(a.claim).read_text()))
+    except ValueError as e:
+        print(f"REFUSING: {e}", file=sys.stderr)
+        return 2
     confirmation = ConfirmedClaim(f"spike-a-{a.label}-{uuid4()}", caller_arn, claim, plan_hash)
 
     schema = json.loads(subprocess.run([str(terraform), "providers", "schema", "-json"], cwd=tf_dir,
